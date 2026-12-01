@@ -7,8 +7,11 @@ import { layoutById } from "@/ui/layoutTemplates";
 import { renderLayout } from "@/ui/layouts";
 import { reveal } from "@/ui/motion";
 import { beach, cafe, concert, hills, neon } from "./scenes";
+import { photoBlob } from "./photos";
 
 const SCENES = [beach, neon, cafe, hills, concert];
+/** Sample photo for each of the five looks below: convertible, Tokyo Tower, palms, lake arch, night portrait. */
+const SHOW_PHOTOS = [7, 0, 4, 6, 2];
 
 const PIECES: { id: string; label: string; note: string; w: string; tilt: number }[] = [
   { id: "st-classic", label: "Photobooth strip", note: "Four shots, one strip", w: "22%", tilt: -4 },
@@ -30,8 +33,9 @@ export function Showcase() {
       try {
         const photos: { src: ImageBitmap; w: number; h: number }[] = [];
         for (let i = 0; i < SCENES.length; i++) {
-          const c = SCENES[i](720, 900);
-          const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.9));
+          let blob: Blob;
+          try { blob = await photoBlob(SHOW_PHOTOS[i]); }
+          catch { const c = SCENES[i](720, 900); blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.9)); }
           const bmp = await applyLook(blob, PRESETS.find((p) => p.id === LOOKS[i]) ?? null, 720);
           if (dead) return;
           photos.push({ src: bmp, w: bmp.width, h: bmp.height });
