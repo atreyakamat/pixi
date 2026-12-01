@@ -197,7 +197,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
   );
 }
 
-export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say }: { settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void }) {
+export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say, backCount = 0 }:{ settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void; backCount?: number }) {
   const [use, setUse] = useState<{ count: number; bytes: number } | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   const [quota, setQuota] = useState<{ used: number; quota: number } | null>(null);
@@ -293,6 +293,12 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           </Row>
           <PerfRows />
         </Group>
+
+        {backCount === 1 && (
+          <Group title="Lenses" note="Only one back camera is visible to the browser on this phone, so there are no extra lenses to switch between. This is the phone, not a fault in Pixi.">
+            <Row label="Back camera" sub="Single lens exposed" />
+          </Group>
+        )}
 
         <CameraDiagGroup say={say} />
 

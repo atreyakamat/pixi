@@ -41,6 +41,8 @@ export function useCamera() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [error, setError] = useState("");
   const [lenses, setLenses] = useState<Lens[]>([]);
+  // How many back cameras the browser exposed on the last back-camera start. 0 = not measured yet.
+  const [backCount, setBackCount] = useState(0);
   const [lensId, setLensId] = useState<string>("");
   const [torchOk, setTorchOk] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
@@ -119,6 +121,7 @@ export function useCamera() {
         setFacing(resolvedFacing); setLive(true); setError("");
         const back = resolvedFacing === "environment" ? devs.filter((d) => !/front|user|face/i.test(d.label)) : [];
         setLenses(back.length > 1 ? back.map((d, i) => ({ id: d.deviceId, label: lensLabel(d.label, i) })) : []);
+        if (resolvedFacing === "environment") setBackCount(back.length);
         setLensId(settings.deviceId ?? "");
         return true;
       } catch (e) { last = e; if ((e as { name?: string }).name === "NotAllowedError") break; }
@@ -160,5 +163,5 @@ export function useCamera() {
 
   useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()); }, []);
 
-  return { videoRef, streamRef, live, facing, error, setError, lenses, lensId, torchOk, torchOn, start, stop, flip, useLens, setTorch };
+  return { videoRef, streamRef, live, facing, error, setError, lenses, backCount, lensId, torchOk, torchOn, start, stop, flip, useLens, setTorch };
 }
