@@ -1101,7 +1101,7 @@ export default function PixiApp() {
               {view === "settings" && (
                 <SettingsScreen settings={settings} setSettings={setSettings} onClose={() => setView("looks")}
                   onCleared={() => { shots.forEach((s2) => URL.revokeObjectURL(s2.url)); setShots([]); setTrash([]); say("Roll emptied"); }}
-                  onRestored={loadRoll} say={say} />
+                  onRestored={loadRoll} say={say} backCount={cam.backCount} />
               )}
               {view === "profile" && (
                 <ProfileScreen profile={profile} setProfile={setProfile} shots={shots} looks={profileLooks} myLooks={myLooks} isBuiltin={isBuiltin}
