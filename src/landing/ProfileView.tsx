@@ -10,6 +10,7 @@ import { reveal } from "@/ui/motion";
 import { decodeProfile, profileCodeFrom, type SharedProfile } from "@/ui/profile";
 import { loadFavs, loadLooks, lookToPreset, persistFavs, persistLooks } from "@/ui/store";
 import { beach } from "./scenes";
+import { photoBlob } from "./photos";
 
 type Tile = { key: string; name: string; note: string; src: string | null };
 const isBuiltin = (id: string) => PRESETS.some((p) => p.id === id);
@@ -48,8 +49,9 @@ export function ProfileView() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- placeholders first, pictures as they render
     setTiles(presets.map((x, i) => ({ key: `${x.preset.id}-${i}`, name: x.preset.name, note: x.mine ? "Their own look" : "Built into Pixi", src: null })));
     void (async () => {
-      const scene = beach(600, 800);
-      const blob: Blob | null = await new Promise((r) => scene.toBlob((b) => r(b), "image/jpeg", 0.9));
+      let blob: Blob | null = null;
+      try { blob = await photoBlob(7); }
+      catch { const scene = beach(600, 800); blob = await new Promise<Blob | null>((r) => scene.toBlob((b) => r(b), "image/jpeg", 0.9)); }
       if (!blob) return;
       for (let i = 0; i < presets.length; i++) {
         try {

@@ -1,6 +1,6 @@
 import { RetroRenderer } from "@/engine/renderer";
 import type { Preset } from "@/engine/types";
-import { sampleScene } from "./sampleScene";
+import { samplePhoto } from "./samplePhoto";
 
 let r: RetroRenderer | null = null;
 let canvas: HTMLCanvasElement | null = null;
@@ -19,7 +19,7 @@ export function thumbFor(p: Preset): Promise<string> {
     if (!r) {
       canvas = document.createElement("canvas");
       r = new RetroRenderer(canvas);
-      const s = sampleScene(600, 800);
+      const s = await samplePhoto(600, 800);
       r.setSource(s, s.width, s.height);
       r.warmUp();
     }

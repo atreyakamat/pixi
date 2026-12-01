@@ -6,6 +6,8 @@ import { I, type IconName } from "@/ui/icons";
 import { reveal } from "@/ui/motion";
 import { LiveDemo } from "./LiveDemo";
 import { Showcase } from "./Showcase";
+import { PhotoCredits, PhotoWall } from "./PhotoWall";
+import { AppShots } from "./AppShots";
 
 const APK = process.env.NEXT_PUBLIC_PIXI_APK;
 const REPO = "https://github.com/atreyakamat/pixi";
@@ -37,6 +39,8 @@ export function Landing() {
       <header className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <Link href="/" prefetch={false} className="flex items-center gap-2.5" aria-label="Pixi home"><PixiMark size={34} /><span className="text-[1.25rem] font-bold tracking-[-0.02em]">Pixi</span></Link>
         <nav className="flex items-center gap-5 text-[0.9375rem]">
+          <a href="#looks" className="hidden text-white/60 hover:text-white sm:block">Looks</a>
+          <a href="/make/" className="hidden text-white/60 hover:text-white sm:block">Carousel</a>
           <a href="#privacy" className="hidden text-white/60 hover:text-white sm:block">Privacy</a>
           <a href="/app/" className="rounded-full bg-white px-4 py-2 font-semibold text-black">Open Pixi</a>
         </nav>
@@ -85,6 +89,18 @@ export function Landing() {
           </div>
         </section>
 
+        <section id="app" className="mx-auto max-w-6xl scroll-mt-10 px-6 py-20">
+          <motion.h2 {...rise} className="max-w-[20ch] text-[clamp(1.9rem,4.4vw,3rem)] font-bold leading-[1.05] tracking-[-0.03em]">Built for one thumb.</motion.h2>
+          <motion.p {...rise} className="mt-5 max-w-[32rem] text-[1.0625rem] leading-[1.5] text-white/60">Shoot, pick a look, keep the roll, make a post. Four tabs, nothing buried.</motion.p>
+          <div className="mt-12"><AppShots /></div>
+        </section>
+
+        <section id="looks" className="mx-auto max-w-6xl scroll-mt-10 px-6 py-20">
+          <motion.h2 {...rise} className="max-w-[20ch] text-[clamp(1.9rem,4.4vw,3rem)] font-bold leading-[1.05] tracking-[-0.03em]">Nine photos. Nine looks.</motion.h2>
+          <motion.p {...rise} className="mt-5 max-w-[32rem] text-[1.0625rem] leading-[1.5] text-white/60">Every tile below was rendered on your device by the same engine that runs the camera. Eighty-four looks, and you can build your own.</motion.p>
+          <div className="mt-12"><PhotoWall /></div>
+        </section>
+
         <section id="privacy" className="mx-auto max-w-6xl scroll-mt-10 px-6 py-20">
           <motion.h2 {...rise} className="max-w-[20ch] text-[clamp(1.9rem,4.4vw,3rem)] font-bold leading-[1.05] tracking-[-0.03em]">Private because there is nothing to leak.</motion.h2>
           <div className="mt-12 grid gap-x-10 gap-y-9 sm:grid-cols-2">
@@ -123,6 +139,7 @@ export function Landing() {
           <span>Pixi. Free. On-device. No account.</span>
           <span className="flex gap-6"><a className="hover:text-white" href="/privacy/">Privacy</a><a className="hover:text-white" href={REPO}>GitHub</a><a className="hover:text-white" href="/make/">Carousel maker</a><a className="hover:text-white" href="/app/">Open Pixi</a></span>
         </div>
+        <div className="mx-auto max-w-6xl px-6 pb-10"><PhotoCredits /></div>
       </footer>
     </div>
   );
