@@ -56,7 +56,7 @@ const IG_PER_POST = 20;
  * taken recently, already filled with the newest ones. One tap on Save and it is done.
  */
 function smartStart(photoIds: string[]): Doc {
-  const pick = photoIds.length >= 5 ? "ca-instant" : "st-classic";
+  const pick = photoIds.length >= 2 ? "ca-instant" : "st-classic";
   const t = layoutById(pick);
   if (isCarousel(t)) {
     const take = photoIds.slice(0, 10);
