@@ -20,10 +20,10 @@ security definer
 set search_path = ''
 as $$
 begin
-  if kind not in ('view', 'try_open', 'apk_click', 'carousel_open') then return; end if;
+  if pixi_track.kind not in ('view', 'try_open', 'apk_click', 'carousel_open') then return; end if;
   insert into pixi_site.daily as d (day, kind, n)
-  values ((now() at time zone 'utc')::date, kind, 1)
-  on conflict (day, kind) do update set n = d.n + 1;
+  values ((now() at time zone 'utc')::date, pixi_track.kind, 1)
+  on conflict on constraint daily_pkey do update set n = d.n + 1;
 end;
 $$;
 
