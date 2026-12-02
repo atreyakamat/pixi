@@ -1,30 +1,47 @@
+import { PHOTOS, photoCanvas } from "@/landing/photos";
 import { sampleScene } from "./sampleScene";
 
 /**
  * The photograph the app shows before the camera starts and uses for every look thumbnail.
- * It has skin tones, bright sky-white, deep shadow and warm light, so differences between looks show.
- * Photo by Tema Lv on Unsplash. Falls back to the drawn scene if the file cannot be read.
+ * Nine Unsplash photographs ship with the app (credits in src/landing/photos.ts); the person picks
+ * which one previews their looks. Falls back to the drawn scene if a file cannot be read.
  */
-const SAMPLE = "/photos/convertible.jpg";
+const KEY = "pixi:sample:v1";
+const DEFAULT = 7; // golden hour convertible: skin tones, bright sky, deep shadow, warm light
 const cache = new Map<string, Promise<HTMLCanvasElement>>();
+const subs = new Set<(i: number) => void>();
 
-export function samplePhoto(w = 1200, h = 1600): Promise<HTMLCanvasElement> {
-  const k = `${w}x${h}`;
+function load(): number {
+  try {
+    const n = Number(localStorage.getItem(KEY));
+    return Number.isInteger(n) && n >= 0 && n < PHOTOS.length ? n : DEFAULT;
+  } catch { return DEFAULT; }
+}
+let current = -1;
+
+export function getSample(): number {
+  if (current < 0) current = load();
+  return current;
+}
+
+export function setSample(i: number) {
+  const n = ((i % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
+  if (n === getSample()) return;
+  current = n;
+  try { localStorage.setItem(KEY, String(n)); } catch { /* private mode: the choice just lasts this session */ }
+  subs.forEach((f) => f(n));
+}
+
+export function onSample(f: (i: number) => void): () => void {
+  subs.add(f);
+  return () => { subs.delete(f); };
+}
+
+export function samplePhoto(w = 1200, h = 1600, index = getSample()): Promise<HTMLCanvasElement> {
+  const k = `${index}:${w}x${h}`;
   let p = cache.get(k);
   if (!p) {
-    p = (async () => {
-      try {
-        const res = await fetch(SAMPLE);
-        if (!res.ok) throw new Error(String(res.status));
-        const bmp = await createImageBitmap(await res.blob());
-        const c = document.createElement("canvas"); c.width = w; c.height = h;
-        const s = Math.max(w / bmp.width, h / bmp.height);
-        const dw = bmp.width * s, dh = bmp.height * s;
-        c.getContext("2d")!.drawImage(bmp, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        bmp.close();
-        return c;
-      } catch { return sampleScene(w, h); }
-    })();
+    p = photoCanvas(index, w, h).catch(() => sampleScene(w, h));
     cache.set(k, p);
   }
   return p;
