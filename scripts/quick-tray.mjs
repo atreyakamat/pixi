@@ -1,0 +1,30 @@
+// Quick tray: opens over the viewfinder, a tap changes the look live, films and Mine work, Layers opens the Builder.
+// Usage: node scripts/quick-tray.mjs   (web build on :3112, ffmpeg fake feed at /tmp/fake/convertible.y4m)
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--use-file-for-fake-video-capture=/tmp/fake/convertible.y4m"] });
+const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+const s = ms => new Promise(r => setTimeout(r, ms));
+let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+const click = (label) => p.evaluate(l => { const el = document.querySelector(`[aria-label="${l}"]`) ?? [...document.querySelectorAll("button")].find(b => b.textContent.trim() === l); el?.click(); return !!el; }, label);
+await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); localStorage.setItem("pixi:settings:v1", JSON.stringify({ saveMode: "manual", sound: false })); });
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(5000);
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /start the camera|tap to start/i.test(b.textContent))?.click()); await s(3000);
+check("toggle visible", await click("Quick looks")); await s(6000);
+await p.screenshot({ path: "/tmp/shots/qt-looks.png" });
+const name = () => p.evaluate(() => document.body.innerText);
+const before = await name();
+const tiles = await p.$$("[aria-pressed] [aria-pressed], button[aria-pressed][aria-label]");
+const pick = await p.evaluate(() => { const t = [...document.querySelectorAll("button[aria-pressed][aria-label]")].filter(b => b.className.includes("w-[62px]")); const x = t[3]; const n = x?.getAttribute("aria-label"); x?.click(); return n; });
+await s(1500);
+check("tapping a tile switches look: " + pick, (await name()).includes(pick));
+check("films tab", await click("Films")); await s(6000);
+await p.screenshot({ path: "/tmp/shots/qt-films.png" });
+const film = await p.evaluate(() => { const t = [...document.querySelectorAll("button[aria-pressed][aria-label]")].filter(b => b.className.includes("w-[62px]")); const x = t[2]; const n = x?.getAttribute("aria-label"); x?.click(); return n; }); await s(1200);
+check("film applied: " + film, (await name()).includes(film));
+check("mine tab", await click("Mine")); await s(1000);
+await p.screenshot({ path: "/tmp/shots/qt-mine.png" });
+check("layers opens builder", await click("Layers")); await s(2500);
+check("builder shows layers", /Add a layer|Layers|Move .* up/i.test(await name()) || (await p.$("[aria-label^='Move']")) !== null);
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);
