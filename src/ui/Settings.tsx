@@ -317,8 +317,8 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
         </Group>
 
         {backCount === 1 && (
-          <Group title="Lenses" note="Only one back camera is visible to the browser on this phone, so there are no extra lenses to switch between. This is the phone, not a fault in Pixi.">
-            <Row label="Back camera" sub="Single lens exposed" />
+          <Group title="Lenses" note="This phone only lets apps use its main back camera, so Pixi can't switch lenses live. That is the phone, not a fault in Pixi. For the wide or telephoto lens, tap Wide / Tele on the viewfinder: it opens your phone's camera, and the photo comes back into Pixi with your look.">
+            <Row label="Back camera" sub="Main lens only" />
           </Group>
         )}
 

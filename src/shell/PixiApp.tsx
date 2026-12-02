@@ -42,6 +42,7 @@ import { applySystemTextSize } from "@/ui/textSize";
 import { FILMS } from "@/presets/films";
 import { useDraft } from "@/ui/useDraft";
 import { QuickToggle, QuickTray } from "@/ui/QuickTray";
+import { SystemCamera } from "@/ui/SystemCamera";
 import { loadFavs, loadLooks, lookToPreset, newId, persistFavs, persistLooks, presetToLook, type SavedLook } from "@/ui/store";
 import { PRESETS } from "@/presets";
 import { useToasts } from "@/ui/useToasts";
@@ -995,6 +996,7 @@ export default function PixiApp() {
             )}
 
             {view === "camera" && !recording && !busy && boothStep === 0 && !quick && <QuickToggle onOpen={() => setQuick(true)} />}
+            {view === "camera" && cam.backCount === 1 && cam.facing === "environment" && !still && !recording && !busy && boothStep === 0 && !quick && <SystemCamera onPhoto={(f) => void importFile(f)} />}
             {view === "camera" && (
               <QuickTray open={quick} onClose={() => setQuick(false)} cams={allCams} camId={camId} onCam={setCamId} baseCam={camDef}
                 filmId={filmId} onFilm={setFilmId} favs={favs} intensity={intensity} onIntensity={setIntensity}
