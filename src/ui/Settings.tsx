@@ -13,6 +13,8 @@ import { StudioSendPanel } from "./StudioSend";
 import { canPickFolder, loadSaveTarget, pickFolder, saveSaveTarget } from "./saveTarget";
 import { cameraState, locationState, micState, type PermState, requestLocation, requestMedia, settingsPath } from "./permissions";
 import { copyCameraInfo } from "./cameraDiag";
+import type { RollShot } from "./Roll";
+import { bytesLabel, copyText, rollStats } from "./meta";
 
 const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 
@@ -197,7 +199,27 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
   );
 }
 
-export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say, backCount = 0 }:{ settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void; backCount?: number }) {
+/** Pixi meta: a read-only summary of the roll, worked out on this phone. Nothing is sent anywhere. */
+function MetaGroup({ roll, say }: { roll: RollShot[]; say: (m: string) => void }) {
+  const st = rollStats(roll);
+  const day = (t?: number) => (t ? new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
+  const fav = (v?: [string, number]) => (v ? `${v[0]} · ${v[1]}` : "—");
+  return (
+    <Group title="Pixi meta" note="Worked out on this phone from your roll. Nothing here is uploaded or shared.">
+      <Row label="Shots" sub={`${st.photos} photos · ${st.videos} videos · ${st.liked} liked`}><span className="text-[0.875rem] text-white/60">{st.total}</span></Row>
+      <Row label="Space used" sub="Photos and videos kept in Pixi"><span className="text-[0.875rem] text-white/60">{bytesLabel(st.bytes)}</span></Row>
+      <Row label="Most used look" sub={fav(st.topLook)} />
+      <Row label="Most used film" sub={fav(st.topFilm)} />
+      <Row label="Most used camera" sub={fav(st.topCamera)} />
+      <Row label="Roll span" sub={`${day(st.first)} to ${day(st.last)}`} />
+      <Row label="Copy summary" sub="Copies these numbers as text">
+        <button onClick={async () => { tap(); say((await copyText(JSON.stringify(st, null, 2))) ? "Summary copied" : "Couldn't copy"); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium">Copy</button>
+      </Row>
+    </Group>
+  );
+}
+
+export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say, backCount = 0, roll = [] }:{ settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void; backCount?: number; roll?: RollShot[] }) {
   const [use, setUse] = useState<{ count: number; bytes: number } | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   const [quota, setQuota] = useState<{ used: number; quota: number } | null>(null);
@@ -299,6 +321,8 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
             <Row label="Back camera" sub="Single lens exposed" />
           </Group>
         )}
+
+        <MetaGroup roll={roll} say={say} />
 
         <CameraDiagGroup say={say} />
 

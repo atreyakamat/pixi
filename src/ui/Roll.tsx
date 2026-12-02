@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { I } from "./icons";
 import { useObjectUrl, useObjectUrls } from "./useObjectUrl";
 import { fade, morph, press, snappy, tap } from "./motion";
+import { bytesLabel, copyText, shotMeta } from "./meta";
 
 export interface RollShot {
   id: string; url: string; kind: "photo" | "video"; ext: string; blob: Blob; created: number; exported?: boolean;
@@ -44,6 +45,8 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   // Keyed to the shot it belongs to, so switching photos starts with the panel closed without an effect.
   const [infoFor, setInfoFor] = useState<string | null>(null);
   const [burst, setBurst] = useState(0);
+  const [dims, setDims] = useState<{ id: string; w: number; h: number } | null>(null);
+  const [copied, setCopied] = useState(false);
   const lastTap = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -206,6 +209,11 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                     <InfoRow icon="film" label="Film" value={cur.film ?? "None"} />
                     <InfoRow icon="camera" label="Camera" value={cur.camera ?? "—"} />
                     <InfoRow icon="pin" label="Taken near" value={cur.geo ? coordLabel(cur.geo) : "Off"} />
+                    <InfoRow icon="info" label="Taken" value={new Date(cur.created).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} />
+                    <InfoRow icon="image" label="File" value={`${cur.ext.toUpperCase()} · ${bytesLabel(cur.blob.size)}`} />
+                    {dims?.id === cur.id && <InfoRow icon="ratio" label="Size" value={`${dims.w} × ${dims.h}`} />}
+                    <button onClick={async () => { tap(); const ok = await copyText(JSON.stringify(shotMeta(cur, dims?.id === cur.id ? dims : undefined), null, 2)); setCopied(ok); setTimeout(() => setCopied(false), 1800); }}
+                      className="col-span-2 rounded-xl bg-white/[0.08] py-2 text-[0.8125rem] font-medium text-white/80">{copied ? "Copied" : "Copy details"}</button>
                   </div>
                 </motion.div>
               )}
@@ -220,7 +228,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                 else if (i.offset.x > 70 && shots[idx - 1]) { tap(); setOpen(shots[idx - 1].id); }
               }}>
               {cur.kind === "photo"
-                ? <img src={full ?? cur.url} alt="" className="h-full w-full object-contain" />
+                ? <img src={full ?? cur.url} alt="" className="h-full w-full object-contain" onLoad={(e) => setDims({ id: cur.id, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
                 : full && <video src={full} controls autoPlay loop playsInline className="h-full w-full object-contain" />}
               <AnimatePresence>
                 {burst !== 0 && (
@@ -250,7 +258,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   );
 }
 
-function InfoRow({ icon, label, value }: { icon: "looks" | "film" | "camera" | "pin"; label: string; value: string }) {
+function InfoRow({ icon, label, value }: { icon: "looks" | "film" | "camera" | "pin" | "info" | "image" | "ratio"; label: string; value: string }) {
   return (
     <div className="flex items-center gap-2 min-w-0">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08]"><I n={icon} className="h-[15px] w-[15px] text-white/55" /></span>
