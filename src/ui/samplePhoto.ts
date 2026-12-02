@@ -13,7 +13,9 @@ const subs = new Set<(i: number) => void>();
 
 function load(): number {
   try {
-    const n = Number(localStorage.getItem(KEY));
+    const raw = localStorage.getItem(KEY);
+    if (raw === null) return DEFAULT; // Number(null) is 0, which would silently pick the first photo
+    const n = Number(raw);
     return Number.isInteger(n) && n >= 0 && n < PHOTOS.length ? n : DEFAULT;
   } catch { return DEFAULT; }
 }

@@ -7,15 +7,16 @@ let canvas: HTMLCanvasElement | null = null;
 let chain: Promise<unknown> = Promise.resolve();
 const cache = new Map<string, string>();
 
-const keyOf = (p: Preset, i: number) => i + "|" + p.id + ":" + (p.id.startsWith("my-") ? JSON.stringify([p.layers, p.overlays]).length + ":" + JSON.stringify(p.layers).slice(0, 400) : "");
+const keyOf = (p: Preset, i: number, tag: string) => i + "|" + tag + "|" + p.id + ":" + (p.id.startsWith("my-") ? JSON.stringify([p.layers, p.overlays]).length + ":" + JSON.stringify(p.layers).slice(0, 400) : "");
 
 /** Renders a small preview of a look on the shared sample scene. Queued so the UI stays responsive. */
 // Changing the sample photo repoints the shared renderer; cached thumbnails are keyed by photo, so old ones stay valid.
 let loaded = -1;
 
-export function thumbFor(p: Preset): Promise<string> {
+/** `tag` tells apart variants of one preset that share an id, such as the same camera with different films. */
+export function thumbFor(p: Preset, tag = ""): Promise<string> {
   const idx = getSample();
-  const k = keyOf(p, idx);
+  const k = keyOf(p, idx, tag);
   const hit = cache.get(k);
   if (hit) return Promise.resolve(hit);
   const job = chain.then(async () => {
