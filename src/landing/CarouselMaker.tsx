@@ -6,6 +6,8 @@ import { acceptMedia } from "@/ui/media";
 import { applyLook } from "@/ui/applyLook";
 import { PRESETS, presetById } from "@/presets";
 import { thumbFor } from "@/ui/thumbs";
+import { PanoSplit } from "@/ui/PanoSplit";
+import { DEFAULTS } from "@/ui/settings";
 
 /**
  * The carousel maker, on the web, so someone can make a post without installing anything. Looks work here too.
@@ -30,6 +32,12 @@ export function CarouselMaker() {
   const [note, setNote] = useState("");
   const [lookId, setLookId] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  /** A look chosen for one page only, by photo id. A page not listed follows the look chosen for every page. */
+  const [pageLooks, setPageLooks] = useState<Record<string, string | null>>({});
+  const [scope, setScope] = useState<"all" | "page">("all");
+  /** Photo ids left out of the download, so one page can be re-saved after a small change. */
+  const [left, setLeft] = useState<string[]>([]);
+  const [pano, setPano] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Photos run through the chosen look, made once each and kept until the look changes. */
   const litCache = useRef(new Map<string, Promise<ImageBitmap>>());
@@ -45,16 +53,23 @@ export function CarouselMaker() {
 
 
   const lit = useCallback((pic: Pic): Promise<ImageBitmap> => {
-    const preset = lookId ? presetById(lookId) : null;
+    const id = pic.id in pageLooks ? pageLooks[pic.id] : lookId;
+    const preset = id ? presetById(id) : null;
     if (!preset) return Promise.resolve(pic.bmp);
     const k = `${pic.id}|${preset.id}`;
     let h = litCache.current.get(k);
     if (!h) { h = applyLook(pic.blob, preset, 1600); litCache.current.set(k, h); }
     return h;
-  }, [lookId]);
-  useEffect(() => () => { litCache.current.forEach((h) => void h.then((b) => b.close()).catch(() => {})); litCache.current.clear(); }, [lookId]);
+  }, [lookId, pageLooks]);
+  useEffect(() => () => { litCache.current.forEach((h) => void h.then((b) => b.close()).catch(() => {})); litCache.current.clear(); }, [lookId, pageLooks]);
 
   // A small preview of each look on the first photo, made on demand so the list costs nothing until opened.
+  const cur = pics[Math.min(page, pics.length - 1)];
+  const chosenLook = scope === "page" && cur ? (cur.id in pageLooks ? pageLooks[cur.id] : lookId) : lookId;
+  const chooseLook = (id: string | null) => {
+    if (scope === "page" && cur) setPageLooks((m) => ({ ...m, [cur.id]: id }));
+    else { setLookId(id); setPageLooks({}); }
+  };
   const shelf = useMemo(() => PRESETS.slice(0, 24), []);
   useEffect(() => {
     let dead = false;
@@ -110,12 +125,83 @@ export function CarouselMaker() {
       : "None of those could be read. JPEG, PNG and WebP work.");
   };
 
+  /** Saves a set of blobs as numbered downloads, in order. */
+  const download = async (blobs: Blob[], extension: string) => {
+    for (let i = 0; i < blobs.length; i++) {
+      const url = URL.createObjectURL(blobs[i]);
+      const a = document.createElement("a");
+      a.href = url; a.download = `pixi-pano-${String(i + 1).padStart(2, "0")}.${extension}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      await new Promise((r) => setTimeout(r, 120));
+    }
+  };
+
+  /** A video of the carousel scrolling past, one page after another: what some people post as a reel. Recorded in the browser. */
+  const scrollVideo = async () => {
+    const idx = Array.from({ length: pages }, (_, i) => i).filter((i) => !(pics[i] && left.includes(pics[i].id)));
+    if (idx.length < 2 || typeof MediaRecorder === "undefined") { setNote(idx.length < 2 ? "A scroll video needs at least two pages." : "This browser can't record video."); return; }
+    setBusy("Making the scroll video…");
+    try {
+      const sc = 0.67;
+      const sz = layoutSize(tpl, sc);
+      const W = Math.round(sz.w), H = Math.round(sz.h);
+      const frames: HTMLCanvasElement[] = [];
+      for (const i of idx) {
+        const c = document.createElement("canvas");
+        const photos = await Promise.all(tpl.slots.map(async (_, n) => {
+          const p = tpl.slots[n]?.pan ? pics[0] : pics[i + n] ?? pics[i];
+          if (!p) return null;
+          const b = await lit(p);
+          return { src: b, w: b.width, h: b.height };
+        }));
+        renderLayout(c, { template: tpl, photos, values, scale: sc, slide: { index: i + 1, total: pages } });
+        frames.push(c);
+      }
+      const out = document.createElement("canvas"); out.width = W; out.height = H;
+      const g = out.getContext("2d")!;
+      const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
+      const rec = new MediaRecorder(out.captureStream(30), type ? { mimeType: type, videoBitsPerSecond: 6_000_000 } : undefined);
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const done = new Promise<void>((r) => { rec.onstop = () => r(); });
+      const HOLD = 1.1, MOVE = 0.55, total = frames.length * HOLD + (frames.length - 1) * MOVE;
+      rec.start();
+      const t0 = performance.now();
+      await new Promise<void>((res) => {
+        const tick = () => {
+          const t = (performance.now() - t0) / 1000;
+          if (t >= total) { res(); return; }
+          // Each page holds, then slides to the next with an ease.
+          const slot = HOLD + MOVE;
+          const k = Math.min(frames.length - 1, Math.floor(t / slot));
+          const into = t - k * slot;
+          const m = into > HOLD ? Math.min(1, (into - HOLD) / MOVE) : 0;
+          const e = m < 0.5 ? 2 * m * m : 1 - Math.pow(-2 * m + 2, 2) / 2;
+          g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+          g.drawImage(frames[k], -e * W, 0, W, H);
+          if (k + 1 < frames.length && e > 0) g.drawImage(frames[k + 1], (1 - e) * W, 0, W, H);
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      rec.stop(); await done;
+      const blob = new Blob(chunks, { type: type.split(";")[0] || "video/webm" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `pixi-scroll.${type.startsWith("video/mp4") ? "mp4" : "webm"}`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setNote("Scroll video downloaded");
+    } catch { setNote("The scroll video didn't finish. Try fewer pages."); }
+    setBusy("");
+  };
+
   const exportAll = async () => {
     if (!pics.length) return;
     setBusy("Making your pages…");
     const made: Blob[] = [];
     try {
-      for (let i = 0; i < pages; i++) {
+      const out = Array.from({ length: pages }, (_, i) => i).filter((i) => !(pics[i] && left.includes(pics[i].id)));
+      for (const [k, i] of out.entries()) {
         const c = document.createElement("canvas");
         const photos = await Promise.all(tpl.slots.map(async (_, n) => {
           const p = tpl.slots[n]?.pan ? pics[0] : pics[i + n] ?? pics[i];
@@ -125,7 +211,7 @@ export function CarouselMaker() {
         }));
         renderLayout(c, { template: tpl, photos, values, scale: 1, slide: { index: i + 1, total: pages } });
         made.push(await layoutToBlob(c, "image/jpeg", 0.94));
-        setBusy(`Making your pages… ${i + 1} of ${pages}`);
+        setBusy(`Making your pages… ${k + 1} of ${out.length}`);
       }
       // One download per page, numbered, so they stay in order in the phone's picker.
       for (let i = 0; i < made.length; i++) {
@@ -147,6 +233,7 @@ export function CarouselMaker() {
   };
 
   const size = layoutSize(tpl, 1);
+  const keep = pics.filter((p) => !left.includes(p.id)).length || (pics.length ? 0 : 1);
 
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-10 text-white">
@@ -175,6 +262,10 @@ export function CarouselMaker() {
               <span className="tabular-nums text-[0.8125rem] text-white/50">{Math.min(page + 1, pages)} / {pages}</span>
               <button onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} disabled={page >= pages - 1}
                 aria-label="Next page" className="rounded-full bg-white/[0.08] px-4 py-2 text-[0.875rem] disabled:opacity-30">→</button>
+              {cur && (
+                <button onClick={() => setLeft((a) => (a.includes(cur.id) ? a.filter((x) => x !== cur.id) : [...a, cur.id]))} aria-pressed={left.includes(cur.id)}
+                  className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-semibold ${left.includes(cur.id) ? "bg-[var(--accent)] text-black" : "bg-white/[0.08]"}`}>{left.includes(cur.id) ? "Left out" : "Save it"}</button>
+              )}
             </div>
           )}
         </section>
@@ -186,6 +277,7 @@ export function CarouselMaker() {
               className="w-full rounded-2xl bg-white py-3 text-[0.9375rem] font-semibold text-black">
               {pics.length ? "Add more photos" : "Choose photos"}
             </button>
+            <button onClick={() => setPano(true)} className="mt-2 w-full rounded-2xl bg-white/[0.08] py-3 text-[0.9375rem] font-medium">Split one panorama into slices</button>
             <input ref={fileRef} type="file" accept="image/*" multiple hidden
               onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />
             {pics.length > 0 && (
@@ -212,17 +304,25 @@ export function CarouselMaker() {
           <div>
             <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Look</h2>
             <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
-              <button onClick={() => setLookId(null)} aria-pressed={lookId === null}
-                className={`h-16 w-14 shrink-0 rounded-lg bg-white/[0.07] text-[0.75rem] ${lookId === null ? "ring-2 ring-white" : "opacity-70"}`}>Original</button>
+              <button onClick={() => chooseLook(null)} aria-pressed={chosenLook === null}
+                className={`h-16 w-14 shrink-0 rounded-lg bg-white/[0.07] text-[0.75rem] ${chosenLook === null ? "ring-2 ring-white" : "opacity-70"}`}>Original</button>
               {shelf.map((pr) => (
-                <button key={pr.id} onClick={() => setLookId(pr.id)} aria-pressed={lookId === pr.id} aria-label={pr.name}
-                  className={`relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white/[0.07] ${lookId === pr.id ? "ring-2 ring-white" : "opacity-80"}`}>
+                <button key={pr.id} onClick={() => chooseLook(pr.id)} aria-pressed={chosenLook === pr.id} aria-label={pr.name}
+                  className={`relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white/[0.07] ${chosenLook === pr.id ? "ring-2 ring-white" : "opacity-80"}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- a data url */}
                   {thumbs[pr.id] && <img src={thumbs[pr.id]} alt="" className="h-full w-full object-cover" />}
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-[0.8125rem] text-white/45">{lookId ? `${presetById(lookId)?.name} on every page` : "Pick a look to apply to every page."}</p>
+            {pics.length > 1 && (
+              <div className="mt-2 flex gap-1.5" role="group" aria-label="Apply look to">
+                {(["all", "page"] as const).map((v) => (
+                  <button key={v} onClick={() => setScope(v)} aria-pressed={scope === v}
+                    className={`rounded-full px-3 py-1.5 text-[0.75rem] font-medium ${scope === v ? "bg-white text-black" : "bg-white/[0.08] text-white/75"}`}>{v === "all" ? "Every page" : `Page ${Math.min(page + 1, pages)} only`}</button>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-[0.8125rem] text-white/45">{chosenLook ? `${presetById(chosenLook)?.name} on ${scope === "page" ? "this page" : "every page"}` : `Pick a look to apply to ${scope === "page" ? "this page" : "every page"}.`}</p>
           </div>
 
           <div>
@@ -251,10 +351,12 @@ export function CarouselMaker() {
           )}
 
           <div>
-            <button onClick={() => void exportAll()} disabled={!pics.length || !!busy}
+            <button onClick={() => void exportAll()} disabled={!pics.length || !keep || !!busy}
               className="w-full rounded-2xl bg-[var(--accent)] py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-35">
-              {pics.length ? `Download ${pages} ${pages === 1 ? "page" : "pages"}` : "Add photos to start"}
+              {pics.length ? `Download ${keep === pages ? pages : `${keep} of ${pages}`} ${pages === 1 ? "page" : "pages"}` : "Add photos to start"}
             </button>
+            <button onClick={() => void scrollVideo()} disabled={pics.length < 2 || !!busy}
+              className="mt-2 w-full rounded-2xl bg-white/[0.08] py-3 text-[0.9375rem] font-medium disabled:opacity-35">Download as scroll video</button>
             {note && <p aria-live="polite" className="mt-2 text-[0.8125rem] text-white/55">{note}</p>}
             <p className="mt-3 text-[0.75rem] leading-relaxed text-white/35">
               Pages download one by one, numbered in order. Upload them to Instagram in that order and
@@ -263,6 +365,7 @@ export function CarouselMaker() {
           </div>
         </section>
       </div>
+      {pano && <PanoSplit photos={[]} settings={DEFAULTS} onClose={() => setPano(false)} onExport={download} onShare={download} download />}
     </main>
   );
 }

@@ -359,13 +359,23 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
     const rank = new Map(recentLookIds.map((id, i) => [id, i]));
     return [...looks].sort((a, b) => (rank.get(a.preset.id) ?? 999) - (rank.get(b.preset.id) ?? 999));
   }, [looks, recentLookIds]);
+  const [ff, setFf] = useState<{ kind?: string; ratio?: string; n?: string }>({});
+  const filtering = !!(ff.kind || ff.ratio || ff.n);
   const frames = useMemo(() => {
+    if (filtering) {
+      const ratioOf = (l: (typeof LAYOUTS)[number]) => { const r = l.w / l.h; return Math.abs(r - 1) < 0.03 ? "1:1" : Math.abs(r - 0.8) < 0.03 ? "4:5" : Math.abs(r - 9 / 16) < 0.03 ? "9:16" : "other"; };
+      const hit = LAYOUTS.filter((l) =>
+        (!ff.kind || l.kind === ff.kind) &&
+        (!ff.ratio || ratioOf(l) === ff.ratio) &&
+        (!ff.n || (l.kind === "carousel" ? true : ff.n === "4+" ? l.slots.length >= 4 : l.slots.length === Number(ff.n))));
+      return hit.sort((a, b) => FAMILY_ORDER.indexOf(a.family) - FAMILY_ORDER.indexOf(b.family));
+    }
     const featured = FEATURED.map((id) => LAYOUTS.find((l) => l.id === id)).filter((l): l is (typeof LAYOUTS)[number] => !!l);
     const rest = [...LAYOUTS].filter((l) => !FEATURED.includes(l.id)).sort((a, b) => FAMILY_ORDER.indexOf(a.family) - FAMILY_ORDER.indexOf(b.family));
     // The current frame is always visible, even if it lives under More.
     const cur = rest.find((l) => l.id === doc.tplId);
     return allFrames ? [...featured, ...rest] : cur ? [...featured, cur] : featured;
-  }, [allFrames, doc.tplId]);
+  }, [allFrames, doc.tplId, ff, filtering]);
 
   const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
   const ready = carousel ? keepCount > 0 : doc.srcs.some(Boolean);
@@ -437,7 +447,16 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
             keeps the last photo clear of the Save button rather than under it. */}
         <div className="h-[10.5rem] max-h-[34dvh] overflow-y-auto overscroll-contain pb-3">
           {tab === "frame" && (
+            <>
+            <div className="mb-2 flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }} aria-label="Filter frames">
+              {([["kind", "carousel", "Carousel"], ["kind", "strip", "Strip"], ["kind", "card", "Card"], ["kind", "print", "Print"], ["ratio", "1:1", "1:1"], ["ratio", "4:5", "4:5"], ["ratio", "9:16", "9:16"], ["n", "1", "1 photo"], ["n", "2", "2"], ["n", "3", "3"], ["n", "4+", "4+"]] as const).map(([g, v, label]) => (
+                <button key={g + v} onClick={() => { tap(); setFf((f) => ({ ...f, [g]: f[g] === v ? undefined : v })); }} aria-pressed={ff[g] === v}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.75rem] font-medium ${ff[g] === v ? "bg-white text-black" : "bg-white/[0.08] text-white/75"}`}>{label}</button>
+              ))}
+              {filtering && <button onClick={() => { tap(); setFf({}); }} className="shrink-0 px-2 text-[0.75rem] text-white/50">Clear</button>}
+            </div>
             <div className="flex gap-3 overflow-x-auto px-4 pb-2" style={{ scrollbarWidth: "none" }}>
+              {filtering && frames.length === 0 && <p className="py-8 text-[0.8125rem] text-white/45">No frame matches all of those. Clear one.</p>}
               {frames.map((t) => (
                 <button key={t.id} onClick={() => { tap(); pickFrame(t.id); }} className="w-[80px] shrink-0 text-center">
                   <div className={`flex h-[116px] items-center justify-center rounded-xl bg-white/[0.06] p-1.5 ${t.id === doc.tplId ? "shadow-[inset_0_0_0_2px_var(--accent)]" : ""}`}>
@@ -447,14 +466,15 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
                   <div className="truncate text-[0.6875rem] text-white/35">{t.kind === "carousel" ? "Carousel" : t.kind === "sheet" ? "12 photos" : t.kind === "print" ? `${t.paper} · ${t.slots.length} photo${t.slots.length > 1 ? "s" : ""}` : `${t.slots.length} photo${t.slots.length > 1 ? "s" : ""}`}</div>
                 </button>
               ))}
-              <button onClick={() => { tap(); setAllFrames((a) => !a); }} aria-expanded={allFrames} className="w-[80px] shrink-0 text-center">
+              {!filtering && <button onClick={() => { tap(); setAllFrames((a) => !a); }} aria-expanded={allFrames} className="w-[80px] shrink-0 text-center">
                 <div className="flex h-[116px] flex-col items-center justify-center gap-1 rounded-xl bg-white/[0.04] text-white/60">
                   <I n={allFrames ? "chevL" : "plus"} className="h-5 w-5" w={2} />
                   <span className="text-[0.75rem] font-medium">{allFrames ? "Fewer" : `${LAYOUTS.length - FEATURED.length} more`}</span>
                 </div>
                 <div className="mt-1 truncate text-[0.6875rem] font-medium">{allFrames ? "Show fewer" : "More frames"}</div>
-              </button>
+              </button>}
             </div>
+            </>
           )}
 
           {tab === "photos" && (
