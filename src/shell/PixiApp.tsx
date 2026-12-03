@@ -41,6 +41,7 @@ import { FrameMeter } from "@/ui/FrameMeter";
 import { applySystemTextSize } from "@/ui/textSize";
 import { FILMS } from "@/presets/films";
 import { useDraft } from "@/ui/useDraft";
+import { QuickToggle, QuickTray } from "@/ui/QuickTray";
 import { loadFavs, loadLooks, lookToPreset, newId, persistFavs, persistLooks, presetToLook, type SavedLook } from "@/ui/store";
 import { PRESETS } from "@/presets";
 import { useToasts } from "@/ui/useToasts";
@@ -148,6 +149,7 @@ export default function PixiApp() {
   const [favs, setFavs] = useState<string[]>([]);
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
   const [filmId, setFilmId] = useState<string | null>(null);
+  const [quick, setQuick] = useState(false);
   const [compare, setCompare] = useState(false);
   const { toast, say, dismiss: setToast } = useToasts();
   const [dev, setDev] = useState<{ id: string; url: string } | null>(null);
@@ -990,6 +992,13 @@ export default function PixiApp() {
                   <label className="cursor-pointer rounded-full bg-white/12 px-4 py-1.5 text-[0.8125rem] font-medium">Import a photo<input type="file" accept="image/*" hidden onChange={(e) => importFile(e.target.files?.[0])} /></label>
                 </div>
               </div>
+            )}
+
+            {view === "camera" && !recording && !busy && boothStep === 0 && !quick && <QuickToggle onOpen={() => setQuick(true)} />}
+            {view === "camera" && (
+              <QuickTray open={quick} onClose={() => setQuick(false)} cams={allCams} camId={camId} onCam={setCamId} baseCam={camDef}
+                filmId={filmId} onFilm={setFilmId} favs={favs} intensity={intensity} onIntensity={setIntensity}
+                onLayers={() => { setQuick(false); openBuilder(); }} onNew={() => { setQuick(false); openBuilder(); }} />
             )}
 
             {settings.meter && view === "camera" && <FrameMeter />}
