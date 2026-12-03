@@ -19,7 +19,9 @@ type RatioId = (typeof RATIOS)[number]["id"];
 const MIN = 2, MAX = 10;
 
 /** One photo, cut into 2–10 slices that swipe together as a seamless carousel. */
-export function PanoSplit({ photos, settings, onClose, onExport, onShare }: {
+export function PanoSplit({ photos, settings, onClose, onExport, onShare, download }: {
+  /** The web page saves by downloading, so the button says so. */
+  download?: boolean;
   photos: BuildSource[];
   settings: Settings;
   onClose: () => void;
@@ -166,7 +168,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare }: {
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="share" className="h-5 w-5" /></motion.button>
           <motion.button whileTap={press} transition={snappy} onClick={() => run("export")} disabled={!bmp || !!busy}
             className="flex-1 rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-35">
-            Save {n} slices{settings.saveMode === "auto" ? " to roll and phone" : " to roll"}
+            {download ? `Download ${n} slices` : `Save ${n} slices${settings.saveMode === "auto" ? " to roll and phone" : " to roll"}`}
           </motion.button>
         </div>
       </div>
