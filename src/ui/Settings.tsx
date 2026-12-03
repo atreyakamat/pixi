@@ -1,4 +1,5 @@
 "use client";
+import { previewShutter } from "./feel";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { I } from "./icons";
@@ -298,8 +299,8 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           <Row label="Haptics" sub="A light touch when you press a control, a firmer one for the shutter">
             <Toggle on={settings.haptics} onChange={(v) => set("haptics", v)} label="Haptics" />
           </Row>
-          <Row label="Shutter sound" sub="A quiet click. Follows your phone's media volume">
-            <Toggle on={settings.sound} onChange={(v) => set("sound", v)} label="Shutter sound" />
+          <Row label="Shutter sound" sub="A vintage film-camera click and wind-on. Follows your phone's media volume">
+            <Toggle on={settings.sound} onChange={(v) => { set("sound", v); if (v) previewShutter(); }} label="Shutter sound" />
           </Row>
         </Group>
 

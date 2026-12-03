@@ -13,7 +13,7 @@ export interface Settings {
   stripPair: boolean;
   /** Cap on how many shots Pixi keeps on the phone. Oldest go first. */
   rollLimit: number;
-  /** A quiet shutter click. */
+  /** A vintage film-camera shutter sound. */
   sound: boolean;
   /** Show the look builder and its tools. Off keeps Pixi to shoot, develop, make. */
   advanced: boolean;
