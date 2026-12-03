@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { PixiMark } from "@/ui/Logo";
 import { I, type IconName } from "@/ui/icons";
 import { reveal } from "@/ui/motion";
@@ -8,8 +8,10 @@ import { LiveDemo } from "./LiveDemo";
 import { Showcase } from "./Showcase";
 import { PhotoCredits, PhotoWall } from "./PhotoWall";
 import { AppShots } from "./AppShots";
+import { PRESETS } from "@/presets";
+import { APK, ApkBar, ApkButton, ApkSection, Track, useAndroid } from "./ApkCta";
+import { LiveStats } from "./LiveStats";
 
-const APK = process.env.NEXT_PUBLIC_PIXI_APK;
 const REPO = "https://github.com/atreyakamat/pixi";
 
 const rise = { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-80px" }, transition: reveal } as const;
@@ -23,11 +25,32 @@ const STEPS: { n: string; title: string; body: string }[] = [
 const FACTS: { icon: IconName; title: string; body: string }[] = [
   { icon: "lock", title: "No account", body: "Nothing to sign up for. Open it and shoot." },
   { icon: "camera", title: "On your device", body: "Every look is rendered by your phone's graphics chip. Photos are stored in the app, on the phone." },
-  { icon: "close", title: "No uploads, no ads, no tracking", body: "Pixi has no server to send anything to. The app makes no network requests." },
+  { icon: "close", title: "No uploads, no ads", body: "The app has no server to send anything to and makes no network requests. This website counts visits and downloads, anonymously, and nothing else." },
   { icon: "save", title: "Your backup, your call", body: "Export the whole roll as a zip whenever you like, and restore it on a new phone." },
 ];
 
+/** A slow strip of look names under the hero. Still when the person has asked for less motion. */
+function Marquee() {
+  const calm = useReducedMotion();
+  const names = PRESETS.map((p) => p.name);
+  const row = (
+    <div className="flex shrink-0 items-center gap-3 pr-3">
+      {names.map((n, i) => (
+        <span key={`${n}-${i}`} className="lcd whitespace-nowrap rounded-full bg-white/[0.06] px-4 py-2 text-[0.8125rem] text-white/60 shadow-[inset_0_0_0_1px_rgba(255,255,255,.06)]">{n}</span>
+      ))}
+    </div>
+  );
+  return (
+    <div aria-hidden className="relative overflow-hidden py-6 [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]">
+      <motion.div className="flex w-max" animate={calm ? undefined : { x: ["0%", "-50%"] }} transition={{ duration: 160, ease: "linear", repeat: Infinity }}>
+        {row}{row}
+      </motion.div>
+    </div>
+  );
+}
+
 export function Landing() {
+  const android = useAndroid();
   const { scrollY } = useScroll();
   const glow = useTransform(scrollY, [0, 600], [1, 0.25]);
   const lift = useTransform(scrollY, [0, 600], [0, -40]);
@@ -42,10 +65,12 @@ export function Landing() {
           <a href="#looks" className="hidden text-white/60 hover:text-white sm:block">Looks</a>
           <a href="/make/" className="hidden text-white/60 hover:text-white sm:block">Carousel</a>
           <a href="#privacy" className="hidden text-white/60 hover:text-white sm:block">Privacy</a>
+          {APK ? <a href="#get" className="hidden text-white/60 hover:text-white sm:block">Android</a> : null}
           <a href="/app/" className="rounded-full bg-white px-4 py-2 font-semibold text-black">Open Pixi</a>
         </nav>
       </header>
 
+      <Track kind="view" />
       <main className="relative">
         <section className="mx-auto grid max-w-6xl items-center gap-14 px-6 pb-24 pt-10 md:grid-cols-[1.05fr_.95fr] md:pt-20">
           <motion.div style={{ y: lift }}>
@@ -57,20 +82,24 @@ export function Landing() {
               Pixi turns your phone into a 2003 digicam and develops every shot like an instant print. Your photos never leave the phone.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: 0.22 }} className="mt-9 flex flex-wrap items-center gap-3">
-              <a href="/app/" className="rounded-full bg-white px-7 py-4 text-[1.0625rem] font-semibold text-black transition-transform active:scale-95">Open the camera</a>
+              {android && APK ? <ApkButton className="rounded-full bg-white px-7 py-4 text-[1.0625rem] font-semibold text-black transition-transform active:scale-95">Get the Android app</ApkButton> : null}
+              <a href="/app/" className={`rounded-full px-7 py-4 text-[1.0625rem] font-semibold transition-transform active:scale-95 ${android && APK ? "bg-white/10" : "bg-white text-black"}`}>Open the camera</a>
               <a href="/make/" className="rounded-full bg-white/10 px-7 py-4 text-[1.0625rem] font-semibold transition-transform active:scale-95">Make a carousel</a>
-              {APK ? <a href={APK} className="rounded-full bg-white/10 px-7 py-4 text-[1.0625rem] font-semibold transition-transform active:scale-95">Get the Android app</a> : null}
+              {!android && APK ? <a href="#get" className="rounded-full bg-white/10 px-7 py-4 text-[1.0625rem] font-semibold transition-transform active:scale-95">Get the Android app</a> : null}
             </motion.div>
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-4 text-[0.8125rem] text-white/40">Works in your browser, no install, and offline after your first visit. {APK ? "" : "The Android app is on the way."}</motion.p>
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-4 text-[0.8125rem] text-white/40">Works in your browser, no install, and offline after your first visit. {APK ? "The Android app is faster still." : "The Android app is on the way."}</motion.p>
           </motion.div>
           <motion.div initial={{ opacity: 0, y: 40, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ ...reveal, delay: 0.18 }}><LiveDemo /></motion.div>
         </section>
+
+        <Marquee />
+        <LiveStats />
 
         <section className="mx-auto max-w-6xl px-6 py-20">
           <motion.h2 {...rise} className="max-w-[22ch] text-[clamp(1.9rem,4.4vw,3rem)] font-bold leading-[1.05] tracking-[-0.03em]">Three steps. Nothing in the way.</motion.h2>
           <div className="mt-12 grid gap-5 md:grid-cols-3">
             {STEPS.map((s, i) => (
-              <motion.div key={s.n} {...rise} transition={{ ...reveal, delay: i * 0.08 }} className="rounded-[1.75rem] bg-white/[0.05] p-7 shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)]">
+              <motion.div key={s.n} {...rise} whileHover={{ y: -6 }} transition={{ ...reveal, delay: i * 0.08 }} className="rounded-[1.75rem] bg-white/[0.05] p-7 shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)]">
                 <div className="lcd text-[0.75rem] font-semibold text-[var(--accent)]">{s.n}</div>
                 <h3 className="mt-3 text-[1.5rem] font-bold tracking-[-0.02em]">{s.title}</h3>
                 <p className="mt-2.5 text-[1rem] leading-[1.5] text-white/60">{s.body}</p>
@@ -125,6 +154,8 @@ export function Landing() {
           </motion.div>
         </section>
 
+        <ApkSection />
+
         <section className="mx-auto max-w-6xl px-6 pb-28 pt-10 text-center">
           <motion.div {...rise} className="flex flex-col items-center">
             <PixiMark size={72} />
@@ -133,6 +164,8 @@ export function Landing() {
           </motion.div>
         </section>
       </main>
+
+      <ApkBar />
 
       <footer className="relative border-t border-white/[0.07]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-[0.8125rem] text-white/45">
