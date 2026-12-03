@@ -3,9 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LAYOUTS, layoutById } from "@/ui/layoutTemplates";
 import { isCarousel, layoutSize, layoutToBlob, renderLayout, type Layout } from "@/ui/layouts";
 import { acceptMedia } from "@/ui/media";
+import { applyLook } from "@/ui/applyLook";
+import { PRESETS, presetById } from "@/presets";
+import { thumbFor } from "@/ui/thumbs";
 
 /**
- * The carousel maker, on the web, so someone can make a post without installing anything.
+ * The carousel maker, on the web, so someone can make a post without installing anything. Looks work here too.
  *
  * It is the same layout engine the app uses — the frames are data, and this page renders them with
  * the same code — so a carousel made here is identical to one made in Pixi. Photos are read with
@@ -16,7 +19,7 @@ import { acceptMedia } from "@/ui/media";
 const IG_PER_POST = 20;
 const MAX_PHOTOS = 60;
 
-interface Pic { id: string; bmp: ImageBitmap; url: string }
+interface Pic { id: string; bmp: ImageBitmap; blob: Blob; url: string }
 
 export function CarouselMaker() {
   const [pics, setPics] = useState<Pic[]>([]);
@@ -25,7 +28,11 @@ export function CarouselMaker() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  const [lookId, setLookId] = useState<string | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** Photos run through the chosen look, made once each and kept until the look changes. */
+  const litCache = useRef(new Map<string, Promise<ImageBitmap>>());
   const fileRef = useRef<HTMLInputElement>(null);
 
   const frames = useMemo(() => LAYOUTS.filter(isCarousel), []);
@@ -36,26 +43,50 @@ export function CarouselMaker() {
   // Revoke the preview urls when the photos change, or a long session leaks every one of them.
   useEffect(() => () => { pics.forEach((p) => URL.revokeObjectURL(p.url)); }, [pics]);
 
-  const draw = useCallback(() => {
+
+  const lit = useCallback((pic: Pic): Promise<ImageBitmap> => {
+    const preset = lookId ? presetById(lookId) : null;
+    if (!preset) return Promise.resolve(pic.bmp);
+    const k = `${pic.id}|${preset.id}`;
+    let h = litCache.current.get(k);
+    if (!h) { h = applyLook(pic.blob, preset, 1600); litCache.current.set(k, h); }
+    return h;
+  }, [lookId]);
+  useEffect(() => () => { litCache.current.forEach((h) => void h.then((b) => b.close()).catch(() => {})); litCache.current.clear(); }, [lookId]);
+
+  // A small preview of each look on the first photo, made on demand so the list costs nothing until opened.
+  const shelf = useMemo(() => PRESETS.slice(0, 24), []);
+  useEffect(() => {
+    let dead = false;
+    void (async () => {
+      for (const pr of shelf) {
+        if (dead) return;
+        const u = await thumbFor(pr).catch(() => "");
+        if (u && !dead) setThumbs((t) => (t[pr.id] ? t : { ...t, [pr.id]: u }));
+      }
+    })();
+    return () => { dead = true; };
+  }, [shelf]);
+
+  const drawToken = useRef(0);
+  const draw = useCallback(async () => {
     const c = canvasRef.current;
     if (!c) return;
+    const token = ++drawToken.current;
     const i = Math.min(page, pages - 1);
     const pic = pics[i];
-    renderLayout(c, {
-      template: tpl,
+    const photos = await Promise.all(tpl.slots.map(async (_, n) => {
       // A panorama frame needs the first photo; every other frame draws the page's own.
-      photos: tpl.slots.map((_, n) => {
-        const p = tpl.slots[n]?.pan ? pics[0] : pics[i + n] ?? pic;
-        return p ? { src: p.bmp, w: p.bmp.width, h: p.bmp.height } : null;
-      }),
-      values,
-      scale: 1,
-      placeholder: true,
-      slide: { index: i + 1, total: pages },
-    });
-  }, [tpl, pics, page, pages, values]);
+      const p = tpl.slots[n]?.pan ? pics[0] : pics[i + n] ?? pic;
+      if (!p) return null;
+      const b = await lit(p);
+      return { src: b, w: b.width, h: b.height };
+    }));
+    if (token !== drawToken.current) return; // a newer draw superseded this one
+    renderLayout(c, { template: tpl, photos, values, scale: 1, placeholder: true, slide: { index: i + 1, total: pages } });
+  }, [tpl, pics, page, pages, values, lit]);
 
-  useEffect(() => { draw(); }, [draw]);
+  useEffect(() => { void draw(); }, [draw]);
 
   const add = async (files: FileList | null) => {
     const list = Array.from(files ?? []).slice(0, MAX_PHOTOS);
@@ -69,7 +100,7 @@ export function CarouselMaker() {
       if (!m || m.kind !== "photo") { skipped++; continue; }
       try {
         const bmp = await createImageBitmap(m.blob);
-        next.push({ id: `${f.name}-${f.size}-${next.length}`, bmp, url: URL.createObjectURL(m.blob) });
+        next.push({ id: `${f.name}-${f.size}-${next.length}`, bmp, blob: m.blob, url: URL.createObjectURL(m.blob) });
       } catch { skipped++; }
     }
     setPics((prev) => [...prev, ...next].slice(0, MAX_PHOTOS));
@@ -86,16 +117,13 @@ export function CarouselMaker() {
     try {
       for (let i = 0; i < pages; i++) {
         const c = document.createElement("canvas");
-        renderLayout(c, {
-          template: tpl,
-          photos: tpl.slots.map((_, n) => {
-            const p = tpl.slots[n]?.pan ? pics[0] : pics[i + n] ?? pics[i];
-            return p ? { src: p.bmp, w: p.bmp.width, h: p.bmp.height } : null;
-          }),
-          values,
-          scale: 1,
-          slide: { index: i + 1, total: pages },
-        });
+        const photos = await Promise.all(tpl.slots.map(async (_, n) => {
+          const p = tpl.slots[n]?.pan ? pics[0] : pics[i + n] ?? pics[i];
+          if (!p) return null;
+          const b = await lit(p);
+          return { src: b, w: b.width, h: b.height };
+        }));
+        renderLayout(c, { template: tpl, photos, values, scale: 1, slide: { index: i + 1, total: pages } });
         made.push(await layoutToBlob(c, "image/jpeg", 0.94));
         setBusy(`Making your pages… ${i + 1} of ${pages}`);
       }
@@ -179,6 +207,22 @@ export function CarouselMaker() {
                   className="mt-2 text-[0.8125rem] text-white/45 underline-offset-4 hover:underline">Clear all</button>
               </>
             )}
+          </div>
+
+          <div>
+            <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Look</h2>
+            <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+              <button onClick={() => setLookId(null)} aria-pressed={lookId === null}
+                className={`h-16 w-14 shrink-0 rounded-lg bg-white/[0.07] text-[0.75rem] ${lookId === null ? "ring-2 ring-white" : "opacity-70"}`}>Original</button>
+              {shelf.map((pr) => (
+                <button key={pr.id} onClick={() => setLookId(pr.id)} aria-pressed={lookId === pr.id} aria-label={pr.name}
+                  className={`relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white/[0.07] ${lookId === pr.id ? "ring-2 ring-white" : "opacity-80"}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a data url */}
+                  {thumbs[pr.id] && <img src={thumbs[pr.id]} alt="" className="h-full w-full object-cover" />}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[0.8125rem] text-white/45">{lookId ? `${presetById(lookId)?.name} on every page` : "Pick a look to apply to every page."}</p>
           </div>
 
           <div>
