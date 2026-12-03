@@ -8,6 +8,7 @@ import { applyLook } from "./applyLook";
 import { I } from "./icons";
 import { fade, press, smooth, snappy, tap } from "./motion";
 import { ext, mime, type Settings } from "./settings";
+import { PanoSplit } from "./PanoSplit";
 
 export interface BuildSource { id: string; url: string; blob: Blob; kind: "photo" | "video" }
 
@@ -56,7 +57,7 @@ const IG_PER_POST = 20;
  * taken recently, already filled with the newest ones. One tap on Save and it is done.
  */
 function smartStart(photoIds: string[]): Doc {
-  const pick = photoIds.length >= 5 ? "ca-instant" : "st-classic";
+  const pick = photoIds.length >= 2 ? "ca-instant" : "st-classic";
   const t = layoutById(pick);
   if (isCarousel(t)) {
     const take = photoIds.slice(0, 10);
@@ -69,10 +70,38 @@ function smartStart(photoIds: string[]): Doc {
 const bmpKey = (src: string, look: string | null) => `${src}|${look ?? "-"}`;
 const blank = (tplId: string, n: number): Doc => ({ tplId, srcs: Array(n).fill(null), looks: Array(n).fill(null), caps: Array(n).fill(""), values: {} });
 
+const DRAFT_KEY = "pixi:build-draft:v1";
+/** The last arrangement, kept on the phone so switching apps (or a restart) never loses the work. Ids only, no photos. */
+function loadDraft(have: Set<string>): { doc: Doc; skipped: string[] } | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { doc?: Doc; skipped?: string[] };
+    const d = v.doc;
+    if (!d || typeof d.tplId !== "string" || !Array.isArray(d.srcs)) return null;
+    const t = layoutById(d.tplId);
+    if (!t || t.id !== d.tplId) return null;
+    const keep = d.srcs.map((x, i) => ({ x, i })).filter((o) => o.x && have.has(o.x));
+    if (!keep.length) return null;
+    if (isCarousel(t)) {
+      return { doc: { tplId: d.tplId, srcs: keep.map((o) => o.x), looks: keep.map((o) => d.looks?.[o.i] ?? null), caps: keep.map((o) => d.caps?.[o.i] ?? ""), values: d.values ?? {} }, skipped: (v.skipped ?? []).filter((x) => have.has(x)) };
+    }
+    const n = t.slots.length;
+    return { doc: { tplId: d.tplId, srcs: Array.from({ length: n }, (_, i) => (d.srcs[i] && have.has(d.srcs[i]!) ? d.srcs[i] : null)), looks: Array.from({ length: n }, (_, i) => d.looks?.[i] ?? null), caps: Array.from({ length: n }, (_, i) => d.caps?.[i] ?? ""), values: d.values ?? {} }, skipped: [] };
+  } catch { return null; }
+}
+
 export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, setSign, handle, onOpenProfile, seed, onOpenCamera, onImportPhotos, onExport, onShare }: Props) {
   // History and position move together as one value. Kept apart, two edits in the same tick leave
   // the position pointing past the end of the list, and the screen has nothing to render.
-  const [past, setPast] = useState<{ docs: Doc[]; at: number }>(() => ({ docs: [smartStart(roll.filter((r) => r.kind === "photo").map((r) => r.id))], at: 0 }));
+  const [past, setPast] = useState<{ docs: Doc[]; at: number }>(() => {
+    const ids = roll.filter((r) => r.kind === "photo").map((r) => r.id);
+    const saved = seed?.length ? null : loadDraft(new Set(ids));
+    return { docs: [saved?.doc ?? smartStart(ids)], at: 0 };
+  });
+  /** Pages left out of the next save, by photo id. Lets you re-save one page after a small change. */
+  const [skipped, setSkipped] = useState<string[]>(() => (seed?.length ? [] : loadDraft(new Set(roll.filter((r) => r.kind === "photo").map((r) => r.id)))?.skipped ?? []));
+  const [pano, setPano] = useState(false);
   const [allFrames, setAllFrames] = useState(false);
   const [tab, setTab] = useState<Tab>("photos");
   const [slot, setSlot] = useState(0);
@@ -86,6 +115,10 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
   const { docs, at } = past;
   const doc = docs[at];
   const tpl = useMemo(() => layoutById(doc.tplId), [doc.tplId]);
+  useEffect(() => {
+    const t = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ doc, skipped })); } catch { /* storage full or blocked: the draft is a convenience */ } }, 400);
+    return () => clearTimeout(t);
+  }, [doc, skipped]);
   const sign = settings.sign && handle ? `@${handle}` : undefined;
   const carousel = isCarousel(tpl);
   const maxPages = tpl.slides?.max ?? tpl.slots.length;
@@ -158,6 +191,10 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
   }, [doc]);
 
   const pages = doc.srcs.filter(Boolean).length;
+  const skippedSet = useMemo(() => new Set(skipped), [skipped]);
+  /** Pages that will actually be saved. */
+  const keepCount = carousel ? doc.srcs.filter((s) => s && !skippedSet.has(s)).length : pages;
+  const toggleSkip = (id: string) => setSkipped((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
   const cap = carousel ? Math.max(doc.srcs.length, 1) : tpl.slots.length;
 
   const draw = useCallback(() => {
@@ -268,7 +305,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
     const out: Blob[] = [];
     if (carousel) {
       // One page at a time: decode, draw, encode, release. Memory stays flat however long the set is.
-      const live = doc.srcs.map((s, i) => ({ s, i })).filter((x) => x.s);
+      const live = doc.srcs.map((s, i) => ({ s, i })).filter((x) => x.s && !skippedSet.has(x.s));
       for (let n = 0; n < live.length; n++) {
         if (live.length > 3) setBusy(`Making page ${n + 1} of ${live.length}…`);
         const i = live[n].i;
@@ -331,7 +368,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
   }, [allFrames, doc.tplId]);
 
   const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
-  const ready = carousel ? pages > 0 : doc.srcs.some(Boolean);
+  const ready = carousel ? keepCount > 0 : doc.srcs.some(Boolean);
   const fieldList = (tpl.fields ?? []).filter((fd) => !(carousel && fd.key === "caption"));
 
   return (
@@ -348,6 +385,8 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09] disabled:opacity-30"><I n="undo" className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { tap(); redo(); }} disabled={!canRedo} aria-label="Redo"
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09] disabled:opacity-30"><I n="redo" className="h-[18px] w-[18px]" /></button>
+          <button onClick={() => { tap(); setPano(true); }} aria-label="Split a panorama into slices"
+            className="h-9 whitespace-nowrap rounded-full bg-white/[0.09] px-3 text-[0.75rem] font-medium">Pano</button>
           {!carousel && !print && (
             <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); setPair(!settings.stripPair); }} aria-pressed={settings.stripPair}
               className={`rounded-full px-3 py-2 text-[0.75rem] font-medium ${settings.stripPair ? "bg-[var(--accent)] text-black" : "bg-white/[0.08] text-white/80"}`}>Pair</motion.button>
@@ -431,6 +470,12 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
                       className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-[0.9375rem] disabled:opacity-25">←</button>
                     <button onClick={() => { tap(); move(slot, 1); }} disabled={slot >= cap - 1} aria-label="Move this page later"
                       className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-[0.9375rem] disabled:opacity-25">→</button>
+                    {carousel && (
+                      <button onClick={() => { tap(); toggleSkip(doc.srcs[slot]!); }} aria-pressed={skippedSet.has(doc.srcs[slot]!)} aria-label={skippedSet.has(doc.srcs[slot]!) ? "Include this page when saving" : "Leave this page out when saving"}
+                        className={`h-9 whitespace-nowrap rounded-full px-3 text-[0.75rem] font-semibold ${skippedSet.has(doc.srcs[slot]!) ? "bg-[var(--accent)] text-black" : "bg-white/[0.08]"}`}>
+                        {skippedSet.has(doc.srcs[slot]!) ? "Left out" : "Save it"}
+                      </button>
+                    )}
                     <button onClick={() => { tap(); clearSlot(slot); }} aria-label="Remove this page"
                       className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08]"><I n="trash" className="h-[15px] w-[15px]" /></button>
                   </span>
@@ -438,7 +483,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
                 <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
                   {Array.from({ length: cap }, (_, i) => (
                     <button key={i} onClick={() => { tap(); setSlot(i); }} aria-label={`${carousel ? "Page" : "Window"} ${i + 1}`}
-                      className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-white/[0.07] text-[0.8125rem] font-semibold ${i === slot ? "shadow-[inset_0_0_0_2px_var(--accent)]" : ""}`}>
+                      className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-white/[0.07] text-[0.8125rem] font-semibold ${i === slot ? "shadow-[inset_0_0_0_2px_var(--accent)]" : ""} ${carousel && doc.srcs[i] && skippedSet.has(doc.srcs[i]!) ? "opacity-35" : ""}`}>
                       {doc.srcs[i] ? <img src={roll.find((r) => r.id === doc.srcs[i])?.url} alt="" className="h-full w-full object-cover" /> : <span className="text-white/40">{i + 1}</span>}
                     </button>
                   ))}
@@ -545,11 +590,12 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
           <motion.button whileTap={press} transition={snappy} onClick={() => run("export")} disabled={!ready || !!busy}
             className="w-full rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-35">
             {!ready ? "Add a photo to start"
-              : carousel ? `Save ${pages} ${pages === 1 ? "page" : "pages"}${settings.saveMode === "auto" ? " to roll and phone" : " to roll"}`
+              : carousel ? `Save ${keepCount === pages ? keepCount : `${keepCount} of ${pages}`} ${pages === 1 ? "page" : "pages"}${settings.saveMode === "auto" ? " to roll and phone" : " to roll"}`
                 : settings.saveMode === "auto" ? "Save to roll and phone" : "Save to roll"}
           </motion.button>
         </div>
       </div>
+      {pano && <PanoSplit photos={photos} settings={settings} onClose={() => setPano(false)} onExport={async (b, e) => { await onExport(b, e); setPano(false); }} onShare={onShare} />}
     </div>
   );
 }

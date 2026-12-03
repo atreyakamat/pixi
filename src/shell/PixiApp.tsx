@@ -41,6 +41,8 @@ import { FrameMeter } from "@/ui/FrameMeter";
 import { applySystemTextSize } from "@/ui/textSize";
 import { FILMS } from "@/presets/films";
 import { useDraft } from "@/ui/useDraft";
+import { QuickToggle, QuickTray } from "@/ui/QuickTray";
+import { SystemCamera } from "@/ui/SystemCamera";
 import { loadFavs, loadLooks, lookToPreset, newId, persistFavs, persistLooks, presetToLook, type SavedLook } from "@/ui/store";
 import { PRESETS } from "@/presets";
 import { useToasts } from "@/ui/useToasts";
@@ -48,6 +50,7 @@ import { ProfileScreen, type ProfileLook } from "@/ui/ProfileScreen";
 import { decodeProfile, EMPTY_PROFILE, loadProfile, persistProfile, type Profile } from "@/ui/profile";
 import { CameraIcon } from "@/ui/CameraIcon";
 import { sampleScene } from "@/ui/sampleScene";
+import { onSample, samplePhoto } from "@/ui/samplePhoto";
 import { useCamera } from "@/ui/useCamera";
 import { PRO_CONTROLS, PRO_DEFAULT, applyMode, type ModeId, type ProState } from "@/ui/modes";
 import { WATERMARKS, watermarkOverlays, type WatermarkId } from "@/ui/watermarks";
@@ -147,6 +150,7 @@ export default function PixiApp() {
   const [favs, setFavs] = useState<string[]>([]);
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
   const [filmId, setFilmId] = useState<string | null>(null);
+  const [quick, setQuick] = useState(false);
   const [compare, setCompare] = useState(false);
   const { toast, say, dismiss: setToast } = useToasts();
   const [dev, setDev] = useState<{ id: string; url: string } | null>(null);
@@ -277,6 +281,17 @@ export default function PixiApp() {
     srcRef.current = { el: s, w: s.width, h: s.height };
     r.setSource(s, s.width, s.height);
     r.warmUp();
+    // Swap the drawn placeholder for a real photo once it loads, unless the camera has taken over by then.
+    let gone = false;
+    let shown: HTMLCanvasElement = s; // the placeholder currently on screen; a live camera replaces it
+    const showSample = (idx?: number) => void samplePhoto(1200, 1600, idx).then((p) => {
+      if (gone || srcRef.current?.el !== shown) return;
+      shown = p;
+      srcRef.current = { el: p, w: p.width, h: p.height };
+      r.setSource(p, p.width, p.height);
+    });
+    showSample();
+    const offSample = onSample((i) => showSample(i));
     r.onRestored = () => { r.warmUp(); };
     // Adaptive quality: trade resolution, not frame rate, to fit inside whatever this display's actual
     // frame budget is. Phones run 60/90/120/144Hz screens, and rAF already fires at the real refresh
@@ -319,7 +334,7 @@ export default function PixiApp() {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { gone = true; offSample(); cancelAnimationFrame(raf); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -980,6 +995,12 @@ export default function PixiApp() {
               </div>
             )}
 
+            {view === "camera" && (
+              <QuickTray open={quick} onClose={() => setQuick(false)} cams={allCams} camId={camId} onCam={setCamId} baseCam={camDef}
+                filmId={filmId} onFilm={setFilmId} favs={favs} intensity={intensity} onIntensity={setIntensity}
+                onLayers={() => { setQuick(false); openBuilder(); }} onNew={() => { setQuick(false); openBuilder(); }} />
+            )}
+
             {settings.meter && view === "camera" && <FrameMeter />}
           </div>
         </div>
@@ -989,7 +1010,11 @@ export default function PixiApp() {
         <div className="shrink-0">
           <div className="pt-2.5"><CameraCarousel items={carouselItems} value={camId} onPick={setCamId} /></div>
 
-          <button onClick={() => { setShelfTab("cams"); setShelf(true); }} className="mt-2 flex w-full flex-col items-center px-10">
+          <div className="mt-2 flex items-center gap-2 px-4">
+            <div className="flex w-[116px] justify-start">
+              {cam.backCount === 1 && cam.facing === "environment" && !still && !recording && !busy && boothStep === 0 && <SystemCamera onPhoto={(f) => void importFile(f)} />}
+            </div>
+          <button onClick={() => { setShelfTab("cams"); setShelf(true); }} className="flex min-w-0 flex-1 flex-col items-center">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={camDef.preset.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={fade} className="max-w-full truncate text-[0.9375rem] font-semibold tracking-[-0.01em]">
                 {camDef.preset.name}
@@ -999,6 +1024,10 @@ export default function PixiApp() {
               {camDef.brand} {camDef.model}{film ? ` · ${film.name}` : ""}
             </span>
           </button>
+            <div className="flex w-[116px] justify-end">
+              {!recording && !busy && boothStep === 0 && <QuickToggle onOpen={() => setQuick(true)} />}
+            </div>
+          </div>
 
           <div className="flex h-7 items-center justify-center px-6">
             {mode === "portrait" && (
@@ -1101,7 +1130,7 @@ export default function PixiApp() {
               {view === "settings" && (
                 <SettingsScreen settings={settings} setSettings={setSettings} onClose={() => setView("looks")}
                   onCleared={() => { shots.forEach((s2) => URL.revokeObjectURL(s2.url)); setShots([]); setTrash([]); say("Roll emptied"); }}
-                  onRestored={loadRoll} say={say} />
+                  onRestored={loadRoll} say={say} backCount={cam.backCount} roll={shots} />
               )}
               {view === "profile" && (
                 <ProfileScreen profile={profile} setProfile={setProfile} shots={shots} looks={profileLooks} myLooks={myLooks} isBuiltin={isBuiltin}

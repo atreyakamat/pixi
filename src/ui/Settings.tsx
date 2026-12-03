@@ -1,4 +1,5 @@
 "use client";
+import { previewShutter } from "./feel";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { I } from "./icons";
@@ -13,6 +14,8 @@ import { StudioSendPanel } from "./StudioSend";
 import { canPickFolder, loadSaveTarget, pickFolder, saveSaveTarget } from "./saveTarget";
 import { cameraState, locationState, micState, type PermState, requestLocation, requestMedia, settingsPath } from "./permissions";
 import { copyCameraInfo } from "./cameraDiag";
+import type { RollShot } from "./Roll";
+import { bytesLabel, copyText, rollStats } from "./meta";
 
 const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 
@@ -58,7 +61,7 @@ function CameraDiagGroup({ say }: { say: (m: string) => void }) {
   };
 
   return (
-    <Group title="Camera diagnostics" note="What this phone's browser reports about its cameras — labels, zoom range, which one answered. Useful if a lens or flip looks wrong and you want to send the details along.">
+    <Group title="Camera diagnostics" note="What this phone reports about its cameras: what the browser sees, and in the Android app what Android itself exposes (every camera id, physical lenses, focal lengths, zoom range). Tap Copy and send it along if a lens or flip looks wrong.">
       <Row label="Camera info" sub="Copies device labels and capabilities, nothing identifying">
         <button onClick={() => void copy()} disabled={busy} className="shrink-0 rounded-full bg-white/[0.12] px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-50">
           {busy ? "Reading…" : "Copy"}
@@ -197,7 +200,27 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
   );
 }
 
-export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say }: { settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void }) {
+/** Pixi meta: a read-only summary of the roll, worked out on this phone. Nothing is sent anywhere. */
+function MetaGroup({ roll, say }: { roll: RollShot[]; say: (m: string) => void }) {
+  const st = rollStats(roll);
+  const day = (t?: number) => (t ? new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
+  const fav = (v?: [string, number]) => (v ? `${v[0]} · ${v[1]}` : "—");
+  return (
+    <Group title="Pixi meta" note="Worked out on this phone from your roll. Nothing here is uploaded or shared.">
+      <Row label="Shots" sub={`${st.photos} photos · ${st.videos} videos · ${st.liked} liked`}><span className="text-[0.875rem] text-white/60">{st.total}</span></Row>
+      <Row label="Space used" sub="Photos and videos kept in Pixi"><span className="text-[0.875rem] text-white/60">{bytesLabel(st.bytes)}</span></Row>
+      <Row label="Most used look" sub={fav(st.topLook)} />
+      <Row label="Most used film" sub={fav(st.topFilm)} />
+      <Row label="Most used camera" sub={fav(st.topCamera)} />
+      <Row label="Roll span" sub={`${day(st.first)} to ${day(st.last)}`} />
+      <Row label="Copy summary" sub="Copies these numbers as text">
+        <button onClick={async () => { tap(); say((await copyText(JSON.stringify(st, null, 2))) ? "Summary copied" : "Couldn't copy"); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium">Copy</button>
+      </Row>
+    </Group>
+  );
+}
+
+export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say, backCount = 0, roll = [] }:{ settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void; backCount?: number; roll?: RollShot[] }) {
   const [use, setUse] = useState<{ count: number; bytes: number } | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   const [quota, setQuota] = useState<{ used: number; quota: number } | null>(null);
@@ -276,8 +299,8 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           <Row label="Haptics" sub="A light touch when you press a control, a firmer one for the shutter">
             <Toggle on={settings.haptics} onChange={(v) => set("haptics", v)} label="Haptics" />
           </Row>
-          <Row label="Shutter sound" sub="A quiet click. Follows your phone's media volume">
-            <Toggle on={settings.sound} onChange={(v) => set("sound", v)} label="Shutter sound" />
+          <Row label="Shutter sound" sub="A vintage film-camera click and wind-on. Follows your phone's media volume">
+            <Toggle on={settings.sound} onChange={(v) => { set("sound", v); if (v) previewShutter(); }} label="Shutter sound" />
           </Row>
         </Group>
 
@@ -293,6 +316,14 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           </Row>
           <PerfRows />
         </Group>
+
+        {backCount === 1 && (
+          <Group title="Lenses" note="This phone only lets apps use its main back camera, so Pixi can't switch lenses live. That is the phone, not a fault in Pixi. For the wide or telephoto lens, tap Wide / Tele on the viewfinder: it opens your phone's camera, and the photo comes back into Pixi with your look.">
+            <Row label="Back camera" sub="Main lens only" />
+          </Group>
+        )}
+
+        <MetaGroup roll={roll} say={say} />
 
         <CameraDiagGroup say={say} />
 

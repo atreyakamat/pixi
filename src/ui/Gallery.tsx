@@ -3,12 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Preset } from "@/engine/types";
 import { thumbFor } from "./thumbs";
+import { getSample, onSample, setSample } from "./samplePhoto";
+import { PHOTOS, photoUrl } from "@/landing/photos";
 import { I } from "./icons";
 import { press, smooth, snappy, tap } from "./motion";
 
 export interface GalleryItem { preset: Preset; maker: string; mine: boolean }
 
-function Tile({ it, selected, fav, onPick, onFav, onEdit, onHold }: { it: GalleryItem; selected: boolean; fav: boolean; onPick: () => void; onFav: () => void; onEdit?: () => void; onHold: (src: string) => void }) {
+function Tile({ it, sample, selected, fav, onPick, onFav, onEdit, onHold }: { it: GalleryItem; sample: number; selected: boolean; fav: boolean; onPick: () => void; onFav: () => void; onEdit?: () => void; onHold: (src: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   // Press and hold to see a look big before committing to it. A hold that turns into a scroll is
@@ -25,12 +27,13 @@ function Tile({ it, selected, fav, onPick, onFav, onEdit, onHold }: { it: Galler
   useEffect(() => {
     const el = ref.current; if (!el) return;
     let dead = false;
+    setSrc(null);
     const io = new IntersectionObserver((es) => {
       if (es[0].isIntersecting) { io.disconnect(); thumbFor(it.preset).then((u) => !dead && setSrc(u)).catch(() => {}); }
     }, { rootMargin: "300px" });
     io.observe(el);
     return () => { dead = true; io.disconnect(); };
-  }, [it.preset]);
+  }, [it.preset, sample]);
 
   return (
     <div ref={ref} className="relative">
@@ -73,6 +76,8 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
   /** The look builder. Absent unless Advanced is on in Settings. */
   onEdit?: (id: string) => void; onNew?: () => void;
 }) {
+  const [sample, setSampleState] = useState(getSample);
+  useEffect(() => onSample(setSampleState), []);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("All");
   const [peek, setPeek] = useState<{ src: string; name: string; maker: string } | null>(null);
@@ -112,6 +117,18 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
         </div>
       </div>
 
+      <div className="px-4 pb-3">
+        <p className="pb-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/40">Preview on</p>
+        <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+          {PHOTOS.map((ph, i) => (
+            <button key={ph.file} onClick={() => { tap(); setSample(i); }} aria-label={`Preview looks on ${ph.title}`} aria-pressed={sample === i}
+              className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg transition-all ${sample === i ? "ring-2 ring-white" : "opacity-60"}`}>
+              <img src={photoUrl(i)} alt="" loading="lazy" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex gap-2 overflow-x-auto px-4 pb-4" style={{ scrollbarWidth: "none" }}>
         {makers.map((m) => (
           <button key={m} onClick={() => { tap(); setTab(m); }} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${tab === m ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{m}</button>
@@ -123,7 +140,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
       ) : (
         <div className="grid grid-cols-2 gap-3 px-4">
           {list.map((it) => (
-            <Tile key={it.preset.id} it={it} selected={it.preset.id === selectedId} fav={favs.includes(it.preset.id)}
+            <Tile key={it.preset.id} it={it} sample={sample} selected={it.preset.id === selectedId} fav={favs.includes(it.preset.id)}
               onPick={() => onPick(it.preset.id)} onFav={() => onFav(it.preset.id)} onEdit={onEdit ? () => onEdit(it.preset.id) : undefined}
               onHold={(src) => setPeek({ src, name: it.preset.name, maker: it.maker })} />
           ))}

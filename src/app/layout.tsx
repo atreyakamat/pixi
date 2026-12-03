@@ -17,6 +17,11 @@ export const metadata: Metadata = {
 // The studio build (NEXT_PUBLIC_PIXI_STUDIO=1) may send photos to its studio site and
 // to the storage that holds them. The public build keeps connect-src to itself.
 const STUDIO_HOSTS = process.env.NEXT_PUBLIC_PIXI_STUDIO === "1" ? `${(process.env.NEXT_PUBLIC_STUDIO_SITE ?? "").trim().replace(/\/+$/, "")} https://*.supabase.co` : "";
+// The web build may reach its anonymous visit counter, and only that one host. The Android build never does.
+const STATS_HOST = (() => {
+  if (process.env.PIXI_TARGET !== "web" || !process.env.NEXT_PUBLIC_PIXI_STATS_URL) return "";
+  try { return new URL(process.env.NEXT_PUBLIC_PIXI_STATS_URL).origin; } catch { return ""; }
+})();
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -24,7 +29,7 @@ const CSP = [
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
   "font-src 'self' data:",
-  `connect-src 'self' blob: data: ${STUDIO_HOSTS}`.replace(/ +$/, ""),
+  `connect-src 'self' blob: data: ${STUDIO_HOSTS} ${STATS_HOST}`.replace(/ +/g, " ").trim(),
   "worker-src 'self' blob:",
   "frame-src 'none'",
   "object-src 'none'",
