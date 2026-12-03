@@ -1,4 +1,4 @@
-// Quick tray: opens over the viewfinder, a tap changes the look live, films and Mine work, Layers opens the Builder.
+// Quick tray: opens from the controls under the viewfinder (never over the picture), a tap changes the look live, films and Mine work, Layers opens the Builder.
 // Usage: node scripts/quick-tray.mjs   (web build on :3112, ffmpeg fake feed at /tmp/fake/convertible.y4m)
 import puppeteer from "puppeteer-core";
 const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--use-file-for-fake-video-capture=/tmp/fake/convertible.y4m"] });
@@ -10,6 +10,8 @@ const click = (label) => p.evaluate(l => { const el = document.querySelector(`[a
 await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); localStorage.setItem("pixi:settings:v1", JSON.stringify({ saveMode: "manual", sound: false })); });
 await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(5000);
 await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /start the camera|tap to start/i.test(b.textContent))?.click()); await s(3000);
+const tb = await p.evaluate(() => { const t = document.querySelector("[aria-label='Quick looks']")?.getBoundingClientRect(); const v = document.querySelector("canvas")?.getBoundingClientRect(); return { t: t && { top: t.top }, vBottom: v && v.bottom }; });
+check("Looks button sits below the viewfinder", !!tb.t && tb.t.top >= tb.vBottom - 1);
 check("toggle visible", await click("Quick looks")); await s(6000);
 await p.screenshot({ path: "/tmp/shots/qt-looks.png" });
 const name = () => p.evaluate(() => document.body.innerText);
