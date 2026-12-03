@@ -48,6 +48,7 @@ import { ProfileScreen, type ProfileLook } from "@/ui/ProfileScreen";
 import { decodeProfile, EMPTY_PROFILE, loadProfile, persistProfile, type Profile } from "@/ui/profile";
 import { CameraIcon } from "@/ui/CameraIcon";
 import { sampleScene } from "@/ui/sampleScene";
+import { samplePhoto } from "@/ui/samplePhoto";
 import { useCamera } from "@/ui/useCamera";
 import { PRO_CONTROLS, PRO_DEFAULT, applyMode, type ModeId, type ProState } from "@/ui/modes";
 import { WATERMARKS, watermarkOverlays, type WatermarkId } from "@/ui/watermarks";
@@ -277,6 +278,13 @@ export default function PixiApp() {
     srcRef.current = { el: s, w: s.width, h: s.height };
     r.setSource(s, s.width, s.height);
     r.warmUp();
+    // Swap the drawn placeholder for a real photo once it loads, unless the camera has taken over by then.
+    let gone = false;
+    void samplePhoto().then((p) => {
+      if (gone || srcRef.current?.el !== s) return;
+      srcRef.current = { el: p, w: p.width, h: p.height };
+      r.setSource(p, p.width, p.height);
+    });
     r.onRestored = () => { r.warmUp(); };
     // Adaptive quality: trade resolution, not frame rate, to fit inside whatever this display's actual
     // frame budget is. Phones run 60/90/120/144Hz screens, and rAF already fires at the real refresh
@@ -319,7 +327,7 @@ export default function PixiApp() {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { gone = true; cancelAnimationFrame(raf); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

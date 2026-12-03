@@ -5,10 +5,13 @@ import { RetroRenderer } from "@/engine/renderer";
 import { PRESETS } from "@/presets";
 import { press, reveal, smooth, snappy } from "@/ui/motion";
 import { beach, cafe, hills, neon } from "./scenes";
+import { PHOTOS, photoCanvas } from "./photos";
 
 /** Looks that show the range: warm, night, instant, tape, toy phone. */
 const DEMO_IDS = ["gh-honey-hour", "s8-warm", "ip-soft-glow", "vh-home-video", "mn-night-streak", "lr-vga-02"];
 const SCENES = [beach, neon, hills, cafe];
+/** Order the sample photos appear in: a warm portrait first, then the rest of the range. */
+const PHOTO_ORDER = [7, 2, 0, 3, 4, 6, 5, 1, 8];
 
 /**
  * Not a video of the app: the app's own look engine, running on this page. Switch looks, press the
@@ -33,8 +36,12 @@ export function LiveDemo() {
     let r: RetroRenderer;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- WebGL support is only known once the canvas exists
     try { r = new RetroRenderer(canvas); r.warmUp(); } catch { setOk(false); return; }
-    const sources = SCENES.map((f) => f(900, 1200));
-    let raf = 0, last = 0, visible = true, shown = -1;
+    // Drawn scenes show instantly; the real photographs replace them as soon as they have loaded.
+    let sources: HTMLCanvasElement[] = SCENES.map((f) => f(900, 1200));
+    let raf = 0, last = 0, visible = true, shown = -1, dead = false;
+    void Promise.all(PHOTO_ORDER.map((i) => photoCanvas(i, 900, 1200)))
+      .then((p) => { if (!dead) { sources = p; shown = -1; } })
+      .catch(() => { /* offline or blocked: the drawn scenes stay */ });
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
     if (boxRef.current) io.observe(boxRef.current);
     const t0 = performance.now();
@@ -44,12 +51,12 @@ export function LiveDemo() {
       if (!visible || document.hidden || t - last < (still ? 1000 : 90)) return;
       last = t;
       const s = state.current;
-      if (shown !== s.scene) { r.setSource(sources[s.scene], 900, 1200); shown = s.scene; }
+      if (shown !== s.scene) { r.setSource(sources[s.scene % sources.length], 900, 1200); shown = s.scene; }
       try { r.render({ preset: { ...looks[s.look], overlays: looks[s.look].overlays ?? [] }, intensity: 1, mirror: false, lcd: "off", maxSide: 900, aspect: 3 / 4, date: new Date() }, (t - t0) / 1000); }
       catch { setOk(false); cancelAnimationFrame(raf); }
     };
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); };
+    return () => { dead = true; cancelAnimationFrame(raf); io.disconnect(); };
   }, [looks, still]);
 
   const shoot = () => {
@@ -79,7 +86,7 @@ export function LiveDemo() {
                   </motion.div>
                 )}
               </AnimatePresence>
-            <button onClick={() => setScene((s) => (s + 1) % SCENES.length)} className="absolute right-2.5 top-2.5 rounded-full bg-black/45 px-3 py-1.5 text-[0.6875rem] font-semibold backdrop-blur-md">Change scene</button>
+            <button onClick={() => setScene((s) => (s + 1) % PHOTOS.length)} className="absolute right-2.5 top-2.5 rounded-full bg-black/45 px-3 py-1.5 text-[0.6875rem] font-semibold backdrop-blur-md">Change scene</button>
           </div>
 
           <div className="mt-3 text-center">
