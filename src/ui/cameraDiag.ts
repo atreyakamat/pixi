@@ -6,11 +6,17 @@
  * detection in useCamera.ts is a best guess. This lets someone capture the real data off their own
  * phone and send it back, instead of us guessing blind.
  */
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+/** What Android itself reports (Android app only): camera ids, physical lenses, focal lengths, zoom ranges. */
+const Probe = registerPlugin<{ probe(): Promise<Record<string, unknown>> }>("CameraProbe");
+
 export interface CameraDiagInfo {
   userAgent: string;
   devices: { label: string; groupId: string }[];
   activeTrack?: { settings: Record<string, unknown>; capabilities: Record<string, unknown> };
   note?: string;
+  native?: Record<string, unknown>;
 }
 
 export async function collectCameraInfo(): Promise<CameraDiagInfo> {
@@ -44,6 +50,9 @@ export async function collectCameraInfo(): Promise<CameraDiagInfo> {
 
 export async function copyCameraInfo(): Promise<{ ok: boolean; text: string }> {
   const info = await collectCameraInfo();
+  if (Capacitor.isNativePlatform()) {
+    try { info.native = await Probe.probe(); } catch (e) { info.native = { error: String(e) }; }
+  }
   const text = JSON.stringify(info, null, 2);
   try {
     await navigator.clipboard.writeText(text);

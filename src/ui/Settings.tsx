@@ -60,7 +60,7 @@ function CameraDiagGroup({ say }: { say: (m: string) => void }) {
   };
 
   return (
-    <Group title="Camera diagnostics" note="What this phone's browser reports about its cameras — labels, zoom range, which one answered. Useful if a lens or flip looks wrong and you want to send the details along.">
+    <Group title="Camera diagnostics" note="What this phone reports about its cameras: what the browser sees, and in the Android app what Android itself exposes (every camera id, physical lenses, focal lengths, zoom range). Tap Copy and send it along if a lens or flip looks wrong.">
       <Row label="Camera info" sub="Copies device labels and capabilities, nothing identifying">
         <button onClick={() => void copy()} disabled={busy} className="shrink-0 rounded-full bg-white/[0.12] px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-50">
           {busy ? "Reading…" : "Copy"}
