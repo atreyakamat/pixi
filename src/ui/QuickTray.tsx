@@ -40,7 +40,7 @@ function Tile({ preset, tag, label, sub, on, onPick, root }: { preset: Preset | 
 }
 
 /**
- * A tray over the bottom of the viewfinder: change look or film in one tap and see it live, without leaving the camera.
+ * A tray that slides up from the bottom of the screen, below the viewfinder: change look or film in one tap and see it live, without leaving the camera. Nothing is drawn over the picture.
  * Previews are rendered on the chosen sample photo. "Layers" and "New look" open the Builder.
  */
 export function QuickTray({ open, onClose, cams, camId, onCam, baseCam, filmId, onFilm, favs, intensity, onIntensity, onLayers, onNew }: {
@@ -68,7 +68,7 @@ export function QuickTray({ open, onClose, cams, camId, onCam, baseCam, filmId, 
     <AnimatePresence>
       {open && (
         <motion.div key="tray" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={snappy}
-          className="absolute inset-x-2 bottom-2 z-20 rounded-[20px] bg-black/70 pb-2.5 pt-2 backdrop-blur-xl" onPointerDown={(e) => e.stopPropagation()}>
+          className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[20px] bg-[#1c1c1e]/95 pb-2.5 pt-2 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] backdrop-blur-xl" onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex items-center gap-1.5 px-3 pb-2">
             <div className="flex gap-0.5 rounded-full bg-white/[0.08] p-0.5">{seg("looks", "Looks")}{seg("films", "Films")}{seg("mine", "Mine")}</div>
             <div className="flex-1" />
@@ -115,11 +115,11 @@ export function QuickTray({ open, onClose, cams, camId, onCam, baseCam, filmId, 
   );
 }
 
-/** The button that opens the tray, bottom corner of the viewfinder. */
+/** The button that opens the tray. Lives in the controls under the viewfinder, never over the picture. */
 export function QuickToggle({ onOpen }: { onOpen: () => void }) {
   return (
     <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); onOpen(); }} aria-label="Quick looks"
-      className="absolute bottom-3 right-3 z-10 flex h-10 items-center gap-1.5 rounded-full bg-black/50 px-3.5 text-[0.8125rem] font-semibold backdrop-blur-md">
+      className="flex h-9 items-center gap-1.5 rounded-full bg-white/[0.09] px-3 text-[0.8125rem] font-semibold">
       <I n="looks" className="h-[17px] w-[17px]" />Looks
     </motion.button>
   );

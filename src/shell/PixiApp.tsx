@@ -995,8 +995,6 @@ export default function PixiApp() {
               </div>
             )}
 
-            {view === "camera" && !recording && !busy && boothStep === 0 && !quick && <QuickToggle onOpen={() => setQuick(true)} />}
-            {view === "camera" && cam.backCount === 1 && cam.facing === "environment" && !still && !recording && !busy && boothStep === 0 && !quick && <SystemCamera onPhoto={(f) => void importFile(f)} />}
             {view === "camera" && (
               <QuickTray open={quick} onClose={() => setQuick(false)} cams={allCams} camId={camId} onCam={setCamId} baseCam={camDef}
                 filmId={filmId} onFilm={setFilmId} favs={favs} intensity={intensity} onIntensity={setIntensity}
@@ -1012,7 +1010,11 @@ export default function PixiApp() {
         <div className="shrink-0">
           <div className="pt-2.5"><CameraCarousel items={carouselItems} value={camId} onPick={setCamId} /></div>
 
-          <button onClick={() => { setShelfTab("cams"); setShelf(true); }} className="mt-2 flex w-full flex-col items-center px-10">
+          <div className="mt-2 flex items-center gap-2 px-4">
+            <div className="flex w-[116px] justify-start">
+              {cam.backCount === 1 && cam.facing === "environment" && !still && !recording && !busy && boothStep === 0 && <SystemCamera onPhoto={(f) => void importFile(f)} />}
+            </div>
+          <button onClick={() => { setShelfTab("cams"); setShelf(true); }} className="flex min-w-0 flex-1 flex-col items-center">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={camDef.preset.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={fade} className="max-w-full truncate text-[0.9375rem] font-semibold tracking-[-0.01em]">
                 {camDef.preset.name}
@@ -1022,6 +1024,10 @@ export default function PixiApp() {
               {camDef.brand} {camDef.model}{film ? ` · ${film.name}` : ""}
             </span>
           </button>
+            <div className="flex w-[116px] justify-end">
+              {!recording && !busy && boothStep === 0 && <QuickToggle onOpen={() => setQuick(true)} />}
+            </div>
+          </div>
 
           <div className="flex h-7 items-center justify-center px-6">
             {mode === "portrait" && (
