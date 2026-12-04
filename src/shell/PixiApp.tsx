@@ -26,6 +26,7 @@ import { layoutToBlob, renderLayout } from "@/ui/layouts";
 import { layoutById } from "@/ui/layoutTemplates";
 import { SettingsScreen } from "@/ui/Settings";
 import { keepStorage } from "@/ui/backup";
+import { backupNew } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
 import { acceptMedia } from "@/ui/media";
 import { Learn } from "@/ui/Learn";
@@ -422,6 +423,7 @@ export default function PixiApp() {
     void lastFix().then((geo) => { if (geo) { setShots((s) => s.map((x) => (x.id === id ? { ...x, geo } : x))); void rollGeoTag(id, geo); } });
     const autoSave = o.autoSave ?? settings.saveMode === "auto";
     const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName }, { autoSave, limit: settings.rollLimit });
+    if (kind === "photo" && r.stored) backupNew(item.id, blob, { created, look, camera, film: filmName, ext });
     if (o.quiet) return item;
     if (r.save) {
       // Success is silent: the photo appearing is the confirmation. Only problems speak up.
