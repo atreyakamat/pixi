@@ -44,3 +44,33 @@ export function rollStats(shots: RollShot[]): RollStats {
 export async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
+
+export interface Recap {
+  total: number; photos: number; videos: number; liked: number;
+  topLook?: [string, number]; topFilm?: [string, number]; topCamera?: [string, number];
+  busiestMonth?: [string, number]; busiestDay?: [string, number]; streak: number; first?: number; last?: number;
+}
+
+const dayKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+
+/** A summary of a stretch of the roll, worked out on the phone from the shot records: favourites, busiest month, longest run of days. */
+export function recapStats(shots: RollShot[]): Recap {
+  const base = rollStats(shots);
+  const months = new Map<string, number>(), days = new Map<string, number>();
+  for (const s of shots) {
+    const d = new Date(s.created);
+    const m = d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    months.set(m, (months.get(m) ?? 0) + 1);
+    const k = dayKey(s.created); days.set(k, (days.get(k) ?? 0) + 1);
+  }
+  const busiestDay = top(new Map([...days].map(([k, n]) => [k, n])));
+  // Longest run of consecutive days with at least one shot.
+  const stamps = [...new Set(shots.map((s) => { const d = new Date(s.created); return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime() / 86_400_000); }))].sort((a, b) => a - b);
+  let streak = stamps.length ? 1 : 0, run = 1;
+  for (let i = 1; i < stamps.length; i++) { run = stamps[i] - stamps[i - 1] === 1 ? run + 1 : 1; streak = Math.max(streak, run); }
+  return {
+    total: base.total, photos: base.photos, videos: base.videos, liked: base.liked, topLook: base.topLook, topFilm: base.topFilm, topCamera: base.topCamera,
+    busiestMonth: top(months), busiestDay: busiestDay && [new Date(shots.find((s) => dayKey(s.created) === busiestDay[0])!.created).toLocaleDateString(undefined, { day: "numeric", month: "long" }), busiestDay[1]],
+    streak, first: base.first, last: base.last,
+  };
+}

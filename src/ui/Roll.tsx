@@ -1,10 +1,11 @@
 "use client";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { I } from "./icons";
 import { useObjectUrl, useObjectUrls } from "./useObjectUrl";
 import { fade, morph, press, snappy, tap } from "./motion";
 import { bytesLabel, copyText, shotMeta } from "./meta";
+import { Recap } from "./Recap";
 
 export interface RollShot {
   id: string; url: string; kind: "photo" | "video"; ext: string; blob: Blob; created: number; exported?: boolean;
@@ -28,8 +29,10 @@ const dayOf = (t: number) => {
 
 export interface BinnedShot { id: string; kind: "photo" | "video"; blob: Blob; thumb?: Blob; created: number; binned: number }
 
-export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike }: {
+export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages }: {
   shots: RollShot[]; trash: BinnedShot[];
+  /** Save or share the recap card. */
+  onExportPages: (blobs: Blob[], ext: string) => Promise<void>; onSharePages: (blobs: Blob[], ext: string) => Promise<void>;
   onShare: (s: RollShot) => void; onSave: (s: RollShot) => void; onDelete: (s: RollShot) => void;
   onCamera: () => void; onImport: (files: FileList | null) => void; onMakeStrip: (ids: string[]) => void;
   onRestore: (id: string) => void; onDrop: (id: string) => void; onEmptyBin: () => void;
@@ -47,6 +50,9 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   const [burst, setBurst] = useState(0);
   const [dims, setDims] = useState<{ id: string; w: number; h: number } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [q, setQ] = useState("");
+  const [chip, setChip] = useState("all");
+  const [recap, setRecap] = useState(false);
   const lastTap = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -55,10 +61,32 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   const toggle = (id: string) => { tap(); setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])); };
   const stopPicking = () => { setPicking(false); setChosen([]); };
   const cur = shots.find((s) => s.id === open);
+  // Search and filters only choose what the grid shows; the roll itself is untouched.
+  const topLooks = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of shots) if (s.look) m.set(s.look, (m.get(s.look) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k);
+  }, [shots]);
+  const view = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return shots.filter((s) => {
+      if (chip === "liked" && !s.liked) return false;
+      if (chip === "photo" && s.kind !== "photo") return false;
+      if (chip === "video" && s.kind !== "video") return false;
+      if (chip.startsWith("look:") && s.look !== chip.slice(5)) return false;
+      if (!needle) return true;
+      const d = new Date(s.created);
+      const hay = [s.look, s.film, s.camera, s.kind, s.ext, d.toLocaleDateString(undefined, { month: "long", year: "numeric", day: "numeric", weekday: "long" })].join(" ").toLowerCase();
+      return needle.split(/\s+/).every((w) => hay.includes(w));
+    });
+  }, [shots, q, chip]);
+  const filtering = q.trim() !== "" || chip !== "all";
+  /** What the viewer pages through: the filtered set, unless the open photo is outside it. */
+  const list = cur && !view.includes(cur) ? shots : view;
 
   // The grid holds small previews; the viewer loads the real photo only while it is open.
   const full = useObjectUrl(cur?.blob, cur?.id);
-  const idx = cur ? shots.indexOf(cur) : -1;
+  const idx = cur ? list.indexOf(cur) : -1;
   const info = !!cur && infoFor === cur.id;
   const toggleInfo = () => { tap(); setInfoFor((v) => (cur && v !== cur.id ? cur.id : null)); };
 
@@ -74,7 +102,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   };
 
   const groups: { day: string; items: RollShot[] }[] = [];
-  for (const s of shots) {
+  for (const s of view) {
     const day = dayOf(s.created);
     if (groups[groups.length - 1]?.day !== day) groups.push({ day, items: [] });
     groups[groups.length - 1].items.push(s);
@@ -97,9 +125,12 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
       <header className="safe-t flex items-end justify-between px-4 pb-3 pt-3">
         <div>
           <h1 className="text-[1.75rem] font-bold tracking-[-0.02em]">Roll</h1>
-          <p className="text-[0.8125rem] text-white/40">{picking ? `${chosen.length} selected` : `${shots.length} ${shots.length === 1 ? "shot" : "shots"}`}</p>
+          <p className="text-[0.8125rem] text-white/40">{picking ? `${chosen.length} selected` : filtering ? `${view.length} of ${shots.length}` : `${shots.length} ${shots.length === 1 ? "shot" : "shots"}`}</p>
         </div>
         <div className="flex items-center gap-2 pb-1">
+          {!picking && shots.length >= 3 && (
+            <button onClick={() => { tap(); setRecap(true); }} aria-label="Roll recap" className="h-9 rounded-full bg-white/[0.09] px-3 text-[0.8125rem] font-medium">Recap</button>
+          )}
           {!picking && (
             <button onClick={() => { tap(); fileRef.current?.click(); }} aria-label="Add photos or videos from your phone"
               className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="plus" className="h-[18px] w-[18px]" /></button>
@@ -108,6 +139,29 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
         </div>
       </header>
       <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { onImport(e.target.files); e.target.value = ""; }} />
+
+      {shots.length >= 6 && !picking && (
+        <div className="px-4 pb-3">
+          <label className="flex h-10 items-center gap-2 rounded-xl bg-white/[0.07] px-3">
+            <I n="search" className="h-[16px] w-[16px] shrink-0 text-white/40" />
+            <input aria-label="Search your roll" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks, cameras, dates" enterKeyHint="search"
+              className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-white/35" />
+            {q && <button onClick={() => setQ("")} aria-label="Clear search" className="text-white/45"><I n="close" className="h-[14px] w-[14px]" w={2.4} /></button>}
+          </label>
+          <div className="mt-2 flex items-center gap-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }} role="group" aria-label="Filter your roll">
+            {([["all", "All"], ["liked", "Hearted"], ["photo", "Photos"], ["video", "Videos"], ...topLooks.map((l) => [`look:${l}`, l] as const)] as const).map(([v, label]) => (
+              <button key={v} onClick={() => { tap(); setChip(v); }} aria-pressed={chip === v}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.75rem] font-medium ${chip === v ? "bg-white text-black" : "bg-white/[0.08] text-white/75"}`}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {filtering && view.length === 0 && (
+        <div className="px-8 py-16 text-center">
+          <p className="text-[0.9375rem] text-white/55">Nothing matches.</p>
+          <button onClick={() => { tap(); setQ(""); setChip("all"); }} className="mt-3 text-[0.875rem] font-medium text-[var(--accent)]">Clear search</button>
+        </div>
+      )}
 
       {groups.map((g) => (
         <section key={g.day} className="pb-5">
@@ -183,7 +237,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           <motion.div key="viewer" className="fixed inset-0 z-[60] flex flex-col bg-black" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
             <div className="safe-t flex items-center justify-between px-3 pt-2">
               <motion.button whileTap={press} transition={snappy} aria-label="Close" onClick={() => setOpen(null)} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[19px] w-[19px]" /></motion.button>
-              <span className="text-[0.8125rem] tabular-nums text-white/45">{idx + 1} of {shots.length}</span>
+              <span className="text-[0.8125rem] tabular-nums text-white/45">{idx + 1} of {list.length}</span>
               <motion.button whileTap={press} transition={snappy} onClick={() => likeNow(cur)} aria-label={cur.liked ? "Unlike" : "Like"} aria-pressed={!!cur.liked}
                 className={`flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.09] ${cur.liked ? "text-[#ff453a]" : ""}`}>
                 <I n="heart" filled={!!cur.liked} className="h-[19px] w-[19px]" />
@@ -224,8 +278,8 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
               onClick={() => onImageTap(cur)}
               onDragEnd={(_, i) => {
                 if (i.offset.y > 110 && Math.abs(i.offset.y) > Math.abs(i.offset.x)) { tap(); setOpen(null); }
-                else if (i.offset.x < -70 && shots[idx + 1]) { tap(); setOpen(shots[idx + 1].id); }
-                else if (i.offset.x > 70 && shots[idx - 1]) { tap(); setOpen(shots[idx - 1].id); }
+                else if (i.offset.x < -70 && list[idx + 1]) { tap(); setOpen(list[idx + 1].id); }
+                else if (i.offset.x > 70 && list[idx - 1]) { tap(); setOpen(list[idx - 1].id); }
               }}>
               {cur.kind === "photo"
                 ? <img src={full ?? cur.url} alt="" className="h-full w-full object-contain" onLoad={(e) => setDims({ id: cur.id, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
@@ -248,12 +302,13 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                 <motion.button whileTap={press} transition={snappy} aria-label="Make a develop clip" title="Develop clip" onClick={() => onClip(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="film" className="h-[19px] w-[19px]" /></motion.button>
               )}
               <motion.button whileTap={press} transition={snappy} aria-label="Share" onClick={() => onShare(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="share" className="h-[19px] w-[19px]" /></motion.button>
-              <motion.button whileTap={press} transition={snappy} aria-label="Delete" onClick={() => { const next = shots[idx + 1] ?? shots[idx - 1]; onDelete(cur); setOpen(next?.id ?? null); }}
+              <motion.button whileTap={press} transition={snappy} aria-label="Delete" onClick={() => { const next = list[idx + 1] ?? list[idx - 1]; onDelete(cur); setOpen(next?.id ?? null); }}
                 className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] text-[#ff453a]"><I n="trash" className="h-[19px] w-[19px]" /></motion.button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+      {recap && <Recap shots={shots} onClose={() => setRecap(false)} onExport={async (b, e) => { await onExportPages(b, e); setRecap(false); }} onShare={onSharePages} />}
     </>
   );
 }
