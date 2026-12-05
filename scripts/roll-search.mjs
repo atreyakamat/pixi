@@ -1,0 +1,33 @@
+// Roll search/filter and the Recap card.
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--use-file-for-fake-video-capture=/tmp/fake/convertible.y4m"] });
+const p = await b.newPage(); await p.setViewport({ width: 420, height: 880, hasTouch: true, isMobile: true });
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+const s = ms => new Promise(r => setTimeout(r, ms)); let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+const txt = () => p.evaluate(() => document.body.innerText);
+const press = (l) => p.evaluate(l => { const el = document.querySelector(`[aria-label="${l}"]`) ?? [...document.querySelectorAll("button")].reverse().find(b => b.textContent.trim() === l); el?.click(); return !!el; }, l);
+await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); localStorage.setItem("pixi:settings:v1", JSON.stringify({ sound: false })); });
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(5000);
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /start the camera|tap to start/i.test(b.textContent))?.click()); await s(3000);
+for (let i = 0; i < 7; i++) { const sh = await p.$('[aria-label="Take photo"]'); await sh.tap(); await s(1600); }
+await press("Roll"); await s(1200);
+check("search box shows with 7 shots", !!(await p.$('[aria-label="Search your roll"]')));
+check("count line 7 shots", /7 shots/.test(await txt()));
+await p.screenshot({ path: "/tmp/shots/roll-search.png" });
+await p.type('[aria-label="Search your roll"]', "zzzznomatch"); await s(300);
+check("no match message", (await txt()).includes("Nothing matches"));
+check("count shows 0 of 7", /0 of 7/.test(await txt()));
+await press("Clear search"); await s(300);
+check("clear restores 7", /7 shots/.test(await txt()));
+await press("Hearted"); await s(300);
+check("hearted filter empties", /0 of 7/.test(await txt()));
+await press("All"); await s(300);
+await press("Photos"); await s(300);
+check("photos filter keeps all 7", /7 of 7|7 shots/.test(await txt()));
+await press("Roll recap"); await s(2500);
+check("recap opens", !!(await p.$('[data-pixi="recap-card"]')));
+const dims = await p.evaluate(() => { const c = document.querySelector('[data-pixi="recap-card"]'); return [c.width, c.height]; });
+check("card is 1080x1920", dims[0] === 1080 && dims[1] === 1920);
+await p.screenshot({ path: "/tmp/shots/recap.png" });
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);
