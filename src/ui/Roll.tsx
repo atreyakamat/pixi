@@ -53,6 +53,33 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   const [q, setQ] = useState("");
   const [chip, setChip] = useState("all");
   const [recap, setRecap] = useState(false);
+  // Pinch to zoom in the viewer. While zoomed, one finger pans and the sideways swipe is paused.
+  const [zs, setZs] = useState({ id: "", s: 1, x: 0, y: 0, live: false });
+  // A zoom belongs to the shot it was made on, so opening another one starts at 1x.
+  const zoom = zs.id === open ? zs : { id: open ?? "", s: 1, x: 0, y: 0, live: false };
+  const setZoom = (f: (z: typeof zoom) => Partial<typeof zoom>) => setZs((p) => { const z = p.id === open ? p : { id: open ?? "", s: 1, x: 0, y: 0, live: false }; return { ...z, ...f(z), id: open ?? "" }; });
+  const pinch = useRef<{ d: number; s: number } | null>(null);
+  const pan = useRef<{ x: number; y: number } | null>(null);
+  const touched = useRef(false);
+  const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) { pinch.current = { d: dist(e.touches), s: zoom.s }; touched.current = true; setZoom(() => ({ live: true })); }
+    else if (e.touches.length === 1 && zoom.s > 1) { pan.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; setZoom(() => ({ live: true })); }
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && pinch.current) {
+      const s = Math.min(5, Math.max(1, (pinch.current.s * dist(e.touches)) / pinch.current.d));
+      setZoom(() => (s === 1 ? { s, x: 0, y: 0 } : { s }));
+    } else if (e.touches.length === 1 && pan.current && zoom.s > 1) {
+      const dx = e.touches[0].clientX - pan.current.x, dy = e.touches[0].clientY - pan.current.y;
+      pan.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      setZoom((z) => { const lim = (z.s - 1) * 200; return { x: Math.max(-lim, Math.min(lim, z.x + dx)), y: Math.max(-lim, Math.min(lim, z.y + dy)) }; });
+    }
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length < 2) pinch.current = null;
+    if (e.touches.length === 0) { pan.current = null; setZoom(() => ({ live: false })); window.setTimeout(() => { touched.current = false; }, 80); }
+  };
   const lastTap = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -274,15 +301,17 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
             </AnimatePresence>
 
             {/* The tile grows into this and shrinks back on close; swipe sideways for the next shot, down to close, double-tap to like. */}
-            <motion.div layoutId={`shot-${cur.id}`} transition={morph} className="relative min-h-0 flex-1" drag dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }} dragElastic={0.45}
-              onClick={() => onImageTap(cur)}
+            <motion.div layoutId={`shot-${cur.id}`} transition={morph} className="relative min-h-0 flex-1 overflow-hidden" style={{ touchAction: "none" }} drag={zoom.s === 1} dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }} dragElastic={0.45}
+              onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+              onClick={() => { if (!touched.current && zoom.s === 1) onImageTap(cur); }}
               onDragEnd={(_, i) => {
+                if (touched.current || zoom.s > 1) return;
                 if (i.offset.y > 110 && Math.abs(i.offset.y) > Math.abs(i.offset.x)) { tap(); setOpen(null); }
                 else if (i.offset.x < -70 && list[idx + 1]) { tap(); setOpen(list[idx + 1].id); }
                 else if (i.offset.x > 70 && list[idx - 1]) { tap(); setOpen(list[idx - 1].id); }
               }}>
               {cur.kind === "photo"
-                ? <img src={full ?? cur.url} alt="" className="h-full w-full object-contain" onLoad={(e) => setDims({ id: cur.id, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+                ? <img src={full ?? cur.url} alt="" className="h-full w-full object-contain" style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`, transition: zoom.live ? "none" : "transform .18s ease-out" }} onLoad={(e) => setDims({ id: cur.id, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
                 : full && <video src={full} controls autoPlay loop playsInline className="h-full w-full object-contain" />}
               <AnimatePresence>
                 {burst !== 0 && (

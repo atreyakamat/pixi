@@ -29,5 +29,18 @@ check("recap opens", !!(await p.$('[data-pixi="recap-card"]')));
 const dims = await p.evaluate(() => { const c = document.querySelector('[data-pixi="recap-card"]'); return [c.width, c.height]; });
 check("card is 1080x1920", dims[0] === 1080 && dims[1] === 1920);
 await p.screenshot({ path: "/tmp/shots/recap.png" });
+// Viewer pinch zoom
+await press("Close"); await s(500);
+await press("Roll recap").catch(() => {});
+await p.evaluate(() => document.querySelector('[aria-label="Close"]')?.click()); await s(600);
+await p.evaluate(() => document.querySelector("main button img, button[class*=aspect] img, img[loading=lazy]")?.closest("button")?.click()); await s(1500);
+const cdp = await p.createCDPSession();
+const tp = (x, y, id) => ({ x, y, id });
+await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [tp(190, 400, 1), tp(230, 400, 2)] });
+for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [tp(190 - i * 12, 400, 1), tp(230 + i * 12, 400, 2)] });
+await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await s(500);
+const sc = await p.evaluate(() => { const i = document.querySelector('.fixed img[class*=object-contain]'); const m = i && getComputedStyle(i).transform.match(/matrix\(([^,]+)/); return m ? parseFloat(m[1]) : 1; });
+check("pinch zooms in (scale " + sc.toFixed(2) + ")", sc > 1.5);
+await p.screenshot({ path: "/tmp/shots/viewer-zoom.png" });
 check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
 await b.close(); process.exit(ok ? 0 : 1);
