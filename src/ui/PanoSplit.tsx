@@ -19,7 +19,9 @@ type RatioId = (typeof RATIOS)[number]["id"];
 const MIN = 2, MAX = 10;
 
 /** One photo, cut into 2–10 slices that swipe together as a seamless carousel. */
-export function PanoSplit({ photos, settings, onClose, onExport, onShare }: {
+export function PanoSplit({ photos, settings, onClose, onExport, onShare, download }: {
+  /** The web page saves by downloading, so the button says so. */
+  download?: boolean;
   photos: BuildSource[];
   settings: Settings;
   onClose: () => void;
@@ -34,6 +36,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare }: {
   const [pos, setPos] = useState(0.5);
   const [feed, setFeed] = useState(false);
   const [busy, setBusy] = useState("");
+  const [bad, setBad] = useState(false);
   const [bmp, setBmp] = useState<ImageBitmap | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
@@ -44,7 +47,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare }: {
   useEffect(() => {
     let dead = false;
     if (!src) return;
-    void createImageBitmap(src.blob).then((b) => { if (dead) b.close(); else setBmp((old) => { old?.close(); return b; }); }).catch(() => {});
+    void createImageBitmap(src.blob).then((b) => { if (dead) b.close(); else { setBad(false); setBmp((old) => { old?.close(); return b; }); } }).catch(() => { if (!dead) { setBad(true); setBmp((old) => { old?.close(); return null; }); } });
     return () => { dead = true; };
   }, [src]);
   useEffect(() => () => { bmp?.close(); urls.current.forEach((u) => URL.revokeObjectURL(u)); }, [bmp]);
@@ -91,7 +94,8 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare }: {
         out.push(await layoutToBlob(c, mime(settings), settings.quality));
       }
       await (what === "export" ? onExport(out, ext(settings)) : onShare(out, ext(settings)));
-    } finally { setBusy(""); }
+    } catch { setBusy("That didn't finish. Try fewer slices."); await new Promise((r) => setTimeout(r, 1800)); }
+    finally { setBusy(""); }
   };
 
   const addLocal = (files: FileList | null) => {
@@ -114,7 +118,9 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare }: {
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col justify-center gap-3 px-4 py-2">
-        {!src ? (
+        {bad ? (
+          <p className="text-center text-[0.875rem] text-white/60">Pixi couldn&apos;t open that photo. Try a JPEG or PNG, or pick another one.</p>
+        ) : !src ? (
           <p className="text-center text-[0.875rem] text-white/45">Pick a photo from your roll, or bring one in from your phone.</p>
         ) : feed ? (
           // Feed preview: what the post looks like as it is swiped through, one slice per snap.
@@ -162,7 +168,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare }: {
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="share" className="h-5 w-5" /></motion.button>
           <motion.button whileTap={press} transition={snappy} onClick={() => run("export")} disabled={!bmp || !!busy}
             className="flex-1 rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-35">
-            Save {n} slices{settings.saveMode === "auto" ? " to roll and phone" : " to roll"}
+            {download ? `Download ${n} slices` : `Save ${n} slices${settings.saveMode === "auto" ? " to roll and phone" : " to roll"}`}
           </motion.button>
         </div>
       </div>

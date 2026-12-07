@@ -51,6 +51,9 @@ export function useCamera() {
   // Lets flip() ask for a specific camera by id instead of trusting the "ideal" facingMode hint, which some
   // Android WebViews silently ignore and just hand back whatever camera was already open.
   const knownRef = useRef<{ user?: string; environment?: string }>({});
+  /** Bumped on every fresh start. A start that finds it has been overtaken (a fast double flip, or a resume racing a flip) drops its stream instead of leaking it. */
+  const genRef = useRef(0);
+  const recoverRef = useRef(0);
 
   const stop = useCallback(() => {
     wantRef.current = { ...wantRef.current, on: false };
@@ -67,6 +70,7 @@ export function useCamera() {
       setError("The camera only works on a secure page. Open Pixi from its https:// link, then try again.");
       return false;
     }
+    const gen = retried ? genRef.current : ++genRef.current;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     // Prefer a device id we already know for this facing over the bare facingMode hint: some Android
     // WebViews treat facingMode as advisory and silently hand back whatever camera is already open,
@@ -85,6 +89,7 @@ export function useCamera() {
     for (const c of attempts) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia(c);
+        if (gen !== genRef.current) { stream.getTracks().forEach((t) => t.stop()); return false; }
         const v = ensureVideo(videoRef);
         v.srcObject = stream;
         await v.play();
@@ -95,6 +100,7 @@ export function useCamera() {
         // specific device instead of trusting the facingMode hint alone.
         let devs: MediaDeviceInfo[] = [];
         try { devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); } catch { /* ignore */ }
+        if (gen !== genRef.current) { stream.getTracks().forEach((t) => t.stop()); return false; }
         for (const d of devs) {
           if (!d.label) continue;
           if (/front|user|face/i.test(d.label)) knownRef.current.user ??= d.deviceId;
@@ -117,7 +123,15 @@ export function useCamera() {
         setTorchOk(!!caps.torch); setTorchOn(false);
         const resolvedFacing = actual ?? want;
         wantRef.current = { on: true, facing: resolvedFacing, lens: deviceId };
-        track.addEventListener("ended", () => { if (streamRef.current === stream) setLive(false); });
+        recoverRef.current = 0;
+        track.addEventListener("ended", () => {
+          if (streamRef.current !== stream) return;
+          setLive(false);
+          // Another app took the camera, or it was unplugged. Try to win it back, twice at most, while Pixi is on screen.
+          if (document.hidden || !wantRef.current.on || recoverRef.current >= 2) return;
+          recoverRef.current++;
+          setTimeout(() => { if (!document.hidden && genRef.current === gen && wantRef.current.on) void doStart(wantRef.current.facing, wantRef.current.lens); }, 700);
+        });
         setFacing(resolvedFacing); setLive(true); setError("");
         const back = resolvedFacing === "environment" ? devs.filter((d) => !/front|user|face/i.test(d.label)) : [];
         setLenses(back.length > 1 ? back.map((d, i) => ({ id: d.deviceId, label: lensLabel(d.label, i) })) : []);
