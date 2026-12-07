@@ -24,7 +24,7 @@ async function drawCard(c: HTMLCanvasElement, shots: RollShot[], title: string) 
 
   // Photo grid: favourites first, then the most recent.
   const pics = [...shots.filter((s) => s.kind === "photo")].sort((a, b) => Number(!!b.liked) - Number(!!a.liked) || b.created - a.created).slice(0, 6);
-  const cell = 300, gap = 12, gx = (W - (cell * 3 + gap * 2)) / 2, gy = 270;
+  const cell = 320, gap = 14, gx = (W - (cell * 3 + gap * 2)) / 2, gy = 290;
   for (const [i, p] of pics.entries()) {
     try {
       const bmp = await createImageBitmap(p.blob);
@@ -36,11 +36,11 @@ async function drawCard(c: HTMLCanvasElement, shots: RollShot[], title: string) 
     } catch { /* an undecodable photo is just left out */ }
   }
 
-  let y = gy + cell * 2 + gap + 120;
-  text(String(st.total), 90, y, 190, "#fff", 800);
-  text(st.total === 1 ? "shot" : "shots", 90 + g.measureText(String(st.total)).width + 24, y - 14, 56, "rgba(255,255,255,.6)", 500);
-  y += 80;
-  const line = (label: string, value?: string) => { if (!value) return; text(label.toUpperCase(), 90, y, 28, "rgba(255,255,255,.45)", 600); text(value, 90, y + 56, 52, "#fff", 650); y += 150; };
+  let y = gy + cell * 2 + gap + 190;
+  text(String(st.total), 90, y, 230, "#fff", 800);
+  text(st.total === 1 ? "shot" : "shots", 90 + g.measureText(String(st.total)).width + 28, y - 18, 64, "rgba(255,255,255,.6)", 500);
+  y += 110;
+  const line = (label: string, value?: string) => { if (!value) return; text(label.toUpperCase(), 90, y, 30, "rgba(255,255,255,.45)", 600); text(value, 90, y + 64, 60, "#fff", 650); y += 180; };
   line("Favourite look", st.topLook && `${st.topLook[0]}  ·  ${st.topLook[1]}`);
   line("Favourite camera", st.topCamera && `${st.topCamera[0]}  ·  ${st.topCamera[1]}`);
   line("Busiest month", st.busiestMonth && `${st.busiestMonth[0]}  ·  ${st.busiestMonth[1]}`);
