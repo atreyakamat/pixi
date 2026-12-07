@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { BackLink } from "@/ui/BackLink";
 
-export const metadata: Metadata = { title: "Pixi privacy policy", description: "The app collects nothing. Your photos never leave your phone." };
+export const metadata: Metadata = { title: "Pixi privacy policy", description: "The app collects nothing. Your photos never leave your phone. Cloud backup in the browser version is optional." };
 
 /** The whole policy. It is short because the app has no server, no account and no analytics. The website keeps three anonymous counters. */
 export default function Privacy() {
@@ -18,7 +18,10 @@ export default function Privacy() {
       <p className="t-body mt-2 text-white/70">Nothing. Pixi has no server, no account, no advertising and no analytics. The app makes no network requests. Nearby sharing sends photos directly between two phones on the same local network, only when both people start it.</p>
 
       <h2 className="t-title3 mt-8">This website</h2>
-      <p className="t-body mt-2 text-white/70">The website you download Pixi from adds one to a daily total when someone opens the page, opens the web camera or carousel maker, or taps the Android download. That is all it stores: a number per day. No cookies, no account, no IP address, no device identifier, and never a photo. The browser version of Pixi works the same way as the app: photos stay in your browser.</p>
+      <p className="t-body mt-2 text-white/70">The website you download Pixi from adds one to a daily total when someone opens the page, opens the web camera or carousel maker, or taps the Android download. That is all it stores: a number per day. No cookies, no account, no IP address, no device identifier, and never a photo. By default the browser version of Pixi works the same way as the app: photos stay in your browser.</p>
+
+      <h2 className="t-title3 mt-8">Optional cloud backup (browser version only)</h2>
+      <p className="t-body mt-2 text-white/70">If you turn on Cloud backup in the browser version, copies of your photos are saved in a private vault. There is no account and no email: your browser makes a random vault code, and the code is the only key. We store a one-way hash of it, never the code itself, so we cannot recover a lost code or tell whose vault is whose. A vault holds up to 60 photos or 40 MB. Delete the vault in Settings and everything in it is removed. The Android app never uploads anything and has no cloud backup.</p>
 
       <h2 className="t-title3 mt-8">Permissions</h2>
       <ul className="t-body mt-2 list-disc space-y-1.5 pl-5 text-white/70">

@@ -16,6 +16,8 @@ import { cameraState, locationState, micState, type PermState, requestLocation, 
 import { copyCameraInfo } from "./cameraDiag";
 import type { RollShot } from "./Roll";
 import { bytesLabel, copyText, rollStats } from "./meta";
+import { ERR, loadVault, normalizeCode, newCode, prettyCode, saveVault, vaultAvailable, vaultDestroy, vaultGet, vaultList, vaultPut } from "@/landing/vault";
+import { rollImportMany } from "./roll";
 
 const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 
@@ -220,6 +222,120 @@ function MetaGroup({ roll, say }: { roll: RollShot[]; say: (m: string) => void }
   );
 }
 
+/**
+ * Cloud backup, web only. Off until someone turns it on. There is no sign-in: a random vault code is made here and is the key.
+ * Photos are saved in a private vault under that code, up to 60 photos / 40 MB, and can be restored on any browser with the code.
+ */
+function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: string) => void; onRestored: () => void }) {
+  const [v, setV] = useState(() => loadVault());
+  const [fresh, setFresh] = useState<string | null>(null); // a code just made, shown until it is acknowledged
+  const [entry, setEntry] = useState("");
+  const [shown, setShown] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState("");
+  useEffect(() => {
+    let dead = false;
+    if (v) void vaultList(v.code).then((l) => { if (!dead) setCount(l ? l.length : null); });
+    return () => { dead = true; };
+  }, [v]);
+  const apply = (next: { code: string; auto: boolean } | null) => { saveVault(next); setV(next); setCount(null); };
+
+  const backUpAll = async () => {
+    if (!v || busy) return;
+    const photos = roll.filter((r) => r.kind === "photo");
+    if (!photos.length) { say("No photos in your roll yet"); return; }
+    let done = 0, failed = "";
+    for (const [i, p] of photos.entries()) {
+      setBusy(`Backing up ${i + 1}/${photos.length}…`);
+      const r = await vaultPut(v.code, p.id, p.blob, { created: p.created, look: p.look, camera: p.camera, film: p.film, ext: p.ext });
+      if (r.ok) done++; else { failed = ERR[r.error] ?? ""; if (r.error === "vault_full" || r.error === "busy" || r.error === "offline") break; }
+    }
+    setBusy("");
+    say(failed ? `${done} backed up. ${failed}` : `${done} ${done === 1 ? "photo" : "photos"} backed up`);
+    void vaultList(v.code).then((l) => setCount(l ? l.length : null));
+  };
+
+  const restoreAll = async () => {
+    if (!v || busy) return;
+    const list = await vaultList(v.code);
+    if (!list) { say(ERR.offline); return; }
+    const have = new Set(roll.map((r) => r.id));
+    const want = list.filter((x) => !have.has(x.id));
+    if (!want.length) { say("Everything in your vault is already here"); return; }
+    const items = [];
+    for (const [i, x] of want.entries()) {
+      setBusy(`Restoring ${i + 1}/${want.length}…`);
+      const blob = await vaultGet(v.code, x.id);
+      if (blob) items.push({ id: x.id, kind: "photo" as const, ext: x.meta.ext ?? "jpg", blob, created: x.meta.created ?? Date.parse(x.created), camera: x.meta.camera, look: x.meta.look, film: x.meta.film });
+    }
+    const n = await rollImportMany(items);
+    setBusy("");
+    say(n ? `Restored ${n} ${n === 1 ? "photo" : "photos"}` : "Nothing could be restored");
+    if (n) onRestored();
+  };
+
+  const turnOff = async () => {
+    if (!v || busy) return;
+    if (!window.confirm("Delete every photo in your cloud vault and turn it off? Photos on this device stay.")) return;
+    setBusy("Deleting…");
+    const ok = await vaultDestroy(v.code);
+    setBusy("");
+    if (ok === null) { say(ERR.offline); return; }
+    apply(null); say("Vault deleted");
+  };
+
+  return (
+    <Group title="Cloud backup" note="Optional, and only in the browser version. No account: you get a vault code, and the code is the key. Save it somewhere safe. If you lose it, nobody can recover your photos, including us. The Android app never uploads anything.">
+      {!v && !fresh && (
+        <>
+          <Row label="Turn on cloud backup" sub="Saves a copy of your photos (up to 60 or 40 MB) under a private code">
+            <button onClick={() => { tap(); setFresh(newCode()); }} className="rounded-full bg-white px-3.5 py-1.5 text-[0.8125rem] font-semibold text-black">Start</button>
+          </Row>
+          <div className="flex items-center gap-2 px-4 py-3">
+            <input aria-label="Vault code" value={entry} onChange={(e) => setEntry(e.target.value)} placeholder="Already have a code?" autoCapitalize="characters" spellCheck={false}
+              className="min-w-0 flex-1 rounded-xl bg-white/[0.07] px-3 py-2 text-[0.875rem] uppercase tracking-wider outline-none" />
+            <button disabled={normalizeCode(entry).length < 20} onClick={async () => {
+              tap(); const code = normalizeCode(entry);
+              const l = await vaultList(code);
+              if (l === null) { say(ERR.offline); return; }
+              if (!l.length) { say("No vault with that code. Check it and try again."); return; }
+              apply({ code, auto: true }); setEntry(""); say(`Vault found: ${l.length} ${l.length === 1 ? "photo" : "photos"}`);
+            }} className="rounded-full bg-white/[0.09] px-3.5 py-2 text-[0.8125rem] font-medium disabled:opacity-35">Use</button>
+          </div>
+        </>
+      )}
+      {fresh && (
+        <div className="space-y-3 px-4 py-4">
+          <p className="text-[0.8125rem] text-white/60">This is your vault code. Write it down or copy it now. It is shown here only once and cannot be recovered.</p>
+          <p data-pixi="vault-code" className="lcd select-all rounded-xl bg-white/[0.07] px-3 py-3 text-center text-[1rem] tracking-[0.12em]">{prettyCode(fresh)}</p>
+          <div className="flex gap-2">
+            <button onClick={async () => { tap(); say((await copyText(prettyCode(fresh))) ? "Code copied" : "Couldn't copy"); }} className="flex-1 rounded-full bg-white/[0.09] py-2.5 text-[0.875rem] font-medium">Copy code</button>
+            <button onClick={() => { tap(); apply({ code: fresh, auto: true }); setFresh(null); setShown(false); }} className="flex-1 rounded-full bg-white py-2.5 text-[0.875rem] font-semibold text-black">I&apos;ve saved it</button>
+          </div>
+        </div>
+      )}
+      {v && !fresh && (
+        <>
+          <Row label="Your vault" sub={count === null ? "Checking…" : `${count} ${count === 1 ? "photo" : "photos"} in the cloud`}>
+            <button onClick={() => { tap(); setShown((x) => !x); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium">{shown ? "Hide code" : "Show code"}</button>
+          </Row>
+          {shown && <p data-pixi="vault-code" className="lcd select-all px-4 pb-3 text-center text-[0.9375rem] tracking-[0.12em]">{prettyCode(v.code)}</p>}
+          <Row label="Back up new photos automatically" sub="Each shot is copied to the vault as you take it">
+            <Toggle on={v.auto} onChange={(x) => apply({ ...v, auto: x })} label="Back up new photos automatically" />
+          </Row>
+          <Row label="Back up my roll now" sub={busy || "Copies photos not yet in the vault"}>
+            <button disabled={!!busy} onClick={() => { tap(); void backUpAll(); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-40">Back up</button>
+          </Row>
+          <Row label="Restore from the vault" sub="Brings back photos that are not on this device">
+            <button disabled={!!busy} onClick={() => { tap(); void restoreAll(); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-40">Restore</button>
+          </Row>
+          <button disabled={!!busy} onClick={() => { tap(); void turnOff(); }} className="w-full px-4 py-3 text-left text-[0.9375rem] text-[#ff453a]">Delete the vault and turn off…</button>
+        </>
+      )}
+    </Group>
+  );
+}
+
 export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say, backCount = 0, roll = [] }:{ settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void; backCount?: number; roll?: RollShot[] }) {
   const [use, setUse] = useState<{ count: number; bytes: number } | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
@@ -324,6 +440,8 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
         )}
 
         <MetaGroup roll={roll} say={say} />
+
+        {vaultAvailable() && <VaultGroup roll={roll} say={say} onRestored={onRestored} />}
 
         <CameraDiagGroup say={say} />
 
