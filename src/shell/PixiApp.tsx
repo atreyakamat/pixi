@@ -428,6 +428,10 @@ export default function PixiApp() {
     void lastFix().then((geo) => { if (geo) { setShots((s) => s.map((x) => (x.id === id ? { ...x, geo } : x))); void rollGeoTag(id, geo); } });
     const autoSave = o.autoSave ?? settings.saveMode === "auto";
     const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName }, { autoSave, limit: settings.rollLimit });
+    // Web only: ask the browser not to evict the roll when the device runs low on space. Asked once, after the first saved shot.
+    if (r.stored && process.env.NEXT_PUBLIC_PIXI_TARGET === "web") {
+      try { if (!localStorage.getItem("pixi:persist-asked")) { localStorage.setItem("pixi:persist-asked", "1"); void navigator.storage?.persist?.(); } } catch { /* private mode or blocked storage */ }
+    }
     if (o.quiet) return item;
     if (r.save) {
       // Success is silent: the photo appearing is the confirmation. Only problems speak up.
