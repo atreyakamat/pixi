@@ -74,10 +74,27 @@ export async function shrink(blob: Blob): Promise<Blob | null> {
   return null;
 }
 
+// Which photos are known to be in the vault, kept on this browser so the roll can show a tick and a retry only sends what is missing.
+const DONE_KEY = "pixi:vault:done:v1";
+let doneSet: Set<string> | null = null;
+let doneVersion = 0;
+const subs = new Set<() => void>();
+const done = () => {
+  if (!doneSet) { try { doneSet = new Set<string>(JSON.parse(localStorage.getItem(DONE_KEY) || "[]")); } catch { doneSet = new Set(); } }
+  return doneSet;
+};
+const changed = () => { doneVersion++; try { localStorage.setItem(DONE_KEY, JSON.stringify([...done()].slice(-500))); } catch { /* storage may be full or blocked */ } subs.forEach((f) => f()); };
+export const isBackedUp = (id: string) => vaultAvailable() && done().has(id.slice(0, 64));
+export const markBackedUp = (id: string) => { if (!done().has(id.slice(0, 64))) { done().add(id.slice(0, 64)); changed(); } };
+export const forgetBackups = () => { doneSet = new Set(); changed(); };
+export const backupVersion = () => doneVersion;
+export const subscribeBackups = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+
 export async function vaultPut(code: string, id: string, photo: Blob, meta: VaultMeta): Promise<PutResult> {
   const small = await shrink(photo);
   if (!small) return { ok: false, error: "not_a_photo" };
   const r = await rpc<PutResult>("pixi_vault_put", { secret: code, photo_id: id.slice(0, 64), data_b64: await toB64(small), meta });
+  if (r?.ok) markBackedUp(id);
   return r ?? { ok: false, error: "offline" };
 }
 export const vaultList = (code: string) => rpc<VaultItem[]>("pixi_vault_list", { secret: code });
@@ -98,8 +115,23 @@ export const ERR: Record<string, string> = {
   bad_request: "Something was wrong with that photo.",
 };
 
-/** Used by the camera after each shot: backs it up quietly when the vault is on and auto is set. */
-export function backupNew(id: string, blob: Blob, meta: VaultMeta) {
+let syncing = false;
+const skip = new Set<string>(); // photos the cloud refused for good this session (not a photo, too big): do not keep retrying them
+/**
+ * Backs up every photo in the roll that is not in the vault yet, one at a time, when the vault is on and auto is set.
+ * Safe to call as often as you like: it runs the camera after each shot, on start, and when the connection comes back.
+ * It stops at the first sign the vault is full, busy or offline, and the next call carries on.
+ */
+export async function syncBackups(photos: { id: string; kind: string; blob: Blob; created: number; look?: string; camera?: string; film?: string; ext: string }[]) {
   const v = vaultAvailable() ? loadVault() : null;
-  if (v?.auto) void vaultPut(v.code, id, blob, meta).catch(() => {});
+  if (!v?.auto || syncing || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+  syncing = true;
+  try {
+    for (const p of photos) {
+      if (p.kind !== "photo" || isBackedUp(p.id) || skip.has(p.id)) continue;
+      const r = await vaultPut(v.code, p.id, p.blob, { created: p.created, look: p.look, camera: p.camera, film: p.film, ext: p.ext }).catch(() => null);
+      if (!r || (!r.ok && ["vault_full", "busy", "offline", "bad_code"].includes(r.error))) break;
+      if (!r.ok) skip.add(p.id);
+    }
+  } finally { syncing = false; }
 }
