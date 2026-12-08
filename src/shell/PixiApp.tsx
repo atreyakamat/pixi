@@ -1107,7 +1107,7 @@ export default function PixiApp() {
                   onRestore={restoreShot}
                   onDrop={async (id) => { await trashDrop(id); setTrash(await trashAll()); }}
                   onEmptyBin={async () => { await trashEmpty(); setTrash([]); say("Bin emptied"); }}
-                  onClip={clipOk ? clipShot : undefined} onLike={likeShot} />
+                  onClip={clipOk ? clipShot : undefined} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
               )}
               {view === "build" && (
                 <BuildStudio roll={shots} looks={galleryItems} recentLookIds={recentIds} settings={settings}
