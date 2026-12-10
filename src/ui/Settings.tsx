@@ -18,6 +18,7 @@ import type { RollShot } from "./Roll";
 import { bytesLabel, copyText, rollStats } from "./meta";
 import { askMotion } from "./Level";
 import { useBack } from "./back";
+import { readVaultQr, vaultQrUrl } from "./vaultQr";
 import { ERR, forgetBackups, loadVault, markBackedUp, normalizeCode, newCode, prettyCode, saveVault, vaultAvailable, vaultDestroy, vaultGet, vaultList, vaultPut } from "@/landing/vault";
 import { rollImportMany } from "./roll";
 
@@ -228,11 +229,26 @@ function MetaGroup({ roll, say }: { roll: RollShot[]; say: (m: string) => void }
  * Cloud backup, web only. Off until someone turns it on. There is no sign-in: a random vault code is made here and is the key.
  * Photos are saved in a private vault under that code, up to 60 photos / 40 MB, and can be restored on any browser with the code.
  */
+/** The vault code as a QR picture, so it can be saved by screenshot or printed. */
+function VaultQr({ code }: { code: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => { let dead = false; void vaultQrUrl(code).then((u) => { if (!dead) setUrl(u); }).catch(() => { if (!dead) setUrl(null); }); return () => { dead = true; }; }, [code]);
+  if (!url) return null;
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img data-pixi="vault-qr" src={url} alt="QR code for your vault code" className="h-40 w-40 rounded-xl" />
+      <p className="text-center text-[0.75rem] text-white/60">Same as the code: anyone who has this picture can open your vault. Screenshot it and keep it private.</p>
+    </div>
+  );
+}
+
 function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: string) => void; onRestored: () => void }) {
   const [v, setV] = useState(() => loadVault());
   const [fresh, setFresh] = useState<string | null>(null); // a code just made, shown until it is acknowledged
   const [entry, setEntry] = useState("");
   const [shown, setShown] = useState(false);
+  const qrRef = useRef<HTMLInputElement>(null);
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState("");
   useEffect(() => {
@@ -297,6 +313,13 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
           <div className="flex items-center gap-2 px-4 py-3">
             <input aria-label="Vault code" value={entry} onChange={(e) => setEntry(e.target.value)} placeholder="Already have a code?" autoCapitalize="characters" spellCheck={false}
               className="min-w-0 flex-1 rounded-xl bg-white/[0.07] px-3 py-2 text-[0.875rem] uppercase tracking-wider outline-none" />
+            <input ref={qrRef} data-pixi="vault-qr-file" type="file" accept="image/*" hidden onChange={async (e) => {
+              const f = e.target.files?.[0]; e.target.value = "";
+              if (!f) return;
+              const c = await readVaultQr(f);
+              if (c) { setEntry(prettyCode(c)); say("Code read from the picture. Tap Use."); } else say("No Pixi vault QR found in that picture. Try a clearer screenshot.");
+            }} />
+            <button aria-label="Read the code from a QR picture" onClick={() => { tap(); qrRef.current?.click(); }} className="rounded-full bg-white/[0.09] px-3 py-2 text-[0.8125rem] font-medium">Scan QR</button>
             <button disabled={normalizeCode(entry).length < 20} onClick={async () => {
               tap(); const code = normalizeCode(entry);
               const l = await vaultList(code);
@@ -311,6 +334,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
         <div className="space-y-3 px-4 py-4">
           <p className="text-[0.8125rem] text-white/60">This is your vault code. Write it down or copy it now. It is shown here only once and cannot be recovered.</p>
           <p data-pixi="vault-code" className="lcd select-all rounded-xl bg-white/[0.07] px-3 py-3 text-center text-[1rem] tracking-[0.12em]">{prettyCode(fresh)}</p>
+          <VaultQr code={fresh} />
           <div className="flex gap-2">
             <button onClick={async () => { tap(); say((await copyText(prettyCode(fresh))) ? "Code copied" : "Couldn't copy"); }} className="flex-1 rounded-full bg-white/[0.09] py-2.5 text-[0.875rem] font-medium">Copy code</button>
             <button onClick={() => { tap(); apply({ code: fresh, auto: true }); setFresh(null); setShown(false); }} className="flex-1 rounded-full bg-white py-2.5 text-[0.875rem] font-semibold text-black">I&apos;ve saved it</button>
@@ -322,7 +346,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
           <Row label="Your vault" sub={count === null ? "Checking…" : `${count} ${count === 1 ? "photo" : "photos"} in the cloud`}>
             <button onClick={() => { tap(); setShown((x) => !x); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium">{shown ? "Hide code" : "Show code"}</button>
           </Row>
-          {shown && <p data-pixi="vault-code" className="lcd select-all px-4 pb-3 text-center text-[0.9375rem] tracking-[0.12em]">{prettyCode(v.code)}</p>}
+          {shown && <div className="space-y-3 px-4 pb-3"><p data-pixi="vault-code" className="lcd select-all text-center text-[0.9375rem] tracking-[0.12em]">{prettyCode(v.code)}</p><VaultQr code={v.code} /></div>}
           <Row label="Back up new photos automatically" sub="Each shot is copied to the vault as you take it">
             <Toggle on={v.auto} onChange={(x) => apply({ ...v, auto: x })} label="Back up new photos automatically" />
           </Row>
