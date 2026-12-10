@@ -1,0 +1,20 @@
+// Level line: follows tilt, lights up near level, hides when the phone is flat.
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--use-file-for-fake-video-capture=/tmp/fake/convertible.y4m"] });
+const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+const s = ms => new Promise(r => setTimeout(r, ms)); let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); localStorage.setItem("pixi:settings:v1", JSON.stringify({ sound: false, level: true })); });
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(5000);
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /start the camera|tap to start/i.test(b.textContent))?.click()); await s(2500);
+const feed = async (x, y, n = 12) => { for (let i = 0; i < n; i++) { await p.evaluate((x, y) => window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x, y, z: 0 } })), x, y); await s(30); } await s(200); };
+const read = () => p.evaluate(() => { const l = document.querySelector('[data-pixi="level"]'); if (!l) return null; const bar = l.querySelector("span.flex-1"); return { level: l.getAttribute("data-level"), tf: bar.style.transform }; });
+check("nothing shown before any sensor reading", (await read()) === null);
+await feed(0, 9.8);
+let r = await read(); check("upright and level lights up", r?.level === "true");
+await feed(-1.7, 9.65, 40); r = await read();
+check("10 degrees off is not level (" + r?.tf + ")", r?.level === "false" && /rotate\(-?\d/.test(r.tf));
+await feed(0.1, -9.8, 40); r = await read(); check("phone reporting gravity the other way still reads level", r?.level === "true");
+await feed(0, 0.5, 5); check("flat on a table hides the line", (await read()) === null);
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);
