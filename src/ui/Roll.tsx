@@ -29,7 +29,9 @@ const dayOf = (t: number) => {
 
 export interface BinnedShot { id: string; kind: "photo" | "video"; blob: Blob; thumb?: Blob; created: number; binned: number }
 
-export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages }: {
+export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, backedUp, backupTick }: {
+  /** Web cloud backup: is this shot safely in the vault? `backupTick` changes when that answer might have. */
+  backedUp?: (id: string) => boolean; backupTick?: number;
   shots: RollShot[]; trash: BinnedShot[];
   /** Save or share the recap card. */
   onExportPages: (blobs: Blob[], ext: string) => Promise<void>; onSharePages: (blobs: Blob[], ext: string) => Promise<void>;
@@ -202,6 +204,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                   ? <img src={s.url} alt="" className="h-full w-full object-cover" loading="lazy" />
                   : <video src={s.url} muted playsInline className="h-full w-full object-cover" />}
                 {s.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[0.6875rem] font-semibold drop-shadow">VIDEO</span>}
+                {!picking && backupTick !== undefined && backedUp?.(s.id) && <span title="Backed up" aria-label="Backed up" className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><I n="check" className="h-2.5 w-2.5" w={3.2} /></span>}
                 {s.liked && !picking && <I n="heart" filled className="absolute bottom-1 left-1.5 h-3.5 w-3.5 text-[#ff453a] drop-shadow" />}
                 {picking && (
                   <span className={`absolute inset-0 transition-colors ${chosen.includes(s.id) ? "bg-black/35" : ""}`}>

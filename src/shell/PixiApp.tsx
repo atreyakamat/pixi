@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RetroRenderer, type LcdMode } from "@/engine/renderer";
 import { BRANDS, CAMERAS, EFFECTS, STAMPS, cameraFromPreset, withEffects, withFilm, type EffectId } from "@/ui/cameras";
 import { Builder } from "@/ui/Builder";
@@ -26,7 +26,7 @@ import { layoutToBlob, renderLayout } from "@/ui/layouts";
 import { layoutById } from "@/ui/layoutTemplates";
 import { SettingsScreen } from "@/ui/Settings";
 import { keepStorage } from "@/ui/backup";
-import { backupNew } from "@/landing/vault";
+import { backupVersion, isBackedUp, subscribeBackups, syncBackups } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
 import { acceptMedia } from "@/ui/media";
 import { Learn } from "@/ui/Learn";
@@ -199,6 +199,11 @@ export default function PixiApp() {
   const [countdown, setCountdown] = useState(0);
   const [busy, setBusy] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
+  // Web cloud backup: re-render the roll's ticks when a backup lands, and send anything missing on start, after each shot and when the network returns.
+  const backupTick = useSyncExternalStore(subscribeBackups, backupVersion, () => 0);
+  const shotsRef = useRef(shots);
+  useEffect(() => { shotsRef.current = shots; void syncBackups(shots); }, [shots]);
+  useEffect(() => { const go = () => void syncBackups(shotsRef.current); window.addEventListener("online", go); return () => window.removeEventListener("online", go); }, []);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState(false);
   const [ring, setRing] = useState<{ x: number; y: number; k: number } | null>(null);
@@ -423,7 +428,10 @@ export default function PixiApp() {
     void lastFix().then((geo) => { if (geo) { setShots((s) => s.map((x) => (x.id === id ? { ...x, geo } : x))); void rollGeoTag(id, geo); } });
     const autoSave = o.autoSave ?? settings.saveMode === "auto";
     const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName }, { autoSave, limit: settings.rollLimit });
-    if (kind === "photo" && r.stored) backupNew(item.id, blob, { created, look, camera, film: filmName, ext });
+    // Web only: ask the browser not to evict the roll when the device runs low on space. Asked once, after the first saved shot.
+    if (r.stored && process.env.NEXT_PUBLIC_PIXI_TARGET === "web") {
+      try { if (!localStorage.getItem("pixi:persist-asked")) { localStorage.setItem("pixi:persist-asked", "1"); void navigator.storage?.persist?.(); } } catch { /* private mode or blocked storage */ }
+    }
     if (o.quiet) return item;
     if (r.save) {
       // Success is silent: the photo appearing is the confirmation. Only problems speak up.
@@ -1101,7 +1109,7 @@ export default function PixiApp() {
                   onCompare={setCompare} onSave={saveDraft} onDelete={deleteDraft} onShare={() => { saveDraft(false); setView("share"); }} />
               )}
               {view === "roll" && (
-                <Roll shots={shots} trash={trash} onShare={share} onSave={saveShot} onDelete={deleteShot}
+                <Roll shots={shots} backedUp={isBackedUp} backupTick={backupTick} trash={trash} onShare={share} onSave={saveShot} onDelete={deleteShot}
                   onCamera={() => setView("camera")} onImport={importPhotos}
                   onMakeStrip={(ids) => { setStripSeed(ids); setView("build"); }}
                   onRestore={restoreShot}

@@ -16,7 +16,7 @@ import { cameraState, locationState, micState, type PermState, requestLocation, 
 import { copyCameraInfo } from "./cameraDiag";
 import type { RollShot } from "./Roll";
 import { bytesLabel, copyText, rollStats } from "./meta";
-import { ERR, loadVault, normalizeCode, newCode, prettyCode, saveVault, vaultAvailable, vaultDestroy, vaultGet, vaultList, vaultPut } from "@/landing/vault";
+import { ERR, forgetBackups, loadVault, markBackedUp, normalizeCode, newCode, prettyCode, saveVault, vaultAvailable, vaultDestroy, vaultGet, vaultList, vaultPut } from "@/landing/vault";
 import { rollImportMany } from "./roll";
 
 const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
@@ -266,6 +266,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
     for (const [i, x] of want.entries()) {
       setBusy(`Restoring ${i + 1}/${want.length}…`);
       const blob = await vaultGet(v.code, x.id);
+      if (blob) markBackedUp(x.id);
       if (blob) items.push({ id: x.id, kind: "photo" as const, ext: x.meta.ext ?? "jpg", blob, created: x.meta.created ?? Date.parse(x.created), camera: x.meta.camera, look: x.meta.look, film: x.meta.film });
     }
     const n = await rollImportMany(items);
@@ -281,7 +282,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
     const ok = await vaultDestroy(v.code);
     setBusy("");
     if (ok === null) { say(ERR.offline); return; }
-    apply(null); say("Vault deleted");
+    apply(null); forgetBackups(); say("Vault deleted");
   };
 
   return (

@@ -20,10 +20,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .lcd { font-family: var(--font-mono); letter-spacing: .08em; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
-/* Touch targets: small round icon buttons draw at 36px but accept taps across 44px. */
+/* Touch targets: any button smaller than 44px in a direction accepts taps out to 44px in that direction, without changing how it looks. Bigger ones are left alone. */
 @media (pointer: coarse) {
   button:not(.absolute):not(.fixed):not(.sticky) { position: relative; }
-  button:not(.absolute):not(.fixed):not(.sticky)::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
+  button::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); border-radius: inherit; }
 }
 /* Keyboard focus is visible; mouse and touch focus is not. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
