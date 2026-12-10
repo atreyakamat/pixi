@@ -16,6 +16,8 @@ import { cameraState, locationState, micState, type PermState, requestLocation, 
 import { copyCameraInfo } from "./cameraDiag";
 import type { RollShot } from "./Roll";
 import { bytesLabel, copyText, rollStats } from "./meta";
+import { askMotion } from "./Level";
+import { useBack } from "./back";
 import { ERR, forgetBackups, loadVault, markBackedUp, normalizeCode, newCode, prettyCode, saveVault, vaultAvailable, vaultDestroy, vaultGet, vaultList, vaultPut } from "@/landing/vault";
 import { rollImportMany } from "./roll";
 
@@ -367,6 +369,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
     setBusy("");
   };
   const [confirm, setConfirm] = useState(false);
+  useBack(confirm, () => setConfirm(false));
   const set = <K extends keyof S>(k: K, v: S[K]) => setSettings({ ...settings, [k]: v });
   useEffect(() => { void rollSize().then(setUse); }, []);
 
@@ -412,6 +415,9 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
         <Group title="Feel">
           <Row label="Develop each shot" sub="The photo comes up slowly, the way an instant print does">
             <Toggle on={settings.develop} onChange={(v) => set("develop", v)} label="Develop each shot" />
+          </Row>
+          <Row label="Level" sub="A line over the viewfinder that stays level with the horizon, and lights up when you are straight">
+            <Toggle on={settings.level} onChange={async (v) => { if (v && !(await askMotion())) { say("Pixi can't read this phone's motion sensor, so the level can't work here."); return; } set("level", v); }} label="Level" />
           </Row>
           <Row label="Haptics" sub="A light touch when you press a control, a firmer one for the shutter">
             <Toggle on={settings.haptics} onChange={(v) => set("haptics", v)} label="Haptics" />

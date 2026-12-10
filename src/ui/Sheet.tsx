@@ -1,8 +1,10 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { sheet as sheetT } from "./motion";
+import { useBack } from "./back";
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  useBack(open, onClose);
   return (
     <AnimatePresence>
       {open && (

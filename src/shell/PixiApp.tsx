@@ -26,6 +26,8 @@ import { layoutToBlob, renderLayout } from "@/ui/layouts";
 import { layoutById } from "@/ui/layoutTemplates";
 import { SettingsScreen } from "@/ui/Settings";
 import { keepStorage } from "@/ui/backup";
+import { Level } from "@/ui/Level";
+import { useBackButton } from "@/ui/back";
 import { backupVersion, isBackedUp, subscribeBackups, syncBackups } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
 import { acceptMedia } from "@/ui/media";
@@ -146,6 +148,7 @@ export default function PixiApp() {
   const cam = useCamera();
 
   const [view, setView] = useState<View>("camera");
+  useBackButton(view === "camera", () => setView("camera"));
   const [myLooks, setMyLooks] = useState<SavedLook[]>([]);
   const [looksReady, setLooksReady] = useState(false);
   const [favs, setFavs] = useState<string[]>([]);
@@ -929,6 +932,7 @@ export default function PixiApp() {
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <canvas ref={canvasRef} role="img" aria-label="Live camera preview" className="gpu absolute inset-0 block h-full w-full" />
             <GridOverlay id={gridId} />
+            {settings.level && view === "camera" && <Level />}
             <span className="pointer-events-none absolute inset-0 rounded-[22px] hair" />
 
             {ring && <div key={ring.k} className="pointer-events-none absolute h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-[var(--accent)] motion-safe:animate-ping" style={{ left: `${ring.x}%`, top: `${ring.y}%` }} />}

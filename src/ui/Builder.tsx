@@ -8,6 +8,7 @@ import { presetToLook, type SavedLook } from "./store";
 import { AnimatePresence, motion } from "framer-motion";
 import { I } from "./icons";
 import { fade, press, sheet as sheetT, smooth, snappy, tap } from "./motion";
+import { useBack } from "./back";
 
 const FRAMES: { id: string; label: string }[] = [
   { id: "none", label: "No frame" }, { id: "polaroid", label: "Polaroid" }, { id: "thin", label: "Thin border" }, { id: "rounded", label: "Rounded" }, { id: "film", label: "Film strip" },
@@ -28,6 +29,7 @@ interface Props {
 export function Builder({ draft, saved, templates, commit, undo, redo, canUndo, canRedo, onCompare, onSave, onShare, onDelete }: Props) {
   const [open, setOpen] = useState<number | null>(0);
   const [guide, setGuide] = useState(false);
+  useBack(guide, () => setGuide(false));
   const [adding, setAdding] = useState(false);
   const set = (layers: LayerSpec[], key?: string) => commit({ ...draft, layers }, key);
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= draft.layers.length) return; const a = [...draft.layers]; [a[i], a[j]] = [a[j], a[i]]; set(a); setOpen(j); };
