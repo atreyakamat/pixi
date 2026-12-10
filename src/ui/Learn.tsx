@@ -83,7 +83,7 @@ export function Learn({ onClose, onGo }: { onClose: () => void; onGo: (d: LearnD
         <>
           <div className="px-4 pb-4">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search features" aria-label="Search features"
-              className="w-full rounded-2xl bg-white/[0.07] px-4 py-3 text-[0.9375rem] outline-none placeholder:text-white/35 focus:ring-2 focus:ring-[var(--accent)]" />
+              className="w-full rounded-2xl bg-white/[0.07] px-4 py-3 text-[0.9375rem] outline-none placeholder:text-white/50 focus:ring-2 focus:ring-[var(--accent)]" />
           </div>
 
           {found.length === 0 ? (
@@ -102,7 +102,7 @@ export function Learn({ onClose, onGo }: { onClose: () => void; onGo: (d: LearnD
                     <div className="min-w-0 flex-1">
                       <h2 className="text-[1rem] font-semibold">{c.title}</h2>
                       <p className="mt-1 text-[0.875rem] leading-relaxed text-white/60">{c.what}</p>
-                      <p className="mt-2 text-[0.75rem] text-white/35">{c.where}</p>
+                      <p className="mt-2 text-[0.75rem] text-white/50">{c.where}</p>
                     </div>
                   </div>
                   {c.go && (

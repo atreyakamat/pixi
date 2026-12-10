@@ -107,7 +107,7 @@ export function NearbyPanel({ shots, camLive, startCamera, getFrame, onReceiveFi
           )}
           {role === "recv" && !qr && <p className="text-[0.8125rem] text-white/45">{scanning ? "Point the camera at the sender's code." : "Starting the scanner…"}</p>}
           <div className="flex items-center justify-between">
-            <span className="text-[0.8125rem] capitalize text-white/35">{state}</span>
+            <span className="text-[0.8125rem] capitalize text-white/50">{state}</span>
             <button className={ghost} onClick={reset}>Cancel</button>
           </div>
         </>

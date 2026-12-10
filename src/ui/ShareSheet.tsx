@@ -102,7 +102,7 @@ export function ShareSheet({ looks, focusId, camLive, startCamera, getFrame, onI
                   className="w-full appearance-none rounded-xl bg-white/[0.07] px-3.5 py-3 pr-9 text-[0.9375rem] font-medium outline-none">
                   {looks.map((l) => <option key={l.id} value={l.id} className="bg-[#1c1c1f]">{l.name}</option>)}
                 </select>
-                <I n="chevR" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rotate-90 text-white/40" />
+                <I n="chevR" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rotate-90 text-white/50" />
               </div>
               <div className="flex justify-center py-1">
                 {qr ? <motion.img key={qr} src={qr} alt="QR code for this look" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={snappy} className="w-56 rounded-2xl bg-white p-2.5" />
@@ -125,7 +125,7 @@ export function ShareSheet({ looks, focusId, camLive, startCamera, getFrame, onI
           {scanning && <p className="text-center text-[0.8125rem] text-white/45">Point the camera at the code. Watch the preview on the Camera tab.</p>}
           <div className="flex gap-2">
             <input value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="A look or profile code"
-              className="min-w-0 flex-1 rounded-xl bg-white/[0.07] px-3.5 py-3 text-[0.9375rem] outline-none placeholder:text-white/30 focus:ring-2 focus:ring-[var(--accent)]" />
+              className="min-w-0 flex-1 rounded-xl bg-white/[0.07] px-3.5 py-3 text-[0.9375rem] outline-none placeholder:text-white/50 focus:ring-2 focus:ring-[var(--accent)]" />
             <button disabled={!paste.trim()} onClick={async () => { if (await importCode(paste)) setPaste(""); }}
               className="shrink-0 rounded-xl bg-white/[0.07] px-5 text-[0.9375rem] font-semibold disabled:opacity-40">Add</button>
           </div>

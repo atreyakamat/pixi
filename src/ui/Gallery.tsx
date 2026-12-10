@@ -113,14 +113,14 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
 
       <div className="px-4 pb-3">
         <div className="flex items-center gap-2 rounded-xl bg-white/[0.08] px-3">
-          <I n="search" className="h-[17px] w-[17px] shrink-0 text-white/40" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks" className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] outline-none placeholder:text-white/35" />
-          {q && <button onClick={() => setQ("")} aria-label="Clear search" className="text-white/40"><I n="close" className="h-4 w-4" /></button>}
+          <I n="search" className="h-[17px] w-[17px] shrink-0 text-white/50" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks" className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] outline-none placeholder:text-white/50" />
+          {q && <button onClick={() => setQ("")} aria-label="Clear search" className="text-white/50"><I n="close" className="h-4 w-4" /></button>}
         </div>
       </div>
 
       <div className="px-4 pb-3">
-        <p className="pb-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/40">Preview on</p>
+        <p className="pb-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">Preview on</p>
         <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
           {PHOTOS.map((ph, i) => (
             <button key={ph.file} onClick={() => { tap(); setSample(i); }} aria-label={`Preview looks on ${ph.title}`} aria-pressed={sample === i}
@@ -138,7 +138,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
       </div>
 
       {list.length === 0 ? (
-        <p className="px-10 py-16 text-center text-[0.9375rem] leading-relaxed text-white/40">{tab === "Favourites" ? "Tap the star on any look to keep it here." : tab === "Most used" ? "The looks you use most will collect here." : "No looks match that search."}</p>
+        <p className="px-10 py-16 text-center text-[0.9375rem] leading-relaxed text-white/50">{tab === "Favourites" ? "Tap the star on any look to keep it here." : tab === "Most used" ? "The looks you use most will collect here." : "No looks match that search."}</p>
       ) : (
         <div className="grid grid-cols-2 gap-3 px-4">
           {list.map((it) => (
@@ -160,7 +160,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
             <div className="pt-4 text-center">
               <div className="text-[1.25rem] font-semibold">{peek.name}</div>
               <div className="text-[0.8125rem] text-white/45">{peek.maker}</div>
-              <div className="pt-3 text-[0.75rem] text-white/30">Tap anywhere to close</div>
+              <div className="pt-3 text-[0.75rem] text-white/50">Tap anywhere to close</div>
             </div>
           </motion.div>
         )}

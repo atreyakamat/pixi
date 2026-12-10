@@ -436,6 +436,8 @@ export default function PixiApp() {
       try { if (!localStorage.getItem("pixi:persist-asked")) { localStorage.setItem("pixi:persist-asked", "1"); void navigator.storage?.persist?.(); } } catch { /* private mode or blocked storage */ }
     }
     if (o.quiet) return item;
+    // One quiet tip after the very first saved shot, so a new person knows where it went and what else Pixi does.
+    try { if (r.stored && !localStorage.getItem("pixi:first-tip")) { localStorage.setItem("pixi:first-tip", "1"); say("Saved to your Roll. Tap Build to turn photos into a carousel."); } } catch { /* storage blocked */ }
     if (r.save) {
       // Success is silent: the photo appearing is the confirmation. Only problems speak up.
       if (r.save.ok) { if (r.save.where === "files") noteFilesOnce(); setShots((s) => s.map((x) => (x.id === item.id ? { ...x, exported: true } : x))); }
@@ -877,7 +879,7 @@ export default function PixiApp() {
               <motion.span animate={{ rotate: controls ? 180 : 0 }} transition={snappy}><I n="chevD" className="h-5 w-5" w={2} /></motion.span>
             </motion.button>
             <div className="flex min-w-[88px] justify-end">
-              {settings.meter ? <span className="t-caption2 text-white/40">meter on</span> : null}
+              {settings.meter ? <span className="t-caption2 text-white/50">meter on</span> : null}
             </div>
           </div>
           <AnimatePresence initial={false}>
@@ -1034,7 +1036,7 @@ export default function PixiApp() {
                 {camDef.preset.name}
               </motion.span>
             </AnimatePresence>
-            <span className="mt-0.5 max-w-full truncate text-[0.6875rem] text-white/40">
+            <span className="mt-0.5 max-w-full truncate text-[0.6875rem] text-white/50">
               {camDef.brand} {camDef.model}{film ? ` · ${film.name}` : ""}
             </span>
           </button>
@@ -1169,10 +1171,10 @@ export default function PixiApp() {
       <AnimatePresence>
         {toast && (
           <motion.div key={toast.k} role="status" initial={{ y: 14, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 8, opacity: 0 }} transition={snappy}
-            className="fixed inset-x-0 bottom-[86px] z-[70] mx-auto flex w-fit max-w-[88%] items-center gap-2.5 rounded-full bg-white/95 py-2 pl-4 pr-2 text-[0.8125rem] font-semibold text-black shadow-xl backdrop-blur">
+            className="pointer-events-none fixed inset-x-0 bottom-[86px] z-[70] mx-auto flex w-fit max-w-[88%] items-center gap-2.5 rounded-full bg-white/95 py-2 pl-4 pr-2 text-[0.8125rem] font-semibold text-black shadow-xl backdrop-blur">
             <span className="min-w-0 break-words">{toast.msg}</span>
             {toast.act
-              ? <button onClick={() => { const a = toast.act!; setToast(); a.run(); }} className="shrink-0 rounded-full bg-black px-3 py-1.5 text-[0.75rem] font-semibold text-white">{toast.act.label}</button>
+              ? <button onClick={() => { const a = toast.act!; setToast(); a.run(); }} className="pointer-events-auto shrink-0 rounded-full bg-black px-3 py-1.5 text-[0.75rem] font-semibold text-white">{toast.act.label}</button>
               : <span className="w-2" />}
           </motion.div>
         )}
@@ -1193,7 +1195,7 @@ export default function PixiApp() {
 
         {shelfTab === "lens" && (
           <div className="space-y-2 px-4 pb-2">
-            <p className="pb-1 text-[0.75rem] leading-relaxed text-white/40">
+            <p className="pb-1 text-[0.75rem] leading-relaxed text-white/50">
               A lens goes in front of whatever camera you have loaded, so you can shoot any look through any of these.
             </p>
             {LENSES.map((l) => (
@@ -1218,7 +1220,7 @@ export default function PixiApp() {
             </div>
             {rows.map(({ row, items }) => (
               <section key={row}>
-                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{row === "Mine" ? "My Looks" : row}</h3>
+                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">{row === "Mine" ? "My Looks" : row}</h3>
                 <div className="grid grid-cols-3 gap-2.5 px-4">
                   {items.map((c) => (
                     <button key={c.preset.id} onClick={() => { tap(); setCamId(c.preset.id); setShelf(false); }} className="text-center" title={c.preset.blurb}>
@@ -1226,7 +1228,7 @@ export default function PixiApp() {
                         <div className="h-[52px]"><CameraIcon body={c.body} color={c.color} /></div>
                       </div>
                       <div className="mt-1.5 truncate text-[0.75rem] font-medium">{c.preset.name}</div>
-                      <div className="truncate text-[0.6875rem] text-white/35">{c.brand} {c.model}</div>
+                      <div className="truncate text-[0.6875rem] text-white/50">{c.brand} {c.model}</div>
                     </button>
                   ))}
                 </div>
@@ -1246,7 +1248,7 @@ export default function PixiApp() {
           <div className="space-y-6">
             <div className="px-4">
               <div className="flex items-baseline justify-between pb-1.5">
-                <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Strength</span>
+                <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">Strength</span>
                 <span className="text-[0.8125rem] tabular-nums text-white/55">{Math.round(intensity * 100)}%</span>
               </div>
               <input aria-label="Strength" type="range" min={0} max={1} step={0.01} value={intensity} onChange={(e) => setIntensity(+e.target.value)} className="w-full accent-[var(--accent)]" />
@@ -1258,18 +1260,18 @@ export default function PixiApp() {
               ["Screen", [["off", "Off"], ["shoot", "Shooting"], ["play", "Playback"]] as const, lcd, (v: string) => setLcd(v as LcdMode)],
             ] as [string, readonly (readonly [string, string])[], string, (v: string) => void][]).map(([title, opts, cur, set]) => (
               <section key={title}>
-                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{title}</h3>
+                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">{title}</h3>
                 <div className="flex gap-2 overflow-x-auto px-4 pb-1">
                   {opts.map(([id, label]) => <button key={id} onClick={() => { tap(); set(id); }} className={chip(cur === id)}>{label}</button>)}
                 </div>
                 {title === "Watermark" && wmId === "custom" && (
                   <input value={wmText} onChange={(e) => setWmText(e.target.value)} maxLength={40} placeholder="Your watermark text"
-                    className="mx-4 mt-2.5 w-[calc(100%-2rem)] rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-[0.9375rem] outline-none placeholder:text-white/30 focus:ring-2 focus:ring-[var(--accent)]" />
+                    className="mx-4 mt-2.5 w-[calc(100%-2rem)] rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-[0.9375rem] outline-none placeholder:text-white/50 focus:ring-2 focus:ring-[var(--accent)]" />
                 )}
               </section>
             ))}
             <section>
-              <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Extra effects</h3>
+              <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">Extra effects</h3>
               <div className="flex gap-2 overflow-x-auto px-4 pb-1">
                 {EFFECTS.filter((e) => e.id !== "frame").map((e) => (
                   <button key={e.id} onClick={() => { tap(); setEffects((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; }); }} className={chip(effects.has(e.id))}>{e.label}</button>

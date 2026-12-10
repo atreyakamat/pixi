@@ -37,7 +37,7 @@ export default function Privacy() {
       <h2 className="t-title3 mt-8">Contact</h2>
       <p className="t-body mt-2 text-white/70">Questions: open an issue at github.com/atreyakamat/pixi.</p>
 
-      <p className="t-footnote mt-10 text-white/40">Last updated 2 December 2026.</p>
+      <p className="t-footnote mt-10 text-white/50">Last updated 2 December 2026.</p>
     </main>
   );
 }

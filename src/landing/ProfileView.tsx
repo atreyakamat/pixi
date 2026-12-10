@@ -87,7 +87,7 @@ export function ProfileView() {
       </header>
 
       <main className="relative mx-auto max-w-3xl px-6 pb-24 pt-8">
-        {state === "loading" && <p className="py-24 text-center text-white/40" role="status">Opening profile…</p>}
+        {state === "loading" && <p className="py-24 text-center text-white/50" role="status">Opening profile…</p>}
 
         {state === "none" && (
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={reveal} className="py-20 text-center">
@@ -108,7 +108,7 @@ export function ProfileView() {
 
             {tiles.length > 0 ? (
               <>
-                <h2 className="mt-14 text-center text-[0.75rem] font-semibold uppercase tracking-[0.12em] text-white/40">Shoots with</h2>
+                <h2 className="mt-14 text-center text-[0.75rem] font-semibold uppercase tracking-[0.12em] text-white/50">Shoots with</h2>
                 <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {tiles.map((t, i) => (
                     <motion.figure key={t.key} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: 0.1 + i * 0.08 }} className="overflow-hidden rounded-[1.25rem] bg-white/[0.05]">
@@ -126,7 +126,7 @@ export function ProfileView() {
                   ) : (
                     <>
                       <button onClick={add} className="rounded-full bg-white px-7 py-3.5 text-[1.0625rem] font-semibold text-black transition-transform active:scale-95">Add {tiles.length === 1 ? "this look" : `these ${tiles.length} looks`} to my Pixi</button>
-                      <p className="max-w-[24rem] text-[0.8125rem] text-white/40">Free, no account. The looks are saved in this browser and nothing is sent anywhere.</p>
+                      <p className="max-w-[24rem] text-[0.8125rem] text-white/50">Free, no account. The looks are saved in this browser and nothing is sent anywhere.</p>
                     </>
                   )}
                 </div>

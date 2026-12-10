@@ -54,7 +54,7 @@ export function Builder({ draft, saved, templates, commit, undo, redo, canUndo, 
   };
 
   const ghost = "shrink-0 rounded-xl bg-white/[0.07] px-3.5 py-2 text-[0.8125rem] font-medium text-white/80 active:bg-white/[0.12] disabled:opacity-30";
-  const field = "w-full rounded-xl bg-white/[0.07] px-3.5 py-3 text-[0.9375rem] outline-none placeholder:text-white/30 focus:ring-2 focus:ring-[var(--accent)]";
+  const field = "w-full rounded-xl bg-white/[0.07] px-3.5 py-3 text-[0.9375rem] outline-none placeholder:text-white/50 focus:ring-2 focus:ring-[var(--accent)]";
 
   return (
     <section className="pb-28">
@@ -86,8 +86,8 @@ export function Builder({ draft, saved, templates, commit, undo, redo, canUndo, 
                     <motion.span layout transition={snappy} className="absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow" style={{ left: on ? 22 : 2 }} />
                   </button>
                   <button className="min-w-0 flex-1 text-left" onClick={() => { tap(); setOpen(isOpen ? null : i); }}>
-                    <div className={`truncate text-[0.9375rem] font-medium ${on ? "" : "text-white/35"}`}>{help.title}</div>
-                    <div className="text-[0.6875rem] text-white/35">{help.cat}</div>
+                    <div className={`truncate text-[0.9375rem] font-medium ${on ? "" : "text-white/50"}`}>{help.title}</div>
+                    <div className="text-[0.6875rem] text-white/50">{help.cat}</div>
                   </button>
                   <button aria-label={`Move ${help.title} up`} disabled={i === 0} className="flex h-8 w-7 items-center justify-center text-white/50 disabled:opacity-20" onClick={() => move(i, -1)}><I n="chevL" className="h-4 w-4 rotate-90" w={2.2} /></button>
                   <button aria-label={`Move ${help.title} down`} disabled={i === draft.layers.length - 1} className="flex h-8 w-7 items-center justify-center text-white/50 disabled:opacity-20" onClick={() => move(i, 1)}><I n="chevR" className="h-4 w-4 rotate-90" w={2.2} /></button>
@@ -103,7 +103,7 @@ export function Builder({ draft, saved, templates, commit, undo, redo, canUndo, 
                             <div key={p.key}>
                               <div className="flex items-baseline justify-between pb-1">
                                 <span className="text-[0.8125rem] text-white/70">{p.label}</span>
-                                <span className="text-[0.8125rem] tabular-nums text-white/40">{Number(v.toFixed(2))}</span>
+                                <span className="text-[0.8125rem] tabular-nums text-white/50">{Number(v.toFixed(2))}</span>
                               </div>
                               <input aria-label={p.label} type="range" min={p.min} max={p.max} step={p.step} value={v} className="w-full accent-[var(--accent)]"
                                 onChange={(e) => patch(i, { params: { ...(l.params ?? {}), [p.key]: +e.target.value } }, `p${i}.${p.key}`)} />
@@ -133,13 +133,13 @@ export function Builder({ draft, saved, templates, commit, undo, redo, canUndo, 
                 <div className="mt-2 space-y-4 rounded-[18px] bg-white/[0.05] p-3.5">
                   {CATS.map((c) => (
                     <div key={c}>
-                      <h3 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{c}</h3>
+                      <h3 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">{c}</h3>
                       <div className="grid grid-cols-2 gap-2">
                         {(Object.keys(LAYER_HELP) as GpuLayerKind[]).filter((k) => LAYER_HELP[k].cat === c).map((k) => (
                           <button key={k} onClick={() => { if (draft.layers.length >= 24) return; tap(); set([...draft.layers, { kind: k, params: defaultParams(k) }]); setOpen(draft.layers.length); setAdding(false); }}
                             className="rounded-xl bg-white/[0.06] p-2.5 text-left active:bg-white/[0.12]">
                             <div className="text-[0.8125rem] font-medium">{LAYER_HELP[k].title}</div>
-                            <div className="line-clamp-2 text-[0.6875rem] leading-snug text-white/40">{LAYER_HELP[k].help}</div>
+                            <div className="line-clamp-2 text-[0.6875rem] leading-snug text-white/50">{LAYER_HELP[k].help}</div>
                           </button>
                         ))}
                       </div>
@@ -155,19 +155,19 @@ export function Builder({ draft, saved, templates, commit, undo, redo, canUndo, 
           {([["Timestamp", stampId, setStamp, [["none", "None"] as const, ...(stampId === "custom" ? [["custom", "Custom"] as const] : []), ...STAMPS.filter((x) => x.overlay).map((x) => [x.id, x.label] as const)]],
              ["Frame", frameId, setFrame, FRAMES.map((f) => [f.id, f.label] as const)]] as [string, string, (v: string) => void, readonly (readonly [string, string])[]][]).map(([label, val, set2, opts]) => (
             <label key={label} className="block">
-              <span className="mb-1.5 block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{label}</span>
+              <span className="mb-1.5 block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">{label}</span>
               <div className="relative">
                 <select className={`${field} appearance-none pr-8`} value={val} onChange={(e) => set2(e.target.value)}>
                   {opts.map(([id, l]) => <option key={id} value={id} className="bg-[#1c1c1f]">{l}</option>)}
                 </select>
-                <I n="chevR" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rotate-90 text-white/40" />
+                <I n="chevR" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rotate-90 text-white/50" />
               </div>
             </label>
           ))}
         </div>
 
         <label className="block">
-          <span className="mb-1.5 block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Description</span>
+          <span className="mb-1.5 block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">Description</span>
           <input value={draft.blurb} maxLength={120} onChange={(e) => commit({ ...draft, blurb: e.target.value }, "blurb")} placeholder="What does it feel like?" className={field} />
         </label>
 

@@ -23,10 +23,10 @@ export function Nav({ view, onChange, disabled }: { view: View; onChange: (v: Vi
         return (
           <button key={v} aria-current={on ? "page" : undefined} disabled={disabled} onClick={() => { tap(); onChange(v); }}
             className="flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-1 disabled:opacity-40">
-            <motion.span animate={{ scale: on ? 1 : 0.94 }} transition={smooth} className={on ? "text-[var(--accent)]" : "text-white/40"}>
+            <motion.span animate={{ scale: on ? 1 : 0.94 }} transition={smooth} className={on ? "text-[var(--accent)]" : "text-white/50"}>
               <I n={icon} className="h-[23px] w-[23px]" w={1.7} />
             </motion.span>
-            <span className={`text-[0.6875rem] font-medium ${on ? "text-[var(--accent)]" : "text-white/40"}`}>{label}</span>
+            <span className={`text-[0.6875rem] font-medium ${on ? "text-[var(--accent)]" : "text-white/50"}`}>{label}</span>
           </button>
         );
       })}

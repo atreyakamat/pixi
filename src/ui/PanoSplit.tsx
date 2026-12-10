@@ -114,7 +114,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare, downlo
       <header className="safe-t flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
         <div className="min-w-0">
           <h2 className="text-[1.5rem] font-bold leading-none tracking-[-0.02em]">Split a panorama</h2>
-          <p className="mt-1 truncate text-[0.75rem] text-white/40">{n} slices · {r.w}×{r.h} each · swipes as one picture</p>
+          <p className="mt-1 truncate text-[0.75rem] text-white/50">{n} slices · {r.w}×{r.h} each · swipes as one picture</p>
         </div>
         <button onClick={() => { tap(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[18px] w-[18px]" w={2.2} /></button>
       </header>

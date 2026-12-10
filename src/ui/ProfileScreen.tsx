@@ -36,7 +36,7 @@ function Field({ label, value, onChange, placeholder, max, prefix, mono }: { lab
   return (
     <label className="flex items-center gap-3 px-4 py-3">
       <span className="w-[4.5rem] shrink-0 text-[0.9375rem] text-white/55">{label}</span>
-      {prefix && <span className="-mr-2 text-[0.9375rem] text-white/35">{prefix}</span>}
+      {prefix && <span className="-mr-2 text-[0.9375rem] text-white/50">{prefix}</span>}
       <input value={value} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} autoCapitalize={mono ? "none" : "words"} autoCorrect="off" spellCheck={false}
         className={`min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-white/25 ${mono ? "lcd tracking-normal" : ""}`} />
     </label>
@@ -154,7 +154,7 @@ export function ProfileScreen({ profile, setProfile, shots, looks, myLooks, isBu
   };
 
   const group = "overflow-hidden rounded-2xl bg-white/[0.06] divide-y divide-white/[0.06]";
-  const h2 = "px-5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35";
+  const h2 = "px-5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50";
 
   return (
     <section className="pb-10">
@@ -175,7 +175,7 @@ export function ProfileScreen({ profile, setProfile, shots, looks, myLooks, isBu
         <motion.button whileTap={press} transition={snappy} disabled={!code} onClick={sendLink} aria-label={link ? "Share your profile link" : "Share your profile code"} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="tag" className="h-[19px] w-[19px]" /></motion.button>
         <motion.button whileTap={press} transition={snappy} disabled={!qr} onClick={() => { tap(); setShowQr(true); }} aria-label="Show your profile QR code" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="grid" className="h-[19px] w-[19px]" /></motion.button>
       </div>
-      <p className="mx-5 mt-2.5 text-[0.75rem] leading-snug text-white/40">
+      <p className="mx-5 mt-2.5 text-[0.75rem] leading-snug text-white/50">
         {started ? "Your profile stays on this phone. The link and QR carry only your name, handle, bio and looks. Photos travel only on the card image." : "Add a name or a handle to make your card."}
       </p>
 
@@ -252,7 +252,7 @@ export function ProfileScreen({ profile, setProfile, shots, looks, myLooks, isBu
               );
             })}
           </div>
-          <p className="mt-2.5 px-1 text-[0.75rem] leading-snug text-white/40">Anyone who opens your link or scans your QR can add these looks to their own Pixi.</p>
+          <p className="mt-2.5 px-1 text-[0.75rem] leading-snug text-white/50">Anyone who opens your link or scans your QR can add these looks to their own Pixi.</p>
         </div>
       </div>
 

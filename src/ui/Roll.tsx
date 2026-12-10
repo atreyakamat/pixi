@@ -158,7 +158,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
       <header className="safe-t flex items-end justify-between px-4 pb-3 pt-3">
         <div>
           <h1 className="text-[1.75rem] font-bold tracking-[-0.02em]">Roll</h1>
-          <p className="text-[0.8125rem] text-white/40">{picking ? `${chosen.length} selected` : filtering ? `${view.length} of ${shots.length}` : `${shots.length} ${shots.length === 1 ? "shot" : "shots"}`}</p>
+          <p className="text-[0.8125rem] text-white/50">{picking ? `${chosen.length} selected` : filtering ? `${view.length} of ${shots.length}` : `${shots.length} ${shots.length === 1 ? "shot" : "shots"}`}</p>
         </div>
         <div className="flex items-center gap-2 pb-1">
           {!picking && shots.length >= 3 && (
@@ -176,9 +176,9 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
       {shots.length >= 6 && !picking && (
         <div className="px-4 pb-3">
           <label className="flex h-10 items-center gap-2 rounded-xl bg-white/[0.07] px-3">
-            <I n="search" className="h-[16px] w-[16px] shrink-0 text-white/40" />
+            <I n="search" className="h-[16px] w-[16px] shrink-0 text-white/50" />
             <input aria-label="Search your roll" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks, cameras, dates" enterKeyHint="search"
-              className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-white/35" />
+              className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-white/50" />
             {q && <button onClick={() => setQ("")} aria-label="Clear search" className="text-white/45"><I n="close" className="h-[14px] w-[14px]" w={2.4} /></button>}
           </label>
           <div className="mt-2 flex items-center gap-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }} role="group" aria-label="Filter your roll">
@@ -228,9 +228,9 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           <button onClick={() => { tap(); setBin((b) => !b); }} aria-expanded={bin} className="flex w-full items-center justify-between rounded-xl bg-white/[0.05] px-4 py-3 text-left">
             <span>
               <span className="block text-[0.9375rem] font-medium">Recently deleted</span>
-              <span className="block text-[0.75rem] text-white/40">{trash.length} {trash.length === 1 ? "shot" : "shots"} · kept for 30 days</span>
+              <span className="block text-[0.75rem] text-white/50">{trash.length} {trash.length === 1 ? "shot" : "shots"} · kept for 30 days</span>
             </span>
-            <I n="chevR" className={`h-[18px] w-[18px] text-white/35 transition-transform ${bin ? "rotate-90" : ""}`} />
+            <I n="chevR" className={`h-[18px] w-[18px] text-white/50 transition-transform ${bin ? "rotate-90" : ""}`} />
           </button>
           <AnimatePresence initial={false}>
             {bin && (
@@ -354,7 +354,7 @@ function InfoRow({ icon, label, value }: { icon: "looks" | "film" | "camera" | "
     <div className="flex items-center gap-2 min-w-0">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08]"><I n={icon} className="h-[15px] w-[15px] text-white/55" /></span>
       <span className="min-w-0">
-        <span className="block text-[0.6875rem] text-white/40">{label}</span>
+        <span className="block text-[0.6875rem] text-white/50">{label}</span>
         <span className="block truncate text-[0.8125rem] font-medium">{value}</span>
       </span>
     </div>

@@ -34,7 +34,7 @@ function Tile({ preset, tag, label, sub, on, onPick, root }: { preset: Preset | 
           : <span className="flex h-full w-full flex-col items-center justify-center text-[0.6875rem] text-white/50"><span className="text-lg">∅</span>None</span>}
       </span>
       <span className={`mt-1 block truncate text-[0.625rem] ${on ? "font-semibold text-white" : "text-white/55"}`}>{label}</span>
-      {sub ? <span className="block truncate text-[0.5625rem] text-white/30">{sub}</span> : null}
+      {sub ? <span className="block truncate text-[0.5625rem] text-white/50">{sub}</span> : null}
     </button>
   );
 }

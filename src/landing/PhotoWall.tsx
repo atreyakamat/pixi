@@ -57,7 +57,7 @@ export function PhotoWall() {
 /** Unsplash asks for credit, and these photographers have earned it. */
 export function PhotoCredits() {
   return (
-    <p className="text-[0.75rem] leading-[1.7] text-white/40">
+    <p className="text-[0.75rem] leading-[1.7] text-white/50">
       Sample photos on this page are from Unsplash, by{" "}
       {PHOTOS.map((p, i) => (
         <span key={p.file}>

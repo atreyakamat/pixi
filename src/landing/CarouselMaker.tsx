@@ -272,7 +272,7 @@ export function CarouselMaker() {
 
         <section className="space-y-6">
           <div>
-            <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Photos</h2>
+            <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">Photos</h2>
             <button onClick={() => fileRef.current?.click()}
               className="w-full rounded-2xl bg-white py-3 text-[0.9375rem] font-semibold text-black">
               {pics.length ? "Add more photos" : "Choose photos"}
@@ -302,7 +302,7 @@ export function CarouselMaker() {
           </div>
 
           <div>
-            <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Look</h2>
+            <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">Look</h2>
             <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
               <button onClick={() => chooseLook(null)} aria-pressed={chosenLook === null}
                 className={`h-16 w-14 shrink-0 rounded-lg bg-white/[0.07] text-[0.75rem] ${chosenLook === null ? "ring-2 ring-white" : "opacity-70"}`}>Original</button>
@@ -326,7 +326,7 @@ export function CarouselMaker() {
           </div>
 
           <div>
-            <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Frame</h2>
+            <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">Frame</h2>
             <select value={frameId} onChange={(e) => { setFrameId(e.target.value); setValues({}); }} aria-label="Frame"
               className="w-full rounded-xl bg-white/[0.07] px-3 py-2.5 text-[0.9375rem] outline-none">
               {frames.map((t) => <option key={t.id} value={t.id} className="bg-[#17171a]">{t.name}</option>)}
@@ -336,7 +336,7 @@ export function CarouselMaker() {
 
           {(tpl.fields ?? []).length > 0 && (
             <div>
-              <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Text</h2>
+              <h2 className="pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">Text</h2>
               <div className="space-y-2.5">
                 {(tpl.fields ?? []).map((fd) => (
                   <label key={fd.key} className="block">
@@ -358,7 +358,7 @@ export function CarouselMaker() {
             <button onClick={() => void scrollVideo()} disabled={pics.length < 2 || !!busy}
               className="mt-2 w-full rounded-2xl bg-white/[0.08] py-3 text-[0.9375rem] font-medium disabled:opacity-35">Download as scroll video</button>
             {note && <p aria-live="polite" className="mt-2 text-[0.8125rem] text-white/55">{note}</p>}
-            <p className="mt-3 text-[0.75rem] leading-relaxed text-white/35">
+            <p className="mt-3 text-[0.75rem] leading-relaxed text-white/50">
               Pages download one by one, numbered in order. Upload them to Instagram in that order and
               the carousel reads the way you built it.
             </p>

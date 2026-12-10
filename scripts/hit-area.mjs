@@ -17,4 +17,8 @@ await p.evaluate(() => document.querySelector("[aria-label='Settings']")?.click(
 await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Haptics").scrollIntoView({ block: "center" })); await s(500);
 const t = await p.evaluate(() => { const e = [...document.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Haptics").getBoundingClientRect(); const hit = document.elementFromPoint(e.x + e.width / 2, e.y + e.height + 5); return { h: e.height, hit: hit?.closest("button")?.getAttribute("aria-label") }; });
 check(`31px toggle accepts taps 5px below it (hit: ${t.hit})`, t.hit === "Haptics");
+// Slider: the JPEG quality range is 16px tall natively; a point 14px above its centre must still land on it.
+await p.evaluate(() => document.querySelector("[aria-label='JPEG quality']")?.scrollIntoView({ block: "center" })); await s(500);
+const sl = await p.evaluate(() => { const e = document.querySelector("[aria-label='JPEG quality']"); if (!e) return null; const r = e.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + 15); return { h: Math.round(r.height), hit: hit?.getAttribute("aria-label") }; });
+check(`slider has a 44px target (height ${sl?.h}, hit 15px off-centre: ${sl?.hit})`, sl?.hit === "JPEG quality");
 await b.close(); process.exit(ok ? 0 : 1);

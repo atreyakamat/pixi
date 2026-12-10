@@ -25,6 +25,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   button:not(.absolute):not(.fixed):not(.sticky) { position: relative; }
   button::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); border-radius: inherit; }
 }
+/* Sliders: native look, but the touch area is the full 44px, not the 16px track. */
+@media (pointer: coarse) {
+  input[type="range"] { height: 44px; margin-block: -14px; cursor: pointer; }
+}
 /* Keyboard focus is visible; mouse and touch focus is not. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }

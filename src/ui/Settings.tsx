@@ -26,9 +26,9 @@ const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024)
 export function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="px-5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{title}</h2>
+      <h2 className="px-5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/50">{title}</h2>
       <div className="mx-4 divide-y divide-white/[0.06] overflow-hidden rounded-[18px] bg-white/[0.05]">{children}</div>
-      {note && <p className="px-5 pt-2 text-[0.75rem] leading-relaxed text-white/35">{note}</p>}
+      {note && <p className="px-5 pt-2 text-[0.75rem] leading-relaxed text-white/50">{note}</p>}
     </section>
   );
 }
@@ -175,7 +175,7 @@ export function Row({ label, sub, children }: { label: string; sub?: string; chi
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-4 py-3">
       <div className="min-w-[9.5rem] flex-1">
         <div className="text-[0.9375rem]">{label}</div>
-        {sub && <div className="mt-0.5 text-[0.75rem] leading-snug text-white/40">{sub}</div>}
+        {sub && <div className="mt-0.5 text-[0.75rem] leading-snug text-white/50">{sub}</div>}
       </div>
       {children}
     </div>
