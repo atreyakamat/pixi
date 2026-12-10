@@ -6,6 +6,7 @@ import { useObjectUrl, useObjectUrls } from "./useObjectUrl";
 import { fade, morph, press, snappy, tap } from "./motion";
 import { bytesLabel, copyText, shotMeta } from "./meta";
 import { Recap } from "./Recap";
+import { useBack } from "./back";
 
 export interface RollShot {
   id: string; url: string; kind: "photo" | "video"; ext: string; blob: Blob; created: number; exported?: boolean;
@@ -55,6 +56,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   const [q, setQ] = useState("");
   const [chip, setChip] = useState("all");
   const [recap, setRecap] = useState(false);
+  useBack(recap, () => setRecap(false));
   // Pinch to zoom in the viewer. While zoomed, one finger pans and the sideways swipe is paused.
   const [zs, setZs] = useState({ id: "", s: 1, x: 0, y: 0, live: false });
   // A zoom belongs to the shot it was made on, so opening another one starts at 1x.
@@ -89,6 +91,8 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   const binUrls = useObjectUrls(bin ? trash : null, (t) => t.thumb ?? t.blob);
   const toggle = (id: string) => { tap(); setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])); };
   const stopPicking = () => { setPicking(false); setChosen([]); };
+  useBack(picking, stopPicking);
+  useBack(open !== null, () => setOpen(null));
   const cur = shots.find((s) => s.id === open);
   // Search and filters only choose what the grid shows; the roll itself is untouched.
   const topLooks = useMemo(() => {

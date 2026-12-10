@@ -17,6 +17,7 @@ import { copyCameraInfo } from "./cameraDiag";
 import type { RollShot } from "./Roll";
 import { bytesLabel, copyText, rollStats } from "./meta";
 import { askMotion } from "./Level";
+import { useBack } from "./back";
 import { ERR, forgetBackups, loadVault, markBackedUp, normalizeCode, newCode, prettyCode, saveVault, vaultAvailable, vaultDestroy, vaultGet, vaultList, vaultPut } from "@/landing/vault";
 import { rollImportMany } from "./roll";
 
@@ -368,6 +369,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
     setBusy("");
   };
   const [confirm, setConfirm] = useState(false);
+  useBack(confirm, () => setConfirm(false));
   const set = <K extends keyof S>(k: K, v: S[K]) => setSettings({ ...settings, [k]: v });
   useEffect(() => { void rollSize().then(setUse); }, []);
 

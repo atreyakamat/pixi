@@ -7,6 +7,7 @@ import { getSample, onSample, setSample } from "./samplePhoto";
 import { PHOTOS, photoUrl } from "@/landing/photos";
 import { I } from "./icons";
 import { press, smooth, snappy, tap } from "./motion";
+import { useBack } from "./back";
 
 export interface GalleryItem { preset: Preset; maker: string; mine: boolean }
 
@@ -81,6 +82,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("All");
   const [peek, setPeek] = useState<{ src: string; name: string; maker: string } | null>(null);
+  useBack(peek !== null, () => setPeek(null));
   const makers = useMemo(() => ["All", ...(recentIds.length >= 3 ? ["Most used"] : []), "Favourites", ...(items.some((i) => i.mine) ? ["My Looks"] : []), ...Array.from(new Set(items.filter((i) => !i.mine).map((i) => i.maker)))], [items, recentIds.length]);
   const SPECIAL = ["All", "Most used", "Favourites", "My Looks"];
   let list = items.filter((i) => {

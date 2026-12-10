@@ -8,6 +8,7 @@ import { shareText } from "./native";
 import { cleanHandle, encodeProfile, hasProfile, makeAvatar, MAX_LOOKS, MAX_PHOTOS, profileLink, siteOrigin, type Profile } from "./profile";
 import { CARD_H, CARD_W, renderProfileCard } from "./profileCard";
 import type { SavedLook } from "./store";
+import { useBack } from "./back";
 
 export interface ProfileShot { id: string; url: string; blob: Blob; kind: "photo" | "video" }
 export interface ProfileLook { id: string; name: string; mine: boolean }
@@ -51,6 +52,7 @@ export function ProfileScreen({ profile, setProfile, shots, looks, myLooks, isBu
   const [qr, setQr] = useState<{ img: HTMLImageElement; url: string } | null>(null);
   const [code, setCode] = useState("");
   const [showQr, setShowQr] = useState(false);
+  useBack(showQr, () => setShowQr(false));
   const [busy, setBusy] = useState(false);
 
   const photos = useMemo(() => shots.filter((s) => s.kind === "photo"), [shots]);

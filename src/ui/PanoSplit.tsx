@@ -7,6 +7,7 @@ import { I } from "./icons";
 import { press, snappy, tap } from "./motion";
 import { ext, mime, type Settings } from "./settings";
 import type { BuildSource } from "./BuildStudio";
+import { useBack } from "./back";
 
 /** Slice sizes Instagram takes in a feed (1:1, 4:5) and in a story (9:16). */
 const RATIOS = [
@@ -28,6 +29,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare, downlo
   onExport: (blobs: Blob[], extension: string) => Promise<void>;
   onShare: (blobs: Blob[], extension: string) => Promise<void>;
 }) {
+  useBack(true, onClose);
   const [local, setLocal] = useState<BuildSource[]>([]);
   const all = useMemo(() => [...local, ...photos], [local, photos]);
   const [pick, setPick] = useState<string | null>(all[0]?.id ?? null);

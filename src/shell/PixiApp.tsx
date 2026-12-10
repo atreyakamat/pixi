@@ -27,6 +27,7 @@ import { layoutById } from "@/ui/layoutTemplates";
 import { SettingsScreen } from "@/ui/Settings";
 import { keepStorage } from "@/ui/backup";
 import { Level } from "@/ui/Level";
+import { useBackButton } from "@/ui/back";
 import { backupVersion, isBackedUp, subscribeBackups, syncBackups } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
 import { acceptMedia } from "@/ui/media";
@@ -147,6 +148,7 @@ export default function PixiApp() {
   const cam = useCamera();
 
   const [view, setView] = useState<View>("camera");
+  useBackButton(view === "camera", () => setView("camera"));
   const [myLooks, setMyLooks] = useState<SavedLook[]>([]);
   const [looksReady, setLooksReady] = useState(false);
   const [favs, setFavs] = useState<string[]>([]);
