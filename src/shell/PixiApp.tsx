@@ -1181,15 +1181,15 @@ export default function PixiApp() {
       <Nav view={view} disabled={recording || !!busy || boothStep > 0}
         onChange={(v) => { if (v === "looks" && view === "builder") return; setView(v); }} />
 
-      <Sheet open={shelf} onClose={() => setShelf(false)} title="Camera shelf">
-        <div className="mx-4 mb-4 flex rounded-xl bg-white/[0.07] p-[3px]">
+      <Sheet open={shelf} onClose={() => setShelf(false)} title="Camera shelf" steady resetKey={shelfTab}>
+        <div className="sticky top-0 z-10 bg-[#131316] px-4 pb-4"><div className="flex rounded-xl bg-white/[0.07] p-[3px]">
           {([["cams", "Cameras"], ["lens", "Lens"], ["film", "Film"], ["style", "Style"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => { tap(); setShelfTab(k); }} className="relative flex-1 rounded-[9px] py-1.5 text-[0.8125rem] font-medium">
               {shelfTab === k && <motion.span layoutId="shelf-seg" className="absolute inset-0 rounded-[9px] bg-white/[0.14]" style={{ boxShadow: "0 1px 3px rgba(0,0,0,.4)" }} transition={smooth} />}
               <span className={`relative ${shelfTab === k ? "text-white" : "text-white/55"}`}>{l}</span>
             </button>
           ))}
-        </div>
+        </div></div>
 
         {shelfTab === "lens" && (
           <div className="space-y-2 px-4 pb-2">
