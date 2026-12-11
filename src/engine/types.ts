@@ -20,7 +20,12 @@ export type GpuLayerKind =
   | "scanlines"
   | "distort"
   | "flash"
-  | "texture";
+  | "texture"
+  | "emulsion"
+  | "halation"
+  | "filmGrain"
+  | "gate"
+  | "reelDamage";
 
 export interface LayerSpec {
   kind: GpuLayerKind;
