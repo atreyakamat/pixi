@@ -21,6 +21,11 @@ export const LAYER_HELP: Record<GpuLayerKind, { cat: Cat; title: string; help: s
   distort: { cat: "Lens", title: "Lens distortion", help: "Barrel / fisheye bend, zoom and a round mask." },
   portraitBlur: { cat: "Lens", title: "Portrait blur", help: "Sharp zone with blurred surroundings and bokeh glow." },
   scanlines: { cat: "Screen", title: "Scanlines & tape", help: "CRT lines, tape bleed, glitches and rolling bars." },
+  emulsion: { cat: "Color", title: "Film emulsion", help: "A film stock's real response: separate red, green and blue curves, dye cross-talk, rolled-off highlights and tinted shadows." },
+  halation: { cat: "Light", title: "Halation", help: "Red-orange glow that bleeds from bright lights, caused by light bouncing off the film base." },
+  filmGrain: { cat: "Texture", title: "Film grain (emulsion)", help: "Grain that follows the picture's brightness like real silver crystals, clumped and different in each dye layer." },
+  gate: { cat: "Texture", title: "Projector gate", help: "Frame weave, lamp flicker, hotspot and a soft rounded gate edge, like 8mm home movies." },
+  reelDamage: { cat: "Texture", title: "Reel damage", help: "Dust, hairs, scratches and processing blotches that change from frame to frame." },
   denoise: { cat: "Light", title: "Night / denoise", help: "Smooth noise and lift shadows for low light." },
 };
 export const CATS: Cat[] = ["Color", "Texture", "Light", "Lens", "Screen"];
