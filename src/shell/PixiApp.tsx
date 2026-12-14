@@ -27,6 +27,7 @@ import { layoutById } from "@/ui/layoutTemplates";
 import { SettingsScreen } from "@/ui/Settings";
 import { keepStorage } from "@/ui/backup";
 import { Level } from "@/ui/Level";
+import { Restyle, type RestyleResult } from "@/ui/Restyle";
 import { useBackButton } from "@/ui/back";
 import { backupVersion, isBackedUp, subscribeBackups, syncBackups } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
@@ -167,6 +168,7 @@ export default function PixiApp() {
   const [shelf, setShelf] = useState(false);
   const [shelfTab, setShelfTab] = useState<"cams" | "lens" | "film" | "style">("cams");
   const [proSheet, setProSheet] = useState(false);
+  const [restyleFor, setRestyleFor] = useState<Shot | null>(null);
   /** Flash, timer, aspect, grid, lenses: hidden until asked for. */
   const [controls, setControls] = useState(false);
   /** The viewfinder is showing a photo from the phone rather than the camera. */
@@ -231,7 +233,7 @@ export default function PixiApp() {
   const optsRef = useRef({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] as LayerSpec[] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
-    viewRef.current = view; bootRef.current = boot; sheetRef.current = shelf || proSheet;
+    viewRef.current = view; bootRef.current = boot; sheetRef.current = shelf || proSheet || !!restyleFor;
     optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers };
   });
 
@@ -392,7 +394,8 @@ export default function PixiApp() {
   // Android back button: close sheets, then return to Camera, then leave the app.
   const backRef = useRef<() => void>(() => {});
   useLayoutEffect(() => { backRef.current = () => {
-    if (proSheet) setProSheet(false);
+    if (restyleFor) setRestyleFor(null);
+    else if (proSheet) setProSheet(false);
     else if (shelf) setShelf(false);
     else if (view !== "camera") { if (view === "builder") dr.open(null); setView("camera"); }
     else void import("@capacitor/app").then(({ App }) => App.minimizeApp());
@@ -414,12 +417,12 @@ export default function PixiApp() {
     setBoot("ready"); void cam.start("environment");
   };
 
-  interface AddOpts { develop?: boolean; autoSave?: boolean; quiet?: boolean; id?: string }
+  interface AddOpts { develop?: boolean; autoSave?: boolean; quiet?: boolean; id?: string; orig?: Blob; meta?: { camera: string; look: string; film?: string } }
 
   const addShot = async (blob: Blob, kind: Shot["kind"], ext: string, o: AddOpts = {}): Promise<Shot> => {
     const created = nowMs();
     const thumb = kind === "photo" ? await makeThumb(blob) : undefined;
-    const camera = `${camDef.brand} ${camDef.model}`, look = camDef.preset.name, filmName = film?.name;
+    const camera = o.meta?.camera ?? `${camDef.brand} ${camDef.model}`, look = o.meta?.look ?? camDef.preset.name, filmName = o.meta ? o.meta.film : film?.name;
     const id = o.id ?? newShotId();
     const item: Shot = { id, url: URL.createObjectURL(thumb ?? blob), kind, ext, blob, created, camera, look, film: filmName };
     setShots((s) => [item, ...s]);
@@ -430,7 +433,7 @@ export default function PixiApp() {
     // Never let a slow GPS fix hold up the shutter: the shot lands now, the location tags on when it arrives.
     void lastFix().then((geo) => { if (geo) { setShots((s) => s.map((x) => (x.id === id ? { ...x, geo } : x))); void rollGeoTag(id, geo); } });
     const autoSave = o.autoSave ?? settings.saveMode === "auto";
-    const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName }, { autoSave, limit: settings.rollLimit });
+    const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName, orig: o.orig }, { autoSave, limit: settings.rollLimit });
     // Web only: ask the browser not to evict the roll when the device runs low on space. Asked once, after the first saved shot.
     if (r.stored && process.env.NEXT_PUBLIC_PIXI_TARGET === "web") {
       try { if (!localStorage.getItem("pixi:persist-asked")) { localStorage.setItem("pixi:persist-asked", "1"); void navigator.storage?.persist?.(); } } catch { /* private mode or blocked storage */ }
@@ -591,7 +594,9 @@ export default function PixiApp() {
     await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(() => { shutterTimings(performance.now() - t0); r(); }, 0)));
     try {
       const blob = await rendererRef.current!.capture({ ...optsRef.current, maxSide: optsRef.current.preset.captureSide ?? 2048, date: new Date() }, performance.now() / 1000);
-      const p = addShot(blob, "photo", "jpg", { id, develop: !quick });
+      let orig: Blob | undefined;
+      if (settings.keepOriginals) { try { orig = await rendererRef.current!.capture({ ...optsRef.current, preset: null, maxSide: 2048, date: new Date() }, performance.now() / 1000); } catch { /* the photo matters more than its original */ } }
+      const p = addShot(blob, "photo", "jpg", { id, develop: !quick, orig });
       void p.then(() => shutterTimings(performance.now() - t0, performance.now() - t0));
     } finally {
       overrideRef.current = null; setBusy(""); setFlash(false);
@@ -1119,7 +1124,7 @@ export default function PixiApp() {
                   onRestore={restoreShot}
                   onDrop={async (id) => { await trashDrop(id); setTrash(await trashAll()); }}
                   onEmptyBin={async () => { await trashEmpty(); setTrash([]); say("Bin emptied"); }}
-                  onClip={clipOk ? clipShot : undefined} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
+                  onClip={clipOk ? clipShot : undefined} onRestyle={setRestyleFor} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
               )}
               {view === "build" && (
                 <BuildStudio roll={shots} looks={galleryItems} recentLookIds={recentIds} settings={settings}
@@ -1285,6 +1290,9 @@ export default function PixiApp() {
           </div>
         )}
       </Sheet>
+
+      <Restyle shot={restyleFor} cameras={allCams} quality={settings.quality} onClose={() => setRestyleFor(null)}
+        onSave={async (r: RestyleResult) => { await addShot(r.blob, "photo", "jpg", { develop: false, orig: r.orig, meta: { camera: r.camera, look: r.look, film: r.film } }); setRestyleFor(null); say("Saved as a new photo"); }} />
 
       <Sheet open={proSheet} onClose={() => setProSheet(false)} title="Manual controls">
         <div className="space-y-4 px-4">
