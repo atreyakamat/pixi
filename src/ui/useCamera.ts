@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { proConstraints, readCaps, type ProCaps, type VideoPro } from "./videoPro";
 
 export interface Lens { id: string; label: string }
 
@@ -46,6 +47,8 @@ export function useCamera() {
   const [lensId, setLensId] = useState<string>("");
   const [torchOk, setTorchOk] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
+  const [proCaps, setProCaps] = useState<ProCaps>({});
+  const proRef = useRef<VideoPro | null>(null);
   const wantRef = useRef<{ on: boolean; facing: "user" | "environment"; lens?: string }>({ on: false, facing: "environment" });
   // Device IDs seen for each facing, once labels are known (labels are blank until permission is granted once).
   // Lets flip() ask for a specific camera by id instead of trusting the "ideal" facingMode hint, which some
@@ -121,6 +124,8 @@ export function useCamera() {
         streamRef.current = stream;
         const caps = (track.getCapabilities?.() ?? {}) as { torch?: boolean };
         setTorchOk(!!caps.torch); setTorchOn(false);
+        const pc = readCaps(track); setProCaps(pc);
+        if (proRef.current) { const adv = proConstraints(proRef.current, pc); if (adv.length) void track.applyConstraints({ advanced: adv }).catch(() => {}); }
         const resolvedFacing = actual ?? want;
         wantRef.current = { on: true, facing: resolvedFacing, lens: deviceId };
         recoverRef.current = 0;
@@ -150,6 +155,22 @@ export function useCamera() {
     try { await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }); setTorchOn(on); } catch { /* unsupported */ }
   }, []);
 
+  /** Apply manual video settings to the live camera. Passing null returns everything to auto. */
+  const applyPro = useCallback(async (p: VideoPro | null, resSide?: number, fps?: number) => {
+    proRef.current = p;
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    const caps = readCaps(track);
+    const adv = p ? proConstraints(p, caps) : proConstraints({ shutterAuto: true, isoAuto: true, wbAuto: true, focusAuto: true } as VideoPro, caps);
+    if (adv.length) { try { await track.applyConstraints({ advanced: adv }); } catch { /* the camera refused; leave it as it was */ } }
+    if (resSide || fps) {
+      const c: MediaTrackConstraints = {};
+      if (resSide) { c.width = { ideal: resSide }; c.height = { ideal: Math.round(resSide * 9 / 16) }; }
+      if (fps) c.frameRate = { ideal: fps };
+      try { await track.applyConstraints(c); } catch { /* keep the current size */ }
+    }
+  }, []);
+
   const flip = useCallback(() => start(facing === "user" ? "environment" : "user"), [facing, start]);
   const useLens = useCallback((id: string) => start("environment", id), [start]);
 
@@ -177,5 +198,5 @@ export function useCamera() {
 
   useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()); }, []);
 
-  return { videoRef, streamRef, live, facing, error, setError, lenses, backCount, lensId, torchOk, torchOn, start, stop, flip, useLens, setTorch };
+  return { videoRef, streamRef, live, facing, error, setError, lenses, backCount, lensId, torchOk, torchOn, proCaps, applyPro, start, stop, flip, useLens, setTorch };
 }
