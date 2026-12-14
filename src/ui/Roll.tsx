@@ -32,7 +32,7 @@ const dayOf = (t: number) => {
 
 export interface BinnedShot { id: string; kind: "photo" | "video"; blob: Blob; thumb?: Blob; created: number; binned: number }
 
-export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, onRestyle, onBlend, backedUp, backupTick }: {
+export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, onRestyle, onBlend, sealed, rollCount, onDevelop, backedUp, backupTick }: {
   /** Web cloud backup: is this shot safely in the vault? `backupTick` changes when that answer might have. */
   backedUp?: (id: string) => boolean; backupTick?: number;
   shots: RollShot[]; trash: BinnedShot[];
@@ -49,6 +49,8 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   onRestyle?: (s: RollShot) => void;
   /** Lays two photos over each other as one double exposure. */
   onBlend?: (a: RollShot, b: RollShot) => void;
+  /** Shots still sealed on the roll in the camera, and how far through that roll it is. */
+  sealed?: Set<string>; rollCount?: { n: number; size: number } | null; onDevelop?: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -128,7 +130,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   }, [shots, q, chip]);
   const filtering = q.trim() !== "" || chip !== "all";
   /** What the viewer pages through: the filtered set, unless the open photo is outside it. */
-  const list = cur && !view.includes(cur) ? shots : view;
+  const list = (cur && !view.includes(cur) ? shots : view).filter((s) => !sealed?.has(s.id));
 
   // The grid holds small previews; the viewer loads the real photo only while it is open.
   const full = useObjectUrl(cur?.blob, cur?.id);
@@ -202,6 +204,15 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           </div>
         </div>
       )}
+      {rollCount && (
+        <section className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.07] p-3" aria-label="Film roll">
+          <div className="min-w-0">
+            <p className="text-[0.875rem] font-semibold">Film roll · {rollCount.n} of {rollCount.size} exposed</p>
+            <p className="text-[0.75rem] text-white/45">{rollCount.n >= rollCount.size ? "The roll is finished. Develop it to see your shots." : "Shots stay sealed until you develop the roll."}</p>
+          </div>
+          {onDevelop && rollCount.n > 0 && <button onClick={() => { tap(); onDevelop(); }} className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[0.8125rem] font-semibold text-black">Develop</button>}
+        </section>
+      )}
       {memories.length > 0 && !picking && !filtering && (
         <section className="px-4 pb-4" aria-label="On this day">
           <h2 className="pb-2 text-[0.8125rem] font-semibold text-white/55">On this day</h2>
@@ -233,9 +244,11 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           <div className="grid grid-cols-3 gap-[3px]">
             {g.items.map((s, i) => (
               <motion.button key={s.id} layoutId={`shot-${s.id}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ opacity: { delay: Math.min(i, 9) * 0.02, duration: 0.25 }, layout: morph }}
-                onClick={() => (picking ? toggle(s.id) : (tap(), setOpen(s.id)))} aria-label={picking ? `Select ${s.kind}` : `Open ${s.kind} from ${g.day}`} aria-pressed={picking ? chosen.includes(s.id) : undefined}
+                onClick={() => (picking ? toggle(s.id) : sealed?.has(s.id) ? tap() : (tap(), setOpen(s.id)))} aria-label={picking ? `Select ${s.kind}` : `Open ${s.kind} from ${g.day}`} aria-pressed={picking ? chosen.includes(s.id) : undefined}
                 className="relative aspect-square overflow-hidden bg-white/[0.04]">
-                {s.kind === "photo"
+                {sealed?.has(s.id)
+                  ? <span aria-label="Sealed on the film roll" className="flex h-full w-full items-center justify-center bg-[#16120d] text-[0.6875rem] font-semibold uppercase tracking-wide text-white/35">Sealed</span>
+                  : s.kind === "photo"
                   ? <img src={s.url} alt="" className="h-full w-full object-cover" loading="lazy" />
                   : <video src={s.url} muted playsInline className="h-full w-full object-cover" />}
                 {s.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[0.6875rem] font-semibold drop-shadow">VIDEO</span>}
@@ -406,7 +419,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           }} className="w-full rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-40">{making ? "Making sheets…" : "Make sticker sheets"}</button>
         </div>
       </Sheet>
-      {recap && <Recap shots={shots} onClose={() => setRecap(false)} onExport={async (b, e) => { await onExportPages(b, e); setRecap(false); }} onShare={onSharePages} />}
+      {recap && <Recap shots={shots.filter((s) => !sealed?.has(s.id))} onClose={() => setRecap(false)} onExport={async (b, e) => { await onExportPages(b, e); setRecap(false); }} onShare={onSharePages} />}
     </>
   );
 }

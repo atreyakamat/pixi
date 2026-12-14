@@ -440,6 +440,9 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           <Row label="Develop each shot" sub="The photo comes up slowly, the way an instant print does">
             <Toggle on={settings.develop} onChange={(v) => set("develop", v)} label="Develop each shot" />
           </Row>
+          <Row label="Film roll" sub="Shoot 24 exposures, then develop them together. You can't peek at a shot until the roll is developed">
+            <Toggle on={settings.filmRoll} onChange={(v) => set("filmRoll", v)} label="Film roll" />
+          </Row>
           <Row label="Keep clean originals" sub="Saves the untouched picture next to each photo so you can restyle it later. Uses more space">
             <Toggle on={settings.keepOriginals} onChange={(v) => set("keepOriginals", v)} label="Keep clean originals" />
           </Row>

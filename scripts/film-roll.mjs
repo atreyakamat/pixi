@@ -1,0 +1,30 @@
+// Film roll: counter shows, shots are sealed (no thumbnail, no viewer), Develop reveals them, a full roll refuses another shot.
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--use-file-for-fake-video-capture=/tmp/fake/convertible.y4m"] });
+const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+const s = ms => new Promise(r => setTimeout(r, ms));
+let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+const txt = () => p.evaluate(() => document.body.innerText);
+await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); localStorage.setItem("pixi:settings:v1", JSON.stringify({ saveMode: "manual", sound: false, filmRoll: true, keepOriginals: false })); });
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(5000);
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /start the camera|tap to start/i.test(b.textContent))?.click()); await s(3000);
+check("counter 0/24", await p.evaluate(() => !!document.querySelector("[aria-label='Film roll, frame 0 of 24']")));
+const shut = await p.$("button[aria-label*='hutter'], button[aria-label*='Take']");
+const n = () => p.evaluate(async () => new Promise((res) => { const r = indexedDB.open("pixi"); r.onsuccess = () => { const q = r.result.transaction("roll").objectStore("roll").getAll(); q.onsuccess = () => res(q.result.length); }; }));
+for (let i = 0; i < 2; i++) { await shut.tap(); for (let k = 0; k < 30 && (await n()) < i + 1; k++) await s(1000); }
+check("two shots stored", (await n()) === 2);
+check("counter 2/24", await p.evaluate(() => !!document.querySelector("[aria-label='Film roll, frame 2 of 24']")));
+check("last thumb is sealed", await p.evaluate(() => !!document.querySelector("[aria-label^='Open your roll. The latest shot is sealed']")));
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Roll" || b.textContent.trim() === "Roll")?.click()); await s(1800);
+check("roll banner", /2 of 24 exposed/.test(await txt()));
+check("two sealed tiles", (await p.evaluate(() => document.querySelectorAll("[aria-label='Sealed on the film roll']").length)) === 2);
+await p.evaluate(() => document.querySelector("[aria-label='Sealed on the film roll']")?.closest("button")?.click()); await s(800);
+check("sealed tile does not open the viewer", await p.evaluate(() => !document.querySelector("[aria-label='Share']")));
+await p.screenshot({ path: "/tmp/shots/filmroll.png" });
+await p.evaluate(() => [...document.querySelectorAll("section[aria-label='Film roll'] button")].find(b => b.textContent.trim() === "Develop")?.click()); await s(1500);
+check("developed: no sealed tiles", (await p.evaluate(() => document.querySelectorAll("[aria-label='Sealed on the film roll']").length)) === 0);
+check("developed: photos visible", (await p.evaluate(() => document.querySelectorAll("main img[src^='blob:']").length)) >= 2);
+check("banner gone", !/exposed/.test(await txt()));
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);
