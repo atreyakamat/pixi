@@ -120,7 +120,7 @@ export function cameraFromPreset(p: Preset): CameraDef {
   return { brand: "My Looks", preset: p, body: (["compact", "slab", "bridge", "toy", "flip", "super8"] as Body[])[h % 6], color: COLORS[(h >>> 3) % COLORS.length], model: `ME-${10 + ((h >>> 6) % 90)}`, row: "Mine" };
 }
 
-const COLOUR_KINDS: GpuLayerKind[] = ["grade", "splitTone", "channelMix", "filmCurve", "grain"];
+const COLOUR_KINDS: GpuLayerKind[] = ["grade", "splitTone", "channelMix", "filmCurve", "grain", "emulsion", "halation", "filmGrain"];
 /** A film stock replaces the camera's colour and grain, and keeps its lens and artefact layers. */
 export function withFilm(base: Preset, film: FilmStock | null): Preset {
   if (!film) return base;

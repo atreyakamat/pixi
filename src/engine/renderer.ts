@@ -76,6 +76,8 @@ export class RetroRenderer {
   private w = 0;
   private h = 0;
   private vao!: WebGLVertexArrayObject;
+  /** True when intermediate targets are half-float, so shadows don't band and highlights keep headroom. */
+  private floatTargets = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -181,15 +183,26 @@ export class RetroRenderer {
       gl.deleteFramebuffer(t.fbo);
     }
     this.targets = [];
-    for (let i = 0; i < 3; i++) {
-      const tex = this.makeTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      const fbo = gl.createFramebuffer()!;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      this.targets.push({ tex, fbo });
-    }
+    // Half-float targets when the device can render to them; 8-bit otherwise. Probed once per context.
+    const wantFloat = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+    const make = (float: boolean): boolean => {
+      for (const t of this.targets) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
+      this.targets = [];
+      for (let i = 0; i < 3; i++) {
+        const tex = this.makeTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        if (float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        const fbo = gl.createFramebuffer()!;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        this.targets.push({ tex, fbo });
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
+      }
+      return true;
+    };
+    this.floatTargets = wantFloat && make(true);
+    if (!this.floatTargets) make(false);
     this.w = w;
     this.h = h;
     this.canvas.width = w;
