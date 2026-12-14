@@ -41,6 +41,18 @@ export function rollStats(shots: RollShot[]): RollStats {
   return { total: shots.length, photos, videos: shots.length - photos, liked, bytes, topLook: top(looks), topFilm: top(films), topCamera: top(cams), first, last };
 }
 
+/** Earlier years' photos taken on today's date, newest year first. Nothing is sent anywhere; it is just the roll, sorted by calendar. */
+export function onThisDay(shots: RollShot[], now = new Date()): { year: number; shots: RollShot[] }[] {
+  const by = new Map<number, RollShot[]>();
+  for (const s of shots) {
+    if (s.kind !== "photo") continue;
+    const d = new Date(s.created);
+    if (d.getFullYear() >= now.getFullYear() || d.getMonth() !== now.getMonth() || d.getDate() !== now.getDate()) continue;
+    by.set(d.getFullYear(), [...(by.get(d.getFullYear()) ?? []), s]);
+  }
+  return [...by.entries()].sort((a, b) => b[0] - a[0]).map(([year, list]) => ({ year, shots: list }));
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
