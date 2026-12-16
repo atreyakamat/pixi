@@ -221,7 +221,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
               <div key={m.year} className="shrink-0">
                 <div className="flex gap-1.5">
                   {m.shots.slice(0, 4).map((s) => (
-                    // eslint-disable-next-line @next/next/no-img-element
+                     
                     <button key={s.id} onClick={() => { tap(); setOpen(s.id); }} aria-label={`Open photo from ${m.year}`} className="h-[84px] w-[64px] overflow-hidden rounded-xl bg-white/[0.07]"><img src={s.url} alt="" className="h-full w-full object-cover" /></button>
                   ))}
                 </div>
