@@ -8,8 +8,9 @@ import { PHOTOS, photoUrl } from "@/landing/photos";
 import { I } from "./icons";
 import { press, smooth, snappy, tap } from "./motion";
 import { useBack } from "./back";
+import { GROUPS } from "./cameras";
 
-export interface GalleryItem { preset: Preset; maker: string; mine: boolean }
+export interface GalleryItem { preset: Preset; maker: string; mine: boolean; group?: string }
 
 function Tile({ it, sample, selected, fav, onPick, onFav, onEdit, onHold }: { it: GalleryItem; sample: number; selected: boolean; fav: boolean; onPick: () => void; onFav: () => void; onEdit?: () => void; onHold: (src: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -81,15 +82,18 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
   useEffect(() => onSample(setSampleState), []);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("All");
+  const [group, setGroup] = useState("All");
   const [peek, setPeek] = useState<{ src: string; name: string; maker: string } | null>(null);
   useBack(peek !== null, () => setPeek(null));
   const makers = useMemo(() => ["All", ...(recentIds.length >= 3 ? ["Most used"] : []), "Favourites", ...(items.some((i) => i.mine) ? ["My Looks"] : []), ...Array.from(new Set(items.filter((i) => !i.mine).map((i) => i.maker)))], [items, recentIds.length]);
+  const groups = useMemo(() => ["All", ...GROUPS.filter((g) => items.some((i) => i.group === g))], [items]);
   const SPECIAL = ["All", "Most used", "Favourites", "My Looks"];
   let list = items.filter((i) => {
     if (tab === "Most used" && !recentIds.includes(i.preset.id)) return false;
     if (tab === "Favourites" && !favs.includes(i.preset.id)) return false;
     if (tab === "My Looks" && !i.mine) return false;
     if (!SPECIAL.includes(tab) && i.maker !== tab) return false;
+    if (group !== "All" && i.group !== group) return false;
     const s = q.trim().toLowerCase();
     return !s || i.preset.name.toLowerCase().includes(s) || i.preset.family.toLowerCase().includes(s) || i.preset.blurb.toLowerCase().includes(s);
   });
@@ -131,6 +135,11 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
         </div>
       </div>
 
+      <div role="group" aria-label="Kind of camera" className="flex gap-2 overflow-x-auto px-4 pb-2" style={{ scrollbarWidth: "none" }}>
+        {groups.map((g) => (
+          <button key={g} aria-pressed={group === g} onClick={() => { tap(); setGroup(g); }} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-semibold transition-colors ${group === g ? "border-[var(--accent)] bg-[var(--accent)] text-black" : "border-white/15 text-white/70"}`}>{g}</button>
+        ))}
+      </div>
       <div className="flex gap-2 overflow-x-auto px-4 pb-4" style={{ scrollbarWidth: "none" }}>
         {makers.map((m) => (
           <button key={m} onClick={() => { tap(); setTab(m); }} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${tab === m ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{m}</button>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RetroRenderer, type LcdMode } from "@/engine/renderer";
-import { BRANDS, CAMERAS, EFFECTS, STAMPS, cameraFromPreset, withEffects, withFilm, type EffectId } from "@/ui/cameras";
+import { BRANDS, CAMERAS, GROUPS, EFFECTS, STAMPS, cameraFromPreset, withEffects, withFilm, type EffectId } from "@/ui/cameras";
 import { Builder } from "@/ui/Builder";
 import { Gallery, type GalleryItem } from "@/ui/Gallery";
 import { FilmCarousel } from "@/ui/FilmCarousel";
@@ -811,7 +811,7 @@ export default function PixiApp() {
   };
   const galleryItems: GalleryItem[] = useMemo(() => [
     ...myLooks.map((l) => ({ preset: lookToPreset(l), maker: "My Looks", mine: true })),
-    ...CAMERAS.map((c) => ({ preset: c.preset, maker: c.brand, mine: false })),
+    ...CAMERAS.map((c) => ({ preset: c.preset, maker: c.brand, mine: false, group: c.group })),
   ], [myLooks]);
 
   const isBuiltin = useCallback((id: string) => PRESETS.some((p) => p.id === id), []);
@@ -843,8 +843,8 @@ export default function PixiApp() {
   }, [profile.lookIds, camId, myLooks, favs, recentIds, galleryItems]);
 
   const cycle = <T,>(list: T[], cur: T, set: (v: T) => void) => set(list[(list.indexOf(cur) + 1) % list.length]);
-  const rows = (["Mine", "Digicam", "Special"] as const)
-    .map((row) => ({ row, items: allCams.filter((c) => c.row === row && (brand === "All" || c.brand === brand)) }))
+  const rows = (["My Looks", ...GROUPS] as string[])
+    .map((row) => ({ row, items: allCams.filter((c) => (c.row === "Mine" ? "My Looks" : c.group) === row && (brand === "All" || c.brand === brand || c.group === brand || (brand === "My Looks" && c.row === "Mine"))) }))
     .filter((r) => r.items.length);
   const carouselItems = useMemo(() => (["Mine", "Digicam", "Special"] as const).flatMap((r) => allCams.filter((c) => c.row === r)), [allCams]);
   const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
@@ -1212,13 +1212,13 @@ export default function PixiApp() {
         {shelfTab === "cams" && (
           <div className="space-y-5">
             <div className="flex gap-4 overflow-x-auto px-4 pb-1">
-              {["All", ...(myLooks.length ? ["My Looks"] : []), ...BRANDS].map((b) => (
+              {["All", ...(myLooks.length ? ["My Looks"] : []), ...GROUPS, ...BRANDS].map((b) => (
                 <button key={b} onClick={() => setBrand(b)} className={`shrink-0 whitespace-nowrap text-[0.8125rem] font-medium transition-colors ${brand === b ? "text-[var(--accent)]" : "text-white/45"}`}>{b}</button>
               ))}
             </div>
             {rows.map(({ row, items }) => (
               <section key={row}>
-                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{row === "Mine" ? "My Looks" : row}</h3>
+                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{row}</h3>
                 <div className="grid grid-cols-3 gap-2.5 px-4">
                   {items.map((c) => (
                     <button key={c.preset.id} onClick={() => { tap(); setCamId(c.preset.id); setShelf(false); }} className="text-center" title={c.preset.blurb}>
