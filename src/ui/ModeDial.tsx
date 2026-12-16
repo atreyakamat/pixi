@@ -2,12 +2,14 @@
 import { useEffect, useRef } from "react";
 import { MODES, type ModeId } from "./modes";
 import { tap } from "./motion";
+import { useLang } from "./i18n";
 
 /** Mode ticker. Drag it or tap a label; the centre one is live. */
 export function ModeDial({ mode, onChange, disabled }: { mode: ModeId; onChange: (m: ModeId) => void; disabled?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const self = useRef(false);
+  const { t } = useLang();
 
   useEffect(() => {
     const el = ref.current?.querySelector<HTMLElement>(`[data-m="${mode}"]`);
@@ -41,7 +43,7 @@ export function ModeDial({ mode, onChange, disabled }: { mode: ModeId; onChange:
         {MODES.map((m) => (
           <button key={m.id} data-m={m.id} disabled={disabled} onClick={() => { tap(); onChange(m.id); }}
             className={`shrink-0 whitespace-nowrap px-3.5 py-2 text-[0.6875rem] font-semibold uppercase tracking-[0.13em] transition-colors duration-200 ${mode === m.id ? "text-[var(--accent)]" : "text-white/45"}`}>
-            {m.label}
+            {t(m.label)}
           </button>
         ))}
       </div>
