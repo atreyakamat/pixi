@@ -1,0 +1,25 @@
+// The switch-camera button turns over (rotateY) and the viewfinder flips like a card; second tap turns the other way.
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--use-file-for-fake-video-capture=/tmp/fake/convertible.y4m"] });
+const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+const s = ms => new Promise(r => setTimeout(r, ms));
+let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); });
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(4500);
+await p.evaluate(() => { window.__anims = []; const c = document.querySelector("canvas[aria-label='Live camera preview']"); const o = c.animate.bind(c); c.animate = (k, opt) => { window.__anims.push(JSON.stringify(k.map(x => x.transform))); return o(k, opt); }; });
+const btn = async () => (await p.$("button[aria-label='Switch camera']"));
+const tf = () => p.evaluate(() => getComputedStyle(document.querySelector("button[aria-label='Switch camera']")).transform);
+check("button present", !!(await btn()));
+const t0 = await tf();
+await (await btn()).tap(); await s(16000);
+const a1 = await p.evaluate(() => window.__anims.slice());
+check("viewfinder flipped on tap", a1.length >= 2 && /rotateY\(90deg\)/.test(a1[0]) && /rotateY\(-90deg\)/.test(a1[1]));
+const t1 = await tf();
+check("button turned over", t1 !== t0);
+await (await btn()).tap(); await s(16000);
+const a2 = await p.evaluate(() => window.__anims.slice(2));
+check("second tap turns the other way", a2.length >= 2 && /rotateY\(-90deg\)/.test(a2[0]) && /rotateY\(90deg\)/.test(a2[1]));
+check("camera still live", await p.evaluate(() => !!document.querySelector("canvas[aria-label='Live camera preview']")));
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);

@@ -530,6 +530,30 @@ export default function PixiApp() {
     setDev(null); setDevDone(null);
   }, [dev, devDone, shots]);
 
+  // Switching cameras turns the viewfinder over like a card (edge-on, swap, turn back) instead of spinning the
+  // button. Each tap turns the opposite way, so the second tap undoes the first.
+  const [flipSide, setFlipSide] = useState(0);
+  const turning = useRef(false);
+  const turnCamera = async () => {
+    if (turning.current) return;
+    turning.current = true;
+    const dir = flipSide === 0 ? 1 : -1;
+    setFlipSide((v) => (v === 0 ? 1 : 0));
+    const el = canvasRef.current;
+    const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rot = (deg: number) => `perspective(900px) rotateY(${deg}deg) scale(${Math.abs(deg) > 0 ? 0.96 : 1})`;
+    try {
+      if (el && !calm) await el.animate([{ transform: rot(0), filter: "brightness(1)" }, { transform: rot(90 * dir), filter: "brightness(.55)" }], { duration: 170, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" }).finished.catch(() => {});
+      const sw = cam.live ? cam.flip() : startCamera(cam.facing === "user" ? "environment" : "user");
+      await Promise.race([sw, new Promise((r) => setTimeout(r, 2500))]);
+    } finally {
+      if (el && !calm) {
+        el.getAnimations().forEach((a) => a.cancel());
+        void el.animate([{ transform: rot(-90 * dir), filter: "brightness(.55)" }, { transform: rot(0), filter: "brightness(1)" }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" }).finished.catch(() => {});
+      }
+      turning.current = false;
+    }
+  };
   const startCamera = async (facing: "user" | "environment") => { const ok = await cam.start(facing); if (ok) { setError(""); setStill(false); } };
 
   const importFile = async (f: File | undefined) => {
@@ -1085,8 +1109,9 @@ export default function PixiApp() {
             </div>
             <Shutter video={isVideoMode} recording={recording} busy={!!busy} onPress={onShutter} />
             <div className="flex w-[52px] justify-end">
-              <motion.button whileTap={{ scale: 0.88, rotate: 180 }} transition={snappy}
-                onClick={() => { tap(); if (cam.live) void cam.flip(); else void startCamera(cam.facing === "user" ? "environment" : "user"); }}
+              <motion.button whileTap={{ scale: 0.9 }} animate={{ rotateY: flipSide * 180 }} transition={{ type: "spring", stiffness: 260, damping: 22 }}
+                style={{ transformPerspective: 400 }}
+                onClick={() => { tap(); void turnCamera(); }}
                 aria-label="Switch camera" className="flex h-[50px] w-[50px] items-center justify-center rounded-full bg-white/[0.09] text-white">
                 <I n="flip" className="h-[22px] w-[22px]" />
               </motion.button>

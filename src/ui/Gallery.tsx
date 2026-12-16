@@ -38,7 +38,7 @@ function Tile({ it, sample, selected, fav, onPick, onFav, onEdit, onHold }: { it
   }, [it.preset, sample]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="tile-cv relative">
       <motion.button whileTap={press} transition={snappy}
         onClick={() => { if (held.current) { held.current = false; return; } tap(); onPick(); }}
         onPointerDown={startHold} onPointerUp={stopHold} onPointerLeave={stopHold} onPointerCancel={stopHold} onPointerMove={stopHold}
