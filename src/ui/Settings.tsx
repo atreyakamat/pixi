@@ -440,6 +440,9 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           <Row label="Develop each shot" sub="The photo comes up slowly, the way an instant print does">
             <Toggle on={settings.develop} onChange={(v) => set("develop", v)} label="Develop each shot" />
           </Row>
+          <Row label="Keep clean originals" sub="Saves the untouched picture next to each photo so you can restyle it later. Uses more space">
+            <Toggle on={settings.keepOriginals} onChange={(v) => set("keepOriginals", v)} label="Keep clean originals" />
+          </Row>
           <Row label="Level" sub="A line over the viewfinder that stays level with the horizon, and lights up when you are straight">
             <Toggle on={settings.level} onChange={async (v) => { if (v && !(await askMotion())) { say("Pixi can't read this phone's motion sensor, so the level can't work here."); return; } set("level", v); }} label="Level" />
           </Row>

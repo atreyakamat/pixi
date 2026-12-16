@@ -7,8 +7,9 @@ import { useBack } from "./back";
 /**
  * `steady`: a fixed height, so a sheet with tabs does not grow and shrink as the tab changes; the content scrolls inside it.
  * `resetKey`: when it changes (the tab), the content scrolls back to the top.
+ * `over` lifts the sheet above full-screen viewers such as the Roll photo viewer.
  */
-export function Sheet({ open, onClose, title, children, steady = false, resetKey }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; steady?: boolean; resetKey?: string }) {
+export function Sheet({ open, onClose, title, children, steady = false, resetKey, over }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; steady?: boolean; resetKey?: string; over?: boolean }) {
   useBack(open, onClose);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [resetKey]);
@@ -16,9 +17,9 @@ export function Sheet({ open, onClose, title, children, steady = false, resetKey
     <AnimatePresence>
       {open && (
         <>
-          <motion.div key="bd" className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={sheetT} onClick={onClose} />
+          <motion.div key="bd" className={`fixed inset-0 ${over ? "z-[70]" : "z-50"} bg-black/50 backdrop-blur-[2px]`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={sheetT} onClick={onClose} />
           <motion.div key="sh" role="dialog" aria-label={title}
-            className={`fixed inset-x-0 bottom-0 z-[51] mx-auto flex ${steady ? "h-[min(76dvh,640px)]" : "max-h-[76dvh]"} w-full max-w-md flex-col rounded-t-[28px] bg-[#131316] safe-b`}
+            className={`fixed inset-x-0 bottom-0 ${over ? "z-[71]" : "z-[51]"} mx-auto flex ${steady ? "h-[min(76dvh,640px)]" : "max-h-[76dvh]"} w-full max-w-md flex-col rounded-t-[28px] bg-[#131316] safe-b`}
             style={{ boxShadow: "0 -1px 0 rgba(255,255,255,.09), 0 -24px 60px rgba(0,0,0,.6)" }}
             initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={sheetT}
             drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.55 }}

@@ -30,7 +30,7 @@ const dayOf = (t: number) => {
 
 export interface BinnedShot { id: string; kind: "photo" | "video"; blob: Blob; thumb?: Blob; created: number; binned: number }
 
-export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, backedUp, backupTick }: {
+export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, onRestyle, backedUp, backupTick }: {
   /** Web cloud backup: is this shot safely in the vault? `backupTick` changes when that answer might have. */
   backedUp?: (id: string) => boolean; backupTick?: number;
   shots: RollShot[]; trash: BinnedShot[];
@@ -43,6 +43,8 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   onClip?: (s: RollShot) => void;
   /** Hearts or un-hearts a shot. Local only — nothing about a like leaves the phone. */
   onLike: (s: RollShot) => void;
+  /** Opens the restyle sheet for a photo. */
+  onRestyle?: (s: RollShot) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -334,6 +336,9 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
               <motion.button whileTap={press} transition={snappy} onClick={() => onSave(cur)} aria-label={cur.exported ? "Saved to your phone. Save again" : "Save to your phone"} className="flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3 py-3.5 text-[0.9375rem] font-semibold text-black">
                 <I n={cur.exported ? "check" : "save"} className="h-[18px] w-[18px] shrink-0" /> <span className="truncate">{cur.exported ? "Saved" : "Save"}</span>
               </motion.button>
+              {onRestyle && cur.kind === "photo" && (
+                <motion.button whileTap={press} transition={snappy} aria-label="Restyle this photo" title="Restyle" onClick={() => onRestyle(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="wand" className="h-[19px] w-[19px]" /></motion.button>
+              )}
               {onClip && cur.kind === "photo" && (
                 <motion.button whileTap={press} transition={snappy} aria-label="Make a develop clip" title="Develop clip" onClick={() => onClip(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="film" className="h-[19px] w-[19px]" /></motion.button>
               )}

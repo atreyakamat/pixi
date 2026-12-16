@@ -18,6 +18,8 @@ export interface RollItem {
   geo?: { lat: number; lon: number };
   /** True once the file has also been written to the phone's gallery. */
   exported?: boolean;
+  /** The untouched frame (look and frame off), kept so a photo can be restyled later from the clean picture. */
+  orig?: Blob;
   /** Hearted in the viewer. Purely local — nothing is shared by liking a shot. */
   liked?: boolean;
 }
