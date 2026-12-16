@@ -293,8 +293,8 @@ export const y2k = [
     blurb: "Icy blue-silver, hard contrast, star glints and glossy bloom.",
     layers: [
       L("grade", { exposure: 0.15, contrast: 0.3, saturation: -0.1, temperature: -0.35, tint: 0.05 }),
-      L("bloom", { threshold: 0.45, intensity: 1.2, radius: 24, warmth: -0.4 }),
-      L("flare", { x: 0.2, y: 0.2, intensity: 0.8, hue: 200, ghosts: 0.6, streakLen: 0.8, angle: 45 }),
+      L("bloom", { threshold: 0.5, intensity: 0.9, radius: 24, warmth: -0.35 }),
+      L("flare", { x: 0.2, y: 0.2, intensity: 0.42, hue: 200, ghosts: 0.5, streakLen: 0.45, angle: 45 }),
       L("chromatic", { amount: 0.25 }),
       L("vignette", { amount: 0.25 }),
     ],
@@ -319,9 +319,9 @@ export const y2k = [
     blurb: "Saturated cyan-magenta, glossy highlights, digital sharpness.",
     layers: [
       L("lofi", { pixel: 1.6, sharpen: 0.5, noise: 0.15 }),
-      L("grade", { exposure: 0.1, contrast: 0.2, saturation: 0.5, temperature: -0.2, tint: 0.25 }),
-      L("bloom", { threshold: 0.55, intensity: 0.9, radius: 20, warmth: -0.2 }),
-      L("chromatic", { amount: 0.35 }),
+      L("grade", { exposure: 0.1, contrast: 0.12, saturation: 0.26, temperature: -0.18, tint: 0.2 }),
+      L("bloom", { threshold: 0.58, intensity: 0.8, radius: 20, warmth: -0.2 }),
+      L("chromatic", { amount: 0.2 }),
     ],
   }),
 ];

@@ -44,7 +44,7 @@ export function PhotoWall() {
         const look = PRESETS.find((x) => x.id === LOOK_FOR[i]);
         return (
           <motion.figure key={p.file} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ ...reveal, delay: (i % 3) * 0.07 }} className="relative overflow-hidden rounded-[1.25rem] bg-[#161618]">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a data URL or a static export asset, nothing for next/image to optimise */}
+            { }
             <img src={tiles[i] ?? photoUrl(i)} alt={`${p.title}, shown through the ${look?.name ?? "original"} look`} loading="lazy" className="block aspect-[2/3] w-full object-cover" />
             <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3.5 pb-3 pt-10 text-[0.75rem] font-semibold">{look?.name ?? "Original"}</figcaption>
           </motion.figure>

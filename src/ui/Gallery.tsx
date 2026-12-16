@@ -118,7 +118,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
       <div className="px-4 pb-3">
         <div className="flex items-center gap-2 rounded-xl bg-white/[0.08] px-3">
           <I n="search" className="h-[17px] w-[17px] shrink-0 text-white/40" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks" className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] outline-none placeholder:text-white/35" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks" aria-label="Search looks" className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] outline-none placeholder:text-white/35" />
           {q && <button onClick={() => setQ("")} aria-label="Clear search" className="text-white/40"><I n="close" className="h-4 w-4" /></button>}
         </div>
       </div>
@@ -142,7 +142,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
       </div>
       <div className="flex gap-2 overflow-x-auto px-4 pb-4" style={{ scrollbarWidth: "none" }}>
         {makers.map((m) => (
-          <button key={m} onClick={() => { tap(); setTab(m); }} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${tab === m ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{m}</button>
+          <button key={m} aria-pressed={tab === m} onClick={() => { tap(); setTab(m); }} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${tab === m ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{m}</button>
         ))}
       </div>
 

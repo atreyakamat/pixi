@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: { "@typescript-eslint/no-floating-promises": ["error", { ignoreVoid: true, ignoreIIFE: false }] },
   },
+  // Photos here are blob: and data: URLs made on the phone (and the site is a static export with unoptimised
+  // images), so next/image has nothing to optimise. A plain <img> is the right element.
+  { rules: { "@next/next/no-img-element": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

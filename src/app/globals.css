@@ -56,3 +56,11 @@ input[type="text"]:focus-visible, input:not([type]):focus-visible, textarea:focu
 .overflow-y-auto, .overflow-x-auto, .overflow-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .tile-cv { content-visibility: auto; contain-intrinsic-size: auto 150px; }
 @media (hover: none) { button, [role="button"] { -webkit-touch-callout: none; } }
+
+/* Small controls keep their look but get a finger-sized hit area (about 44px tall) on touch screens. */
+@layer base {
+  @media (pointer: coarse) {
+    button, [role="switch"], [role="tab"] { position: relative; }
+    button::after, [role="switch"]::after, [role="tab"]::after { content: ""; position: absolute; inset: -6px 0; }
+  }
+}

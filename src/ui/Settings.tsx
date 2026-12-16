@@ -236,7 +236,7 @@ function VaultQr({ code }: { code: string }) {
   if (!url) return null;
   return (
     <div className="flex flex-col items-center gap-1.5">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      { }
       <img data-pixi="vault-qr" src={url} alt="QR code for your vault code" className="h-40 w-40 rounded-xl" />
       <p className="text-center text-[0.75rem] text-white/60">Same as the code: anyone who has this picture can open your vault. Screenshot it and keep it private.</p>
     </div>

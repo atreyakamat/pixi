@@ -1,5 +1,5 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- previews are object urls */
+ 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { layoutToBlob } from "./layouts";

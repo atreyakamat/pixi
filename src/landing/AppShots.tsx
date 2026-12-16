@@ -16,7 +16,7 @@ export function AppShots() {
       {SHOTS.map((s, i) => (
         <motion.figure key={s.src} initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ ...reveal, delay: i * 0.08 }}>
           <div className="rounded-[1.9rem] bg-[#161618] p-1.5 shadow-[0_30px_80px_rgba(0,0,0,.6),inset_0_0_0_1.5px_#2c2c30]">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static export asset */}
+            { }
             <img src={s.src} alt={`${s.title}: a screenshot of the Pixi app`} loading="lazy" width={600} height={1298} className="block h-auto w-full rounded-[1.5rem] bg-black" />
           </div>
           <figcaption className="mt-4 text-center">
