@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { PixiMark } from "./Logo";
 import { I } from "./icons";
@@ -7,6 +7,10 @@ import { press, reveal, snappy, tap } from "./motion";
 import { canPickFolder, pickFolder } from "./saveTarget";
 import { isNative } from "./native";
 import { requestLocation } from "./permissions";
+import { applyLook } from "./applyLook";
+import { samplePhoto } from "./samplePhoto";
+import { withFilm } from "./cameras";
+import { FILMS } from "@/presets/films";
 
 type Ask = "idle" | "asking" | "denied" | "done";
 
@@ -31,7 +35,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       const s = await navigator.mediaDevices.getUserMedia({ video: true });
       s.getTracks().forEach((t) => t.stop());
       setCam("done");
-      setI(2);
+      setI(3);
     } catch { setCam("denied"); }
   };
 
@@ -42,13 +46,13 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       s.getTracks().forEach((t) => t.stop());
       setMic("done");
     } catch { setMic("denied"); }
-    setI(3);
+    setI(4);
   };
 
   const allowLocation = async () => {
     tap(); setLoc("asking");
     setLoc((await requestLocation()) ? "done" : "denied");
-    setI(4);
+    setI(5);
   };
 
   const choose = async () => {
@@ -61,7 +65,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
   };
 
   // The folder step is Android-only; elsewhere the gallery is the only destination there is.
-  const steps = canPickFolder() ? 5 : 4;
+  const steps = canPickFolder() ? 6 : 5;
   const done = () => { tap(); onFinish(); };
 
   return (
@@ -83,6 +87,14 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
           )}
 
           {i === 1 && (
+            <Screen key="showcase">
+              <h1 className="t-title1">One photo, many films</h1>
+              <Showcase />
+              <p className="t-body mt-4 max-w-[18rem] text-white/50">Every look behaves like real film: grain, halation, faded blacks. Next, a few quick permissions so you can shoot.</p>
+            </Screen>
+          )}
+
+          {i === 2 && (
             <Screen key="camera" icon="camera">
               <h1 className="t-title1 mt-10">The camera</h1>
               <p className="t-body mt-4 max-w-[18rem] text-white/50">
@@ -93,7 +105,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             </Screen>
           )}
 
-          {i === 2 && (
+          {i === 3 && (
             <Screen key="mic" icon="mic">
               <h1 className="t-title1 mt-10">Sound in videos</h1>
               <p className="t-body mt-4 max-w-[18rem] text-white/50">
@@ -104,7 +116,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             </Screen>
           )}
 
-          {i === 3 && (
+          {i === 4 && (
             <Screen key="loc" icon="pin">
               <h1 className="t-title1 mt-10">Where it was taken</h1>
               <p className="t-body mt-4 max-w-[18rem] text-white/50">
@@ -115,7 +127,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             </Screen>
           )}
 
-          {i === 4 && (
+          {i === 5 && (
             <Screen key="save" icon="save">
               <h1 className="t-title1 mt-10">Where photos go</h1>
               <p className="t-body mt-4 max-w-[18rem] text-white/50">
@@ -131,30 +143,30 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       </div>
 
       <div className="flex flex-col items-center gap-3 px-6 pb-8">
-        {i === 0 && <Primary onClick={next}>Continue</Primary>}
-
-        {i === 1 && (
-          <>
-            <Primary onClick={allowCamera} disabled={cam === "asking"}>{cam === "denied" ? "Try again" : "Allow camera"}</Primary>
-            <Skip onClick={() => setI(2)}>Not now</Skip>
-          </>
-        )}
+        {(i === 0 || i === 1) && <Primary onClick={next}>Continue</Primary>}
 
         {i === 2 && (
           <>
-            <Primary onClick={allowMic} disabled={mic === "asking"}>Allow microphone</Primary>
-            <Skip onClick={() => setI(3)}>Skip, silent videos</Skip>
+            <Primary onClick={allowCamera} disabled={cam === "asking"}>{cam === "denied" ? "Try again" : "Allow camera"}</Primary>
+            <Skip onClick={() => setI(3)}>Not now</Skip>
           </>
         )}
 
         {i === 3 && (
           <>
-            <Primary onClick={allowLocation} disabled={loc === "asking"}>Allow location</Primary>
-            <Skip onClick={() => setI(4)}>Skip, no location tag</Skip>
+            <Primary onClick={allowMic} disabled={mic === "asking"}>Allow microphone</Primary>
+            <Skip onClick={() => setI(4)}>Skip, silent videos</Skip>
           </>
         )}
 
         {i === 4 && (
+          <>
+            <Primary onClick={allowLocation} disabled={loc === "asking"}>Allow location</Primary>
+            <Skip onClick={() => setI(5)}>Skip, no location tag</Skip>
+          </>
+        )}
+
+        {i === 5 && (
           <>
             {folder === "done"
               ? <Primary onClick={done}>Start shooting</Primary>
@@ -164,6 +176,42 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
         )}
       </div>
     </motion.div>
+  );
+}
+
+const SHOWCASE: { label: string; film: string | null }[] = [
+  { label: "Original", film: null }, { label: "Gold 200", film: "fs-gold-200" }, { label: "Mono 400", film: "fs-bw-400" }, { label: "Tungsten 800T", film: "fs-tungsten-800" },
+];
+
+/** The sample photo through a few films, rendered here on the phone, so the value is visible before any permission is asked. */
+function Showcase() {
+  return (
+    <div className="mt-6 grid grid-cols-2 gap-2.5" role="group" aria-label="Sample photo in four film looks">
+      {SHOWCASE.map((t) => <ShowTile key={t.label} {...t} />)}
+    </div>
+  );
+}
+function ShowTile({ label, film }: { label: string; film: string | null }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let dead = false;
+    void (async () => {
+      const src = await samplePhoto(480, 640);
+      const blob = await new Promise<Blob | null>((r) => src.toBlob(r, "image/jpeg", 0.9));
+      if (!blob || dead) return;
+      const f = FILMS.find((x) => x.id === film) ?? null;
+      const bmp = await applyLook(blob, f ? withFilm({ id: "ob", name: "ob", family: "ob", blurb: "", layers: [] }, f) : null, 360);
+      if (dead || !cv.current) { bmp.close?.(); return; }
+      cv.current.width = bmp.width; cv.current.height = bmp.height;
+      cv.current.getContext("2d")!.drawImage(bmp, 0, 0); bmp.close?.();
+    })().catch(() => {});
+    return () => { dead = true; };
+  }, [film]);
+  return (
+    <figure className="m-0 w-[132px]">
+      <canvas ref={cv} role="img" aria-label={label} className="aspect-[3/4] w-full rounded-2xl bg-white/[0.06] object-cover" />
+      <figcaption className="pt-1.5 text-[0.75rem] text-white/55">{label}</figcaption>
+    </figure>
   );
 }
 

@@ -1,0 +1,24 @@
+// Onboarding shows the sample photo through real films BEFORE the first permission is asked.
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"] });
+const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+const s = ms => new Promise(r => setTimeout(r, ms));
+let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+let asked = false;
+await p.evaluateOnNewDocument(() => { localStorage.clear(); const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = (c) => { window.__asked = true; return real(c); }; });
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(4500);
+const txt = () => p.evaluate(() => document.body.innerText);
+const press = (t) => p.evaluate((t) => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === t)?.click(), t);
+check("promise first", /No account/.test(await txt()));
+await press("Continue"); await s(2500);
+check("showcase second", /One photo, many films/.test(await txt()));
+check("four tiles", (await p.evaluate(() => document.querySelectorAll("canvas[aria-label]").length)) >= 4);
+await s(6000);
+check("tiles painted", await p.evaluate(() => [...document.querySelectorAll("canvas[aria-label]")].every(c => c.width > 0)));
+await p.screenshot({ path: "/tmp/shots/onboard-showcase.png" });
+check("no permission asked yet", !(await p.evaluate(() => window.__asked)));
+await press("Continue"); await s(1500);
+check("camera ask comes third", /The camera/.test(await txt()) && /Allow camera/.test(await txt()));
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);
