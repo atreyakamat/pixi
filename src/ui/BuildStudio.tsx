@@ -104,6 +104,8 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
   const [pano, setPano] = useState(false);
   const [allFrames, setAllFrames] = useState(false);
   const [tab, setTab] = useState<Tab>("photos");
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { panelRef.current?.scrollTo({ top: 0 }); }, [tab]); // each tab starts at its top
   const [slot, setSlot] = useState(0);
   const [busy, setBusy] = useState("");
   const [tick, setTick] = useState(0);
@@ -445,7 +447,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
 
         {/* One row shorter than it was, which goes back to the preview. The extra bottom padding
             keeps the last photo clear of the Save button rather than under it. */}
-        <div className="h-[10.5rem] max-h-[34dvh] overflow-y-auto overscroll-contain pb-3">
+        <div ref={panelRef} className="h-[10.5rem] max-h-[34dvh] overflow-y-auto overscroll-contain pb-3">
           {tab === "frame" && (
             <>
             <div className="mb-2 flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }} aria-label="Filter frames">

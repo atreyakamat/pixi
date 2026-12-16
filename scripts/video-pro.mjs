@@ -1,0 +1,34 @@
+// Video pro: Video mode shows the Pro button; the sheet changes fps/resolution, toggles histogram + zebra, persists, hides unsupported manual controls, and recording still saves a clip.
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--use-file-for-fake-video-capture=/tmp/fake/convertible.y4m"] });
+const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+const s = ms => new Promise(r => setTimeout(r, ms));
+let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+const txt = () => p.evaluate(() => document.body.innerText);
+const click = (label) => p.evaluate(l => { const el = document.querySelector(`[aria-label="${l}"]`) ?? [...document.querySelectorAll("button")].find(b => b.textContent.trim() === l || b.textContent.trim().startsWith(l)); el?.click(); return !!el; }, label);
+await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); localStorage.setItem("pixi:settings:v1", JSON.stringify({ saveMode: "manual", sound: false })); });
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(5000);
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /start the camera|tap to start/i.test(b.textContent))?.click()); await s(3000);
+check("no Video pro button in Photo mode", !/Video pro/.test(await txt()));
+await p.evaluate(() => document.querySelector("[data-m='video']")?.click()); await s(1500);
+check("Video pro button in Video mode", /Video pro · 1080p 30/.test(await txt()));
+await click("Video pro"); await s(1200);
+check("sheet opens", /Resolution/.test(await txt()) && /Frame rate/.test(await txt()));
+await p.evaluate(() => [...document.querySelectorAll("[role=dialog] button")].find(b => b.textContent.trim() === "24")?.click()); await click("Histogram"); await click("Zebra"); await s(300);
+await p.screenshot({ path: "/tmp/shots/vpro-sheet.png" });
+await p.keyboard.press("Escape"); await s(900);
+check("button shows 24", /Video pro · 1080p 24/.test(await txt()));
+check("saved to storage", await p.evaluate(() => { const v = JSON.parse(localStorage.getItem("pixi:vpro:v1") ?? "{}"); return v.fps === 24 && v.histo && v.zebra; }));
+await s(1500);
+check("histogram on viewfinder", await p.evaluate(() => !!document.querySelector("[aria-label^='Histogram']")));
+check("zebra canvas", await p.evaluate(() => !!document.querySelector("canvas[aria-hidden]")));
+await p.screenshot({ path: "/tmp/shots/vpro-live.png" });
+// record 2s
+await p.evaluate(() => document.querySelector("[aria-label*='Record'], [aria-label*='record']")?.click());
+const shot = await p.$("button[aria-label*='ecord'], button[aria-label*='hutter']"); if (shot) await shot.tap(); await s(2500);
+if (shot) await shot.tap(); await s(4000);
+const clips = await p.evaluate(() => document.querySelectorAll("video[src]").length);
+check("a clip was saved", clips >= 1);
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);

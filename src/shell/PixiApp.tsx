@@ -27,6 +27,9 @@ import { layoutById } from "@/ui/layoutTemplates";
 import { SettingsScreen } from "@/ui/Settings";
 import { keepStorage } from "@/ui/backup";
 import { Level } from "@/ui/Level";
+import { VideoMeters } from "@/ui/VideoMeters";
+import { VideoProSheet } from "@/ui/VideoProSheet";
+import { RES_LABEL, RES_SIDE, VIDEO_PRO_DEFAULT, loadVideoPro, saveVideoPro, type VideoPro } from "@/ui/videoPro";
 import { useBackButton } from "@/ui/back";
 import { backupVersion, isBackedUp, subscribeBackups, syncBackups } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
@@ -167,6 +170,11 @@ export default function PixiApp() {
   const [shelf, setShelf] = useState(false);
   const [shelfTab, setShelfTab] = useState<"cams" | "lens" | "film" | "style">("cams");
   const [proSheet, setProSheet] = useState(false);
+  const [vproSheet, setVproSheet] = useState(false);
+  const [vpro, setVproState] = useState<VideoPro>(() => (typeof window === "undefined" ? VIDEO_PRO_DEFAULT : loadVideoPro()));
+  const setVpro = (p: VideoPro) => { setVproState(p); saveVideoPro(p); };
+  /** While a video records the canvas is held at the chosen resolution instead of the adaptive preview size. */
+  const videoSideRef = useRef(0);
   /** Flash, timer, aspect, grid, lenses: hidden until asked for. */
   const [controls, setControls] = useState(false);
   /** The viewfinder is showing a photo from the phone rather than the camera. */
@@ -231,7 +239,7 @@ export default function PixiApp() {
   const optsRef = useRef({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] as LayerSpec[] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
-    viewRef.current = view; bootRef.current = boot; sheetRef.current = shelf || proSheet;
+    viewRef.current = view; bootRef.current = boot; sheetRef.current = shelf || proSheet || vproSheet;
     optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers };
   });
 
@@ -334,7 +342,7 @@ export default function PixiApp() {
       else if (v && v.readyState >= 2 && v.videoWidth) r.setSource(v, v.videoWidth, v.videoHeight);
       else if (src) r.setSource(src.el, src.w, src.h);
       const a = performance.now();
-      r.render({ ...optsRef.current, maxSide: side }, (t - t0) / 1000);
+      r.render({ ...optsRef.current, maxSide: videoSideRef.current || side }, (t - t0) / 1000);
       const cost = performance.now() - a;
       perfFrame(cost);
       const slowAt = budgetMs * 0.8, fastAt = budgetMs * 0.35;
@@ -392,7 +400,8 @@ export default function PixiApp() {
   // Android back button: close sheets, then return to Camera, then leave the app.
   const backRef = useRef<() => void>(() => {});
   useLayoutEffect(() => { backRef.current = () => {
-    if (proSheet) setProSheet(false);
+    if (vproSheet) setVproSheet(false);
+    else if (proSheet) setProSheet(false);
     else if (shelf) setShelf(false);
     else if (view !== "camera") { if (view === "builder") dr.open(null); setView("camera"); }
     else void import("@capacitor/app").then(({ App }) => App.minimizeApp());
@@ -625,18 +634,27 @@ export default function PixiApp() {
 
   const startVideo = async () => {
     if (flashOn && cam.torchOk) await cam.setTorch(true);
-    const out = canvasRef.current!.captureStream(30);
+    videoSideRef.current = mode === "video" ? RES_SIDE[vpro.res] : 0;
+    const out = canvasRef.current!.captureStream(mode === "video" ? vpro.fps : 30);
     const mic = micRef.current ?? undefined;
     mic?.getAudioTracks().forEach((t) => out.addTrack(t));
     const { mime, ext } = pickMime();
-    const rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 6_000_000 } : undefined);
+    const rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: mode === "video" ? vpro.mbps * 1_000_000 : 6_000_000 } : undefined);
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.onstop = () => { addShot(new Blob(chunks, { type: rec.mimeType || "video/webm" }), "video", ext).catch(shotFailed); };
+    rec.onstop = () => { videoSideRef.current = 0; addShot(new Blob(chunks, { type: rec.mimeType || "video/webm" }), "video", ext).catch(shotFailed); };
     rec.start(250);
     recRef.current = { rec, mic };
     setElapsed(0); setRecording(true);
   };
+  // Manual camera controls follow Video mode: applied on entry and when changed, put back to auto on exit.
+  const applyPro = cam.applyPro;
+  useEffect(() => {
+    if (!cam.live) return;
+    if (mode === "video") void applyPro(vpro, RES_SIDE[vpro.res], vpro.fps);
+    else void applyPro(null);
+  }, [mode, vpro, cam.live, applyPro]);
+
   const stopVideo = async () => {
     if (recRef.current?.rec.state !== "inactive") recRef.current?.rec.stop();
     setRecording(false);
@@ -956,6 +974,7 @@ export default function PixiApp() {
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <canvas ref={canvasRef} role="img" aria-label="Live camera preview" className="gpu absolute inset-0 block h-full w-full" />
             <GridOverlay id={gridId} />
+            <VideoMeters source={canvasRef} histo={vpro.histo && mode === "video"} zebra={vpro.zebra && mode === "video"} active={view === "camera"} />
             {settings.level && view === "camera" && <Level />}
             <span className="pointer-events-none absolute inset-0 rounded-[22px] hair" />
 
@@ -1087,6 +1106,7 @@ export default function PixiApp() {
               </div>
             )}
             {mode === "pro" && <button onClick={() => setProSheet(true)} className={seg(false)}>Manual controls</button>}
+            {mode === "video" && !recording && <button onClick={() => setVproSheet(true)} className={seg(false)}>Video pro · {RES_LABEL[vpro.res]} {vpro.fps}</button>}
           </div>
 
           <ModeDial mode={mode} onChange={setMode} disabled={recording || !!busy || boothStep > 0} />
@@ -1206,15 +1226,15 @@ export default function PixiApp() {
       <Nav view={view} disabled={recording || !!busy || boothStep > 0}
         onChange={(v) => { if (v === "looks" && view === "builder") return; setView(v); }} />
 
-      <Sheet open={shelf} onClose={() => setShelf(false)} title="Camera shelf">
-        <div className="mx-4 mb-4 flex rounded-xl bg-white/[0.07] p-[3px]">
+      <Sheet open={shelf} onClose={() => setShelf(false)} title="Camera shelf" steady resetKey={shelfTab}>
+        <div className="sticky top-0 z-10 bg-[#131316] px-4 pb-4"><div className="flex rounded-xl bg-white/[0.07] p-[3px]">
           {([["cams", "Cameras"], ["lens", "Lens"], ["film", "Film"], ["style", "Style"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => { tap(); setShelfTab(k); }} className="relative flex-1 rounded-[9px] py-1.5 text-[0.8125rem] font-medium">
               {shelfTab === k && <motion.span layoutId="shelf-seg" className="absolute inset-0 rounded-[9px] bg-white/[0.14]" style={{ boxShadow: "0 1px 3px rgba(0,0,0,.4)" }} transition={smooth} />}
               <span className={`relative ${shelfTab === k ? "text-white" : "text-white/55"}`}>{l}</span>
             </button>
           ))}
-        </div>
+        </div></div>
 
         {shelfTab === "lens" && (
           <div className="space-y-2 px-4 pb-2">
@@ -1309,6 +1329,10 @@ export default function PixiApp() {
             </div>
           </div>
         )}
+      </Sheet>
+
+      <Sheet open={vproSheet} onClose={() => setVproSheet(false)} title="Video pro">
+        <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} />
       </Sheet>
 
       <Sheet open={proSheet} onClose={() => setProSheet(false)} title="Manual controls">
