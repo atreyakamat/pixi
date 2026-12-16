@@ -1,0 +1,50 @@
+// On this day, double exposure (Blend) and sticker sheets, using a seeded roll.
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"] });
+const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+const s = ms => new Promise(r => setTimeout(r, ms));
+let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+await p.evaluateOnNewDocument(() => {
+  localStorage.setItem("pixi:onboarded", "1"); localStorage.setItem("pixi:settings:v1", JSON.stringify({ saveMode: "manual", sound: false }));
+  window.__shared = null;
+  navigator.canShare = () => true;
+  navigator.share = async (d) => { window.__shared = (d.files ?? []).map(f => ({ name: f.name, type: f.type, size: f.size })); };
+});
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(3000);
+// Seed the roll: two photos today, one exactly a year ago.
+await p.evaluate(async () => {
+  const mk = (hue) => new Promise(res => { const c = document.createElement("canvas"); c.width = 300; c.height = 400; const g = c.getContext("2d"); g.fillStyle = `hsl(${hue},70%,45%)`; g.fillRect(0, 0, 300, 400); g.fillStyle = "#fff"; g.fillRect(100, 120, 100, 160); c.toBlob(res, "image/jpeg", 0.9); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open("pixi", 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("roll")) d.createObjectStore("roll", { keyPath: "id" }).createIndex("created", "created"); if (!d.objectStoreNames.contains("trash")) d.createObjectStore("trash", { keyPath: "id" }).createIndex("binned", "binned"); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const now = new Date(); const ago = new Date(now); ago.setFullYear(now.getFullYear() - 1);
+  const seeds = [];
+  for (const [id, hue, t] of [["a", 20, now.getTime() - 1000], ["b", 200, now.getTime() - 2000], ["c", 120, ago.getTime()]]) seeds.push({ id, kind: "photo", ext: "jpg", blob: await mk(hue), created: t, look: "Seed" });
+  const tx = db.transaction("roll", "readwrite");
+  for (const x of seeds) tx.objectStore("roll").put({ ...x, thumb: x.blob });
+  await new Promise(r => { tx.oncomplete = r; });
+});
+await p.reload({ waitUntil: "domcontentloaded" }); await s(4000);
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === "Roll" || b.textContent.trim() === "Roll")?.click()); await s(2000);
+check("On this day shows", await p.evaluate(() => !!document.querySelector("section[aria-label='On this day']")));
+check("says 1 year ago", /1 year ago/.test(await p.evaluate(() => document.body.innerText)));
+await p.evaluate(() => document.querySelector("[aria-label^='Open photo from']")?.click()); await s(1200);
+check("memory opens viewer", await p.evaluate(() => !!document.querySelector("[aria-label='Share']")));
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.getAttribute("aria-label")?.startsWith("Close") || b.querySelector("svg") && b.className.includes("left-"))?.click());
+await p.keyboard.press("Escape"); await s(800);
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Select")?.click()); await s(500);
+const sel = async (n) => p.evaluate((n) => { const bs = [...document.querySelectorAll("button[aria-label^='Select']")]; bs.slice(0, n).forEach(b => b.click()); return bs.length; }, n);
+await sel(2); await s(500);
+check("Blend appears for 2", await p.evaluate(() => !!document.querySelector("[aria-label='Blend as a double exposure']")));
+await p.evaluate(() => document.querySelector("[aria-label='Blend as a double exposure']")?.click()); await s(3500);
+const rows = () => p.evaluate(async () => new Promise((res) => { const r = indexedDB.open("pixi"); r.onsuccess = () => { const q = r.result.transaction("roll").objectStore("roll").getAll(); q.onsuccess = () => res(q.result.map(x => ({ id: x.id, look: x.look }))); }; }));
+const after = await rows();
+check("double exposure stored", after.some(x => x.look === "Double exposure") && after.length === 4);
+await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Select")?.click()); await s(500);
+await sel(3); await s(500);
+await p.evaluate(() => document.querySelector("[aria-label='Print as stickers']")?.click()); await s(1000);
+await p.screenshot({ path: "/tmp/shots/stickers.png" });
+await p.evaluate(() => [...document.querySelectorAll("[role=dialog] button")].find(b => /Make sticker sheets/.test(b.textContent))?.click()); await s(4000);
+const sh = await p.evaluate(() => window.__shared);
+check("one A4 PNG shared", Array.isArray(sh) && sh.length === 1 && sh[0].type === "image/png" && sh[0].size > 5000);
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);

@@ -31,6 +31,7 @@ import { VideoMeters } from "@/ui/VideoMeters";
 import { VideoProSheet } from "@/ui/VideoProSheet";
 import { RES_LABEL, RES_SIDE, VIDEO_PRO_DEFAULT, loadVideoPro, saveVideoPro, type VideoPro } from "@/ui/videoPro";
 import { Restyle, type RestyleResult } from "@/ui/Restyle";
+import { doubleExposure } from "@/ui/compose";
 import { useBackButton } from "@/ui/back";
 import { backupVersion, isBackedUp, subscribeBackups, syncBackups } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
@@ -774,6 +775,15 @@ export default function PixiApp() {
     setView("roll");
   };
 
+  const blendShots = async (a: Shot, b: Shot) => {
+    setBusy("Blending…");
+    try {
+      const blob = await doubleExposure(a.blob, b.blob, settings.quality);
+      await addShot(blob, "photo", "jpg", { develop: false, meta: { camera: "Double exposure", look: "Double exposure" } });
+      say("Double exposure saved to your roll");
+    } catch { say("Pixi couldn't blend those two. Try different photos."); } finally { setBusy(""); }
+  };
+
   const sharePages = async (blobs: Blob[], extension: string) => {
     const r = await shareFiles(blobs, `pixi-${Date.now()}`, extension);
     // A closed share sheet is not a failure, and must not leave a message behind.
@@ -1169,7 +1179,7 @@ export default function PixiApp() {
                   onRestore={restoreShot}
                   onDrop={async (id) => { await trashDrop(id); setTrash(await trashAll()); }}
                   onEmptyBin={async () => { await trashEmpty(); setTrash([]); say("Bin emptied"); }}
-                  onClip={clipOk ? clipShot : undefined} onRestyle={setRestyleFor} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
+                  onClip={clipOk ? clipShot : undefined} onRestyle={setRestyleFor} onBlend={blendShots} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
               )}
               {view === "build" && (
                 <BuildStudio roll={shots} looks={galleryItems} recentLookIds={recentIds} settings={settings}
