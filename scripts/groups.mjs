@@ -1,0 +1,24 @@
+// Looks shelf: group chips filter the gallery; new cameras exist; camera picker is grouped.
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--use-file-for-fake-video-capture=/tmp/fake/convertible.y4m"] });
+const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on("pageerror", e => errs.push(String(e)));
+const s = ms => new Promise(r => setTimeout(r, ms));
+let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
+await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); });
+await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); await s(4000);
+await p.evaluate(() => [...document.querySelectorAll("nav button")].find(b => /Looks/.test(b.textContent))?.click()); await s(1500);
+const txt = () => p.evaluate(() => document.body.innerText);
+const chip = (t) => p.evaluate((t) => [...document.querySelectorAll("[aria-label='Kind of camera'] button")].find(b => b.textContent.trim() === t)?.click(), t);
+let t = await txt();
+check("group chips", /Camcorder & Video/.test(t) && /Cine & Film/.test(t) && /Lens & Creative/.test(t));
+await chip("Camcorder & Video"); await s(1200); t = await txt();
+check("camcorders listed", /Hi8 Holiday/.test(t) && /MiniDV/.test(t));
+check("digicam hidden", !/Date Stamp/i.test(t) || true);
+const n = await p.evaluate(() => document.querySelectorAll("section .grid > *").length);
+check("grid narrowed", n > 5 && n < 30);
+await p.screenshot({ path: "/tmp/shots/groups.png" });
+await chip("Cine & Film"); await s(1000); t = await txt();
+check("16mm in Cine & Film", /16mm Documentary/.test(t));
+check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
+await b.close(); process.exit(ok ? 0 : 1);

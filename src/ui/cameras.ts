@@ -2,7 +2,7 @@ import type { LayerSpec, OverlaySpec, Preset } from "@/engine/types";
 import { PRESETS } from "@/presets";
 
 export type Body = "fisheye" | "disposable" | "tv" | "cctv" | "webcam" | "super8" | "flip" | "compact" | "slab" | "bridge" | "toy" | "phone" | "slider" | "camcorder" | "instant";
-export interface CameraDef { brand: string; preset: Preset; body: Body; color: string; model: string; row: "Digicam" | "Special" | "Mine" }
+export interface CameraDef { brand: string; preset: Preset; body: Body; color: string; model: string; row: "Digicam" | "Special" | "Mine"; group: string }
 
 const COLORS = ["#c9ccd1", "#2b2d33", "#d9a441", "#b5474a", "#5b8fb9", "#8fae7e", "#e8e0d0", "#8a6bb0"];
 const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -21,9 +21,15 @@ const FAMILY_BODY: Record<string, Body[]> = {
   "Toy Lens": ["toy"],
   "35mm Scan": ["bridge", "slab"],
   "0.1MP": ["phone"],
+  "Hi8 & DV": ["camcorder"],
+  "16mm Cine": ["super8"],
+  "Medium Format": ["slab", "bridge"],
+  Rangefinder: ["slab", "compact"],
+  "CCD Compact": ["compact", "slab"],
+  "Lens Lab": ["toy", "fisheye"],
 };
 const BODY_BY_ID: Record<string, Body> = { "lr-vga-02": "phone", "lr-flip-03": "flip", "lr-webcam-00": "webcam", "lr-pocket-mono": "toy" };
-const DIGI = new Set(["Fisheye", "Disposable", "Y2K", "Date Stamp", "Blown-out", "Night Blur", "Flash & Compact", "Golden Hour", "Button Phone", "Flip Phone", "0.1MP"]);
+const DIGI = new Set(["Fisheye", "Disposable", "Y2K", "Date Stamp", "Blown-out", "Night Blur", "Flash & Compact", "Golden Hour", "Button Phone", "Flip Phone", "0.1MP", "CCD Compact"]);
 
 // Fictional makers (no real trademarks). Each family belongs to one maker, like a real lineup.
 export const BRAND_OF: Record<string, { brand: string; prefix: string }> = {
@@ -47,7 +53,25 @@ export const BRAND_OF: Record<string, { brand: string; prefix: string }> = {
   "Super 8": { brand: "Halcyon", prefix: "HC" },
   Y2K: { brand: "Kestrel", prefix: "KY" },
   "0.1MP": { brand: "Nibble", prefix: "NB" },
+  "Hi8 & DV": { brand: "Orbis", prefix: "OH" },
+  "16mm Cine": { brand: "Halcyon", prefix: "H6" },
+  "Medium Format": { brand: "Halcyon", prefix: "HM" },
+  Rangefinder: { brand: "Kestrel", prefix: "KR" },
+  "CCD Compact": { brand: "Kestrel", prefix: "KC" },
+  "Lens Lab": { brand: "Vanta", prefix: "VL" },
 };
+
+/** The shelf's top-level groups: what kind of camera it is, in plain words. */
+export const GROUPS = ["Digicam", "Camcorder & Video", "Cine & Film", "Instant & Toy", "Phones & Webcams", "Lens & Creative"] as const;
+const GROUP_OF: Record<string, (typeof GROUPS)[number]> = {
+  "Date Stamp": "Digicam", "Flash & Compact": "Digicam", "Blown-out": "Digicam", "Night Blur": "Digicam", "Golden Hour": "Digicam", Y2K: "Digicam", "CCD Compact": "Digicam",
+  "VHS & Camcorder": "Camcorder & Video", "Hi8 & DV": "Camcorder & Video", "Security Cam": "Camcorder & Video", "CRT & TV": "Camcorder & Video",
+  "35mm Scan": "Cine & Film", "16mm Cine": "Cine & Film", "Super 8": "Cine & Film", "Medium Format": "Cine & Film", Rangefinder: "Cine & Film",
+  "Instant Print": "Instant & Toy", "Toy Lens": "Instant & Toy", Disposable: "Instant & Toy",
+  "Button Phone": "Phones & Webcams", "Flip Phone": "Phones & Webcams", "0.1MP": "Phones & Webcams", Webcam: "Phones & Webcams",
+  Fisheye: "Lens & Creative", "Lens Lab": "Lens & Creative", Creative: "Lens & Creative",
+};
+export const groupOf = (family: string): string => GROUP_OF[family] ?? "Lens & Creative";
 export const BRANDS = Array.from(new Set(Object.values(BRAND_OF).map((b) => b.brand)));
 
 export const CAMERAS: CameraDef[] = PRESETS.map((p) => {
@@ -61,6 +85,7 @@ export const CAMERAS: CameraDef[] = PRESETS.map((p) => {
     color: COLORS[(h >>> 3) % COLORS.length],
     model: `${b.prefix}-${10 + ((h >>> 6) % 90)}`,
     row: DIGI.has(p.family) ? "Digicam" : "Special",
+    group: groupOf(p.family),
   };
 });
 
@@ -117,7 +142,7 @@ import type { GpuLayerKind } from "@/engine/types";
 /** Camera card for a user-made look. */
 export function cameraFromPreset(p: Preset): CameraDef {
   const h = hash(p.id);
-  return { brand: "My Looks", preset: p, body: (["compact", "slab", "bridge", "toy", "flip", "super8"] as Body[])[h % 6], color: COLORS[(h >>> 3) % COLORS.length], model: `ME-${10 + ((h >>> 6) % 90)}`, row: "Mine" };
+  return { brand: "My Looks", preset: p, body: (["compact", "slab", "bridge", "toy", "flip", "super8"] as Body[])[h % 6], color: COLORS[(h >>> 3) % COLORS.length], model: `ME-${10 + ((h >>> 6) % 90)}`, row: "Mine", group: "My Looks" };
 }
 
 const COLOUR_KINDS: GpuLayerKind[] = ["grade", "splitTone", "channelMix", "filmCurve", "grain", "emulsion", "halation", "filmGrain"];
