@@ -28,13 +28,14 @@ function Manual({ label, value, auto, onAuto, min, max, step, v, onChange }: { l
 }
 
 /** One-tap setups. Cinema also puts the widescreen bars on; the others take them off. */
-const QUICK: { id: string; label: string; hint: string; patch: Partial<VideoPro>; bars: boolean }[] = [
+const QUICK: { id: string; label: string; hint: string; patch: Partial<VideoPro>; bars: boolean; aspect?: string }[] = [
   { id: "cinema", label: "Cinema", hint: "24 fps · 180° · 2.39 bars", patch: { fps: 24, res: "1080", mbps: 16, shutterAuto: false, angle: 180 }, bars: true },
   { id: "social", label: "Social", hint: "30 fps · 1080p", patch: { fps: 30, res: "1080", mbps: 12, shutterAuto: true }, bars: false },
+  { id: "reels", label: "Reels", hint: "9:16 · 30 fps · 1080p", patch: { fps: 30, res: "1080", mbps: 14, shutterAuto: true }, bars: false, aspect: "9:16" },
   { id: "smooth", label: "Smooth", hint: "60 fps · fast action", patch: { fps: 60, res: "1080", mbps: 24, shutterAuto: true }, bars: false },
 ];
 
-export function VideoProSheet({ p, set, caps, bars, onBars }: { p: VideoPro; set: (p: VideoPro) => void; caps: ProCaps; bars?: boolean; onBars?: (on: boolean) => void }) {
+export function VideoProSheet({ p, set, caps, bars, onBars, onAspect }: { p: VideoPro; set: (p: VideoPro) => void; caps: ProCaps; bars?: boolean; onBars?: (on: boolean) => void; onAspect?: (id: string) => void }) {
   const up = (patch: Partial<VideoPro>) => set({ ...p, ...patch });
   const res: VideoRes[] = ["720", "1080", ...(!caps.maxWidth || caps.maxWidth >= 3800 ? (["4k"] as VideoRes[]) : [])];
   // 24, 30 and 60 are always offered. The clip is sampled from the live preview, so 60 is only smooth when the phone can
@@ -47,7 +48,7 @@ export function VideoProSheet({ p, set, caps, bars, onBars }: { p: VideoPro; set
       <Row label="Quick setups">
         <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
           {QUICK.map((q) => (
-            <button key={q.id} onClick={() => { up(q.patch); onBars?.(q.bars); }} className="shrink-0 rounded-xl bg-white/[0.07] px-3.5 py-2 text-left">
+            <button key={q.id} onClick={() => { up(q.patch); onBars?.(q.bars); if (q.aspect) onAspect?.(q.aspect); }} className="shrink-0 rounded-xl bg-white/[0.07] px-3.5 py-2 text-left">
               <span className="block text-[0.8125rem] font-semibold">{q.label}</span>
               <span className="block text-[0.6875rem] text-white/45">{q.hint}</span>
             </button>

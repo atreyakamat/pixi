@@ -9,6 +9,7 @@ import { I } from "./icons";
 import { fade, press, smooth, snappy, tap } from "./motion";
 import { ext, mime, type Settings } from "./settings";
 import { PanoSplit } from "./PanoSplit";
+import { ScrollCanvas } from "./ScrollCanvas";
 
 export interface BuildSource { id: string; url: string; blob: Blob; kind: "photo" | "video" }
 
@@ -102,6 +103,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
   /** Pages left out of the next save, by photo id. Lets you re-save one page after a small change. */
   const [skipped, setSkipped] = useState<string[]>(() => (seed?.length ? [] : loadDraft(new Set(roll.filter((r) => r.kind === "photo").map((r) => r.id)))?.skipped ?? []));
   const [pano, setPano] = useState(false);
+  const [scroll, setScroll] = useState(false);
   const [allFrames, setAllFrames] = useState(false);
   const [tab, setTab] = useState<Tab>("photos");
   const panelRef = useRef<HTMLDivElement>(null);
@@ -399,6 +401,8 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09] disabled:opacity-30"><I n="redo" className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { tap(); setPano(true); }} aria-label="Split a panorama into slices"
             className="h-9 whitespace-nowrap rounded-full bg-white/[0.09] px-3 text-[0.75rem] font-medium">Pano</button>
+          <button onClick={() => { tap(); setScroll(true); }} aria-label="Scroll canvas: one long canvas cut into carousel pages"
+            className="h-9 whitespace-nowrap rounded-full bg-white/[0.09] px-3 text-[0.75rem] font-medium">Scroll</button>
           {!carousel && !print && (
             <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); setPair(!settings.stripPair); }} aria-pressed={settings.stripPair}
               className={`rounded-full px-3 py-2 text-[0.75rem] font-medium ${settings.stripPair ? "bg-[var(--accent)] text-black" : "bg-white/[0.08] text-white/80"}`}>Pair</motion.button>
@@ -617,6 +621,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
           </motion.button>
         </div>
       </div>
+      {scroll && <ScrollCanvas photos={photos} settings={settings} onClose={() => setScroll(false)} onExport={async (b, e) => { await onExport(b, e); setScroll(false); }} onShare={onShare} />}
       {pano && <PanoSplit photos={photos} settings={settings} onClose={() => setPano(false)} onExport={async (b, e) => { await onExport(b, e); setPano(false); }} onShare={onShare} />}
     </div>
   );

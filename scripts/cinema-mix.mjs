@@ -14,7 +14,7 @@ await p.goto("http://localhost:3112/app/", { waitUntil: "domcontentloaded" }); a
 await p.evaluate(() => document.querySelector("[data-m='video']")?.click()); await s(1500);
 await btn("Video pro"); await s(1200);
 let t = await txt();
-check("quick setups", /Cinema/.test(t) && /Social/.test(t) && /Smooth/.test(t));
+check("quick setups", /Cinema/.test(t) && /Social/.test(t) && /Smooth/.test(t) && /Reels/.test(t));
 check("fps 24, 30, 60", await p.evaluate(() => ["24", "30", "60"].every(n => [...document.querySelectorAll("[role=dialog] button")].some(b => b.textContent.trim() === n))));
 check("no 25 fps", !(await p.evaluate(() => [...document.querySelectorAll("[role=dialog] button")].some(b => b.textContent.trim() === "25"))));
 const before = await rows();
