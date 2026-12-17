@@ -27,6 +27,7 @@ const FAMILY_BODY: Record<string, Body[]> = {
   Rangefinder: ["slab", "compact"],
   "CCD Compact": ["compact", "slab"],
   "Lens Lab": ["toy", "fisheye"],
+  Cinema: ["super8"],
 };
 const BODY_BY_ID: Record<string, Body> = { "lr-vga-02": "phone", "lr-flip-03": "flip", "lr-webcam-00": "webcam", "lr-pocket-mono": "toy" };
 const DIGI = new Set(["Fisheye", "Disposable", "Y2K", "Date Stamp", "Blown-out", "Night Blur", "Flash & Compact", "Golden Hour", "Button Phone", "Flip Phone", "0.1MP", "CCD Compact"]);
@@ -59,6 +60,7 @@ export const BRAND_OF: Record<string, { brand: string; prefix: string }> = {
   Rangefinder: { brand: "Kestrel", prefix: "KR" },
   "CCD Compact": { brand: "Kestrel", prefix: "KC" },
   "Lens Lab": { brand: "Vanta", prefix: "VL" },
+  Cinema: { brand: "Vanta", prefix: "VC" },
 };
 
 /** The shelf's top-level groups: what kind of camera it is, in plain words. */
@@ -66,7 +68,7 @@ export const GROUPS = ["Digicam", "Camcorder & Video", "Cine & Film", "Instant &
 const GROUP_OF: Record<string, (typeof GROUPS)[number]> = {
   "Date Stamp": "Digicam", "Flash & Compact": "Digicam", "Blown-out": "Digicam", "Night Blur": "Digicam", "Golden Hour": "Digicam", Y2K: "Digicam", "CCD Compact": "Digicam",
   "VHS & Camcorder": "Camcorder & Video", "Hi8 & DV": "Camcorder & Video", "Security Cam": "Camcorder & Video", "CRT & TV": "Camcorder & Video",
-  "35mm Scan": "Cine & Film", "16mm Cine": "Cine & Film", "Super 8": "Cine & Film", "Medium Format": "Cine & Film", Rangefinder: "Cine & Film",
+  "35mm Scan": "Cine & Film", "16mm Cine": "Cine & Film", Cinema: "Cine & Film", "Super 8": "Cine & Film", "Medium Format": "Cine & Film", Rangefinder: "Cine & Film",
   "Instant Print": "Instant & Toy", "Toy Lens": "Instant & Toy", Disposable: "Instant & Toy",
   "Button Phone": "Phones & Webcams", "Flip Phone": "Phones & Webcams", "0.1MP": "Phones & Webcams", Webcam: "Phones & Webcams",
   Fisheye: "Lens & Creative", "Lens Lab": "Lens & Creative", Creative: "Lens & Creative",

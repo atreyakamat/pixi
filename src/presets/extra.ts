@@ -337,4 +337,172 @@ export const instantMore = [
   }),
 ];
 
-export const extra = [...camcorders, ...cine16, ...super8More, ...mediumFormat, ...rangefinder, ...ccd, ...lensLab, ...instantMore];
+export const cinema = [
+  preset({
+    id: "cn-500t", name: "Cine 500T", family: "Cinema", aspect: 16 / 9,
+    blurb: "Tungsten cinema negative: teal shadows, warm practicals, soft halation. The night-scene look.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.55, amount: 0.7, radius: 24, tight: 0.4, green: 0.25, glow: 0.2 }),
+      L("emulsion", { exposure: -0.05, contrast: 1.12, toe: 0.74, shoulder: 0.82, sat: 1.05, xtalk: 0.04, cross: -0.15, warmth: -0.12, hlDesat: 0.3, fade: 0.05, shHue: 195, shAmt: 0.45, hiHue: 38, hiAmt: 0.35 }),
+      L("filmGrain", { amount: 0.7, size: 1.4, clump: 0.6, colour: 0.7, fps: 24 }),
+    ],
+  }),
+  preset({
+    id: "cn-250d", name: "Cine 250D", family: "Cinema", aspect: 16 / 9,
+    blurb: "Daylight cinema negative: neutral skin, rich greens, gentle highlight roll-off.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.75, amount: 0.2, radius: 15, tight: 0.55 }),
+      L("emulsion", { exposure: 0.03, contrast: 1.03, toe: 0.72, shoulder: 0.76, sat: 1.05, xtalk: -0.02, cross: 0.0, warmth: 0.02, hlDesat: 0.3, fade: 0.04, shHue: 210, shAmt: 0.15, hiHue: 45, hiAmt: 0.15 }),
+      L("filmGrain", { amount: 0.5, size: 1.2, clump: 0.5, colour: 0.7, fps: 24 }),
+    ],
+  }),
+  preset({
+    id: "cn-50d", name: "Cine 50D", family: "Cinema", aspect: 16 / 9,
+    blurb: "Slow, fine-grain daylight stock: clean, detailed, almost no grain. The prestige look.",
+    layers: [
+      L("gate", { weave: 0.06, flicker: 0.04, hotspot: 0.08, corner: 0.1, soft: 0.05, fps: 24 }),
+      L("halation", { threshold: 0.8, amount: 0.12, radius: 12, tight: 0.6 }),
+      L("emulsion", { exposure: 0.0, contrast: 1.08, toe: 0.75, shoulder: 0.8, sat: 1.08, xtalk: 0.0, cross: 0.05, warmth: 0.0, hlDesat: 0.2, fade: 0.02, shHue: 215, shAmt: 0.1 }),
+      L("filmGrain", { amount: 0.2, size: 0.9, clump: 0.3, colour: 0.6, fps: 24 }),
+    ],
+  }),
+  preset({
+    id: "cn-teal-orange", name: "Teal & Orange", family: "Cinema", aspect: 16 / 9,
+    blurb: "The blockbuster grade: warm skin against cold shadows, punchy and polished.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.65, amount: 0.35, radius: 18, tight: 0.5 }),
+      L("emulsion", { exposure: 0.0, contrast: 1.2, toe: 0.82, shoulder: 0.85, sat: 1.15, xtalk: 0.04, cross: 0.0, warmth: 0.05, hlDesat: 0.25, fade: 0.03, shHue: 190, shAmt: 0.6, hiHue: 35, hiAmt: 0.5 }),
+      L("filmGrain", { amount: 0.4, size: 1.1, clump: 0.5, colour: 0.6, fps: 24 }),
+      L("vignette", { amount: 0.2 }),
+    ],
+  }),
+  preset({
+    id: "cn-noir", name: "Noir 35", family: "Cinema", aspect: 16 / 9,
+    blurb: "Black-and-white 35mm: hard light, deep blacks, silvery highlights and fine grain.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.8, amount: 0.2, radius: 14, tight: 0.6, green: 0.8 }),
+      L("emulsion", { exposure: -0.03, contrast: 1.3, toe: 0.95, shoulder: 0.85, mono: -0.3, hlDesat: 0, fade: 0.02 }),
+      L("filmGrain", { amount: 0.7, size: 1.3, clump: 0.6, colour: 0, fps: 24 }),
+      L("vignette", { amount: 0.4 }),
+    ],
+  }),
+  preset({
+    id: "cn-western", name: "Western Dust", family: "Cinema", aspect: 16 / 9,
+    blurb: "Sun-baked 70s western: amber haze, soft whites, faded reds and dusty grain.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.7, amount: 0.3, radius: 18, tight: 0.5 }),
+      L("emulsion", { exposure: 0.1, contrast: 0.98, toe: 0.7, shoulder: 0.75, sat: 0.95, xtalk: 0.04, cross: 0.3, warmth: 0.3, tint: 0.04, hlDesat: 0.25, fade: 0.1, shHue: 25, shAmt: 0.25, hiHue: 45, hiAmt: 0.4 }),
+      L("filmGrain", { amount: 0.85, size: 1.5, clump: 0.65, colour: 0.7, fps: 24 }),
+      L("reelDamage", { dust: 0.3, hairs: 0.1, scratches: 0.15, blotch: 0.03, fps: 12 }),
+      L("vignette", { amount: 0.3 }),
+    ],
+  }),
+  preset({
+    id: "cn-seventies", name: "70s Cinema", family: "Cinema", aspect: 16 / 9,
+    blurb: "Warm, soft, slightly green 70s drama: muted colour, lifted blacks, thick grain.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.7, amount: 0.3, radius: 18, tight: 0.5 }),
+      L("emulsion", { exposure: 0.05, contrast: 0.95, toe: 0.68, shoulder: 0.74, sat: 0.85, xtalk: 0.03, cross: 0.2, warmth: 0.15, tint: -0.1, hlDesat: 0.3, fade: 0.12, shHue: 140, shAmt: 0.2, hiHue: 50, hiAmt: 0.3 }),
+      L("filmGrain", { amount: 1.0, size: 1.6, clump: 0.7, colour: 0.7, fps: 24 }),
+      L("diffuse", { radius: 6, amount: 0.2 }),
+    ],
+  }),
+  preset({
+    id: "cn-cold-scifi", name: "Cold Sci-Fi", family: "Cinema", aspect: 16 / 9,
+    blurb: "Cold steel-blue grade: crushed warmth, clean whites and a hint of cyan glow.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.6, amount: 0.4, radius: 22, tight: 0.4, green: 0.5 }),
+      L("emulsion", { exposure: -0.03, contrast: 1.15, toe: 0.8, shoulder: 0.85, sat: 0.85, xtalk: 0.0, cross: -0.3, warmth: -0.3, hlDesat: 0.35, fade: 0.04, shHue: 205, shAmt: 0.5, hiHue: 195, hiAmt: 0.3 }),
+      L("filmGrain", { amount: 0.4, size: 1.1, clump: 0.5, colour: 0.4, fps: 24 }),
+    ],
+  }),
+  preset({
+    id: "cn-vintage-tech", name: "Vintage Technicolor", family: "Cinema", aspect: 16 / 9,
+    blurb: "Saturated old-Hollywood colour: lush reds, bright cyans, creamy skin and soft glow.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.6, amount: 0.3, radius: 18, tight: 0.5 }),
+      L("emulsion", { exposure: 0.1, contrast: 1.12, toe: 0.78, shoulder: 0.78, sat: 1.6, xtalk: 0.12, cross: 0.1, warmth: 0.08, hlDesat: 0.2, fade: 0.02, shHue: 190, shAmt: 0.2, hiHue: 40, hiAmt: 0.25 }),
+      L("filmGrain", { amount: 0.25, size: 0.9, clump: 0.3, colour: 0.6, fps: 24 }),
+      L("diffuse", { radius: 5, amount: 0.2 }),
+    ],
+  }),
+  preset({
+    id: "cn-documentary", name: "Natural Docu", family: "Cinema", aspect: 16 / 9,
+    blurb: "Honest handheld look: neutral colour, mild contrast, a little grain. Makes anything feel real.",
+    layers: [
+      L("gate", { weave: 0.1, flicker: 0.05, hotspot: 0.05, corner: 0.08, soft: 0.05, fps: 24 }),
+      L("halation", { threshold: 0.8, amount: 0.1, radius: 12, tight: 0.6 }),
+      L("emulsion", { exposure: 0.02, contrast: 1.0, toe: 0.7, shoulder: 0.72, sat: 0.95, xtalk: 0.0, cross: 0.0, warmth: 0.0, hlDesat: 0.2, fade: 0.03 }),
+      L("filmGrain", { amount: 0.45, size: 1.2, clump: 0.5, colour: 0.6, fps: 24 }),
+    ],
+  }),
+  preset({
+    id: "cn-anamorphic", name: "Anamorphic Night", family: "Cinema", aspect: 16 / 9,
+    blurb: "Cinema lens at night: horizontal blue streaks, teal shadows, glowing practicals.",
+    layers: [
+      L("gate", { weave: 0.12, flicker: 0.08, hotspot: 0.12, corner: 0.15, soft: 0.1, fps: 24 }),
+      L("halation", { threshold: 0.5, amount: 0.8, radius: 28, tight: 0.35, green: 0.2, glow: 0.25 }),
+      L("emulsion", { exposure: -0.08, contrast: 1.15, toe: 0.76, shoulder: 0.84, sat: 1.05, cross: -0.2, warmth: -0.1, hlDesat: 0.3, fade: 0.05, shHue: 195, shAmt: 0.5, hiHue: 35, hiAmt: 0.4 }),
+      L("filmGrain", { amount: 0.6, size: 1.3, clump: 0.6, colour: 0.7, fps: 24 }),
+      L("flare", { x: 0.65, y: 0.4, intensity: 0.5, hue: 215, ghosts: 0.15, streakLen: 1.0, angle: 0 }),
+    ],
+  }),
+]
+
+export const super8Stocks = [
+  preset({
+    id: "s8-vision-200t", name: "Super 8 Vision 200T", family: "Super 8", aspect: 4 / 3,
+    blurb: "Modern Super 8 cinema stock: tungsten balance, controlled grain, cinematic colour.",
+    layers: [
+      L("gate", { weave: 0.3, flicker: 0.25, hotspot: 0.3, corner: 0.35, soft: 0.35, fps: 18 }),
+      L("halation", { threshold: 0.6, amount: 0.6, radius: 22, tight: 0.4, green: 0.25, glow: 0.2 }),
+      L("emulsion", { exposure: 0.0, contrast: 1.12, toe: 0.78, shoulder: 0.8, sat: 1.1, xtalk: 0.04, cross: -0.1, warmth: -0.05, hlDesat: 0.3, fade: 0.05, shHue: 200, shAmt: 0.35, hiHue: 40, hiAmt: 0.3 }),
+      L("filmGrain", { amount: 1.0, size: 1.7, clump: 0.7, colour: 0.7, fps: 18 }),
+      L("reelDamage", { dust: 0.3, hairs: 0.15, scratches: 0.2, blotch: 0.05, fps: 12 }),
+    ],
+  }),
+  preset({
+    id: "s8-chrome-40", name: "Super 8 Chrome 40", family: "Super 8", aspect: 4 / 3,
+    blurb: "Slow reversal like old holiday reels: saturated, contrasty, sunlit and a bit warm.",
+    layers: [
+      L("gate", { weave: 0.4, flicker: 0.3, hotspot: 0.4, corner: 0.45, soft: 0.4, fps: 18 }),
+      L("halation", { threshold: 0.72, amount: 0.3, radius: 16, tight: 0.55, green: 0.3, glow: 0.15 }),
+      L("emulsion", { exposure: -0.05, contrast: 1.3, toe: 0.95, shoulder: 0.9, sat: 1.5, xtalk: 0.06, cross: 0.2, warmth: 0.2, hlDesat: 0.12, fade: 0.0, shHue: 235, shAmt: 0.15, hiHue: 40, hiAmt: 0.3 }),
+      L("filmGrain", { amount: 0.9, size: 1.6, clump: 0.65, colour: 0.75, fps: 18 }),
+      L("reelDamage", { dust: 0.45, hairs: 0.25, scratches: 0.35, blotch: 0.08, fps: 12 }),
+    ],
+  }),
+  preset({
+    id: "s8-regular-70s", name: "Regular 8 Family '72", family: "Super 8", aspect: 4 / 3,
+    blurb: "Grandparents' reel: orange cast, faded dyes, big blobby grain, flicker and burn marks.",
+    layers: [
+      L("gate", { weave: 0.7, flicker: 0.6, hotspot: 0.55, corner: 0.65, soft: 0.6, fps: 16 }),
+      L("emulsion", { exposure: 0.08, contrast: 0.95, toe: 0.68, shoulder: 0.74, sat: 0.8, xtalk: 0.02, cross: 0.4, warmth: 0.35, tint: 0.05, hlDesat: 0.3, fade: 0.2, shHue: 25, shAmt: 0.3, hiHue: 45, hiAmt: 0.4 }),
+      L("filmGrain", { amount: 1.4, size: 2.1, clump: 0.8, colour: 0.7, fps: 16 }),
+      L("reelDamage", { dust: 0.7, hairs: 0.4, scratches: 0.55, blotch: 0.25, fps: 12 }),
+      L("lightLeak", { hue: 18, intensity: 0.35, x: 0.0, y: 0.4 }),
+    ],
+  }),
+  preset({
+    id: "s8-orange-leak", name: "Super 8 Light Leak", family: "Super 8", aspect: 4 / 3,
+    blurb: "A cartridge that wasn't quite shut: flaring orange leaks and glow across the frame.",
+    layers: [
+      L("gate", { weave: 0.4, flicker: 0.35, hotspot: 0.4, corner: 0.4, soft: 0.4, fps: 18 }),
+      L("emulsion", { exposure: 0.1, contrast: 1.05, toe: 0.74, shoulder: 0.78, sat: 1.15, cross: 0.2, warmth: 0.15, hlDesat: 0.25, fade: 0.08, shHue: 215, shAmt: 0.2, hiHue: 38, hiAmt: 0.35 }),
+      L("filmGrain", { amount: 1.0, size: 1.7, clump: 0.7, colour: 0.7, fps: 18 }),
+      L("lightLeak", { hue: 15, intensity: 0.8, x: 0.95, y: 0.3 }),
+      L("lightLeak", { hue: 35, intensity: 0.45, x: 0.0, y: 0.8 }),
+      L("reelDamage", { dust: 0.4, hairs: 0.2, scratches: 0.3, blotch: 0.1, fps: 12 }),
+    ],
+  }),
+];
+
+export const extra = [...cinema, ...super8Stocks, ...camcorders, ...cine16, ...super8More, ...mediumFormat, ...rangefinder, ...ccd, ...lensLab, ...instantMore];
