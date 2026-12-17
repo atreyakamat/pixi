@@ -505,4 +505,67 @@ export const super8Stocks = [
   }),
 ];
 
-export const extra = [...cinema, ...super8Stocks, ...camcorders, ...cine16, ...super8More, ...mediumFormat, ...rangefinder, ...ccd, ...lensLab, ...instantMore];
+export const seasonal = [
+  preset({
+    id: "se-diwali", name: "Diwali Night", family: "Seasonal",
+    blurb: "Warm gold lamps against deep blue night: glowing highlights, soft sparkle, rich skin.",
+    layers: [
+      L("halation", { threshold: 0.5, amount: 0.9, radius: 26, tight: 0.35, green: 0.3, glow: 0.25 }),
+      L("emulsion", { exposure: -0.05, contrast: 1.12, toe: 0.74, shoulder: 0.82, sat: 1.2, cross: 0.1, warmth: 0.18, hlDesat: 0.25, fade: 0.04, shHue: 225, shAmt: 0.45, hiHue: 38, hiAmt: 0.5 }),
+      L("bloom", { threshold: 0.55, intensity: 0.8, radius: 24, warmth: 0.5 }),
+      L("flare", { x: 0.8, y: 0.2, intensity: 0.35, hue: 38, ghosts: 0.25, streakLen: 0.3, angle: 45 }),
+      L("filmGrain", { amount: 0.6, size: 1.3, clump: 0.55, colour: 0.7 }),
+    ],
+  }),
+  preset({
+    id: "se-monsoon", name: "Goa Monsoon", family: "Seasonal",
+    blurb: "Wet green and cool grey: lifted blacks, soft haze, muted skin and cold shadows.",
+    layers: [
+      L("diffuse", { radius: 7, amount: 0.3 }),
+      L("emulsion", { exposure: 0.1, contrast: 0.9, toe: 0.62, shoulder: 0.7, sat: 0.8, cross: -0.2, warmth: -0.15, tint: -0.12, hlDesat: 0.35, fade: 0.12, shHue: 175, shAmt: 0.35, hiHue: 120, hiAmt: 0.15 }),
+      L("filmGrain", { amount: 0.5, size: 1.2, clump: 0.5, colour: 0.6 }),
+      L("vignette", { amount: 0.25 }),
+    ],
+  }),
+  preset({
+    id: "se-golden-beach", name: "Golden Beach", family: "Seasonal",
+    blurb: "Late sun on sand: warm, glowing and a little faded, like a holiday print.",
+    layers: [
+      L("halation", { threshold: 0.68, amount: 0.4, radius: 20, tight: 0.45 }),
+      L("emulsion", { exposure: 0.12, contrast: 1.0, toe: 0.7, shoulder: 0.76, sat: 1.1, cross: 0.3, warmth: 0.3, hlDesat: 0.25, fade: 0.08, shHue: 215, shAmt: 0.2, hiHue: 42, hiAmt: 0.45 }),
+      L("bloom", { threshold: 0.6, intensity: 0.6, radius: 22, warmth: 0.4 }),
+      L("filmGrain", { amount: 0.5, size: 1.2, clump: 0.5, colour: 0.7 }),
+      L("vignette", { amount: 0.2 }),
+    ],
+  }),
+  preset({
+    id: "se-holi", name: "Holi Pop", family: "Seasonal",
+    blurb: "Vivid and joyful: bold saturation, clean contrast and a hint of glow.",
+    layers: [
+      L("emulsion", { exposure: 0.05, contrast: 1.15, toe: 0.78, shoulder: 0.8, sat: 1.6, xtalk: 0.05, cross: 0.1, warmth: 0.05, hlDesat: 0.15, fade: 0.0 }),
+      L("bloom", { threshold: 0.65, intensity: 0.45, radius: 18, warmth: 0.2 }),
+      L("filmGrain", { amount: 0.3, size: 1.0, clump: 0.4, colour: 0.6 }),
+    ],
+  }),
+  preset({
+    id: "se-winter", name: "Winter Haze", family: "Seasonal",
+    blurb: "Cold, pale morning: low contrast, blue shadows, soft glow on the whites.",
+    layers: [
+      L("diffuse", { radius: 8, amount: 0.3 }),
+      L("emulsion", { exposure: 0.18, contrast: 0.86, toe: 0.6, shoulder: 0.68, sat: 0.75, cross: -0.25, warmth: -0.25, hlDesat: 0.4, fade: 0.14, shHue: 215, shAmt: 0.4, hiHue: 200, hiAmt: 0.15 }),
+      L("filmGrain", { amount: 0.4, size: 1.1, clump: 0.45, colour: 0.5 }),
+    ],
+  }),
+  preset({
+    id: "se-sunset", name: "Sunset Boulevard", family: "Seasonal",
+    blurb: "Magenta sky, orange light: a pink-to-gold split that makes dusk feel cinematic.",
+    layers: [
+      L("halation", { threshold: 0.6, amount: 0.5, radius: 22, tight: 0.4, green: 0.15, glow: 0.2 }),
+      L("emulsion", { exposure: -0.03, contrast: 1.1, toe: 0.74, shoulder: 0.8, sat: 1.25, cross: 0.2, warmth: 0.2, tint: 0.12, hlDesat: 0.25, fade: 0.05, shHue: 300, shAmt: 0.4, hiHue: 35, hiAmt: 0.5 }),
+      L("bloom", { threshold: 0.6, intensity: 0.6, radius: 22, warmth: 0.4 }),
+      L("filmGrain", { amount: 0.5, size: 1.2, clump: 0.5, colour: 0.7 }),
+    ],
+  }),
+]
+
+export const extra = [...seasonal, ...cinema, ...super8Stocks, ...camcorders, ...cine16, ...super8More, ...mediumFormat, ...rangefinder, ...ccd, ...lensLab, ...instantMore];

@@ -264,6 +264,17 @@ export const LAYER_DEFS: Record<GpuLayerKind, LayerDef> = {
       c = floor(c*lv + 0.5)/lv;
     `,
   },
+  letterbox: {
+    label: "Letterbox",
+    params: [p("ratio", 2.39, 1.2, 3, 0.01, "Widescreen ratio"), p("soft", 0.0, 0, 1, 0.01, "Edge softness")],
+    body: /* glsl */ `
+      float aspect = u_res.x/u_res.y;
+      float vis = min(1.0, aspect / p_ratio);
+      float e = max(0.0005, p_soft*0.01);
+      float m = 1.0 - smoothstep(vis*0.5 - e, vis*0.5 + e, abs(uv.y - 0.5));
+      c *= m;
+    `,
+  },
   vignette: {
     label: "Vignette",
     params: [

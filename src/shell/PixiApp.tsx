@@ -168,6 +168,9 @@ export default function PixiApp() {
   const dr = useDraft();
   const [camId, setCamId] = useState(CAMERAS[0].preset.id);
   const [effects, setEffects] = useState<Set<EffectId>>(new Set());
+  /** The mixer: a second look blended over the first. */
+  const [mixId, setMixId] = useState<string | null>(null);
+  const [mixAmt, setMixAmt] = useState(0.5);
   const [stamp, setStamp] = useState("preset");
   const [brand, setBrand] = useState("All");
   const [shelf, setShelf] = useState(false);
@@ -232,6 +235,7 @@ export default function PixiApp() {
   const building = view === "builder" && dr.draft;
   const aspect = aspectId === "look" ? camDef.preset.aspect ?? 3 / 4 : ASPECTS.find((a) => a.id === aspectId)!.v;
 
+  const mixCam = useMemo(() => (mixId ? allCams.find((c) => c.preset.id === mixId) ?? null : null), [mixId, allCams]);
   const preset = useMemo(() => {
     if (building && dr.draft) return lookToPreset(dr.draft);
     const withFx = withEffects(withFilm(camDef.preset, film), { effects, stamp });
@@ -241,11 +245,11 @@ export default function PixiApp() {
     return { ...moded, overlays: [...base, ...frame, ...watermarkOverlays(wmId, camDef, wmText)] };
   }, [camDef, film, effects, stamp, mode, pro, focus, portraitBlur, wmId, wmText, frameId, building, dr.draft]);
 
-  const optsRef = useRef({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] as LayerSpec[] });
+  const optsRef = useRef<{ preset: typeof preset; intensity: number; mirror: boolean; lcd: LcdMode; aspect: number; zoom: number; lens: LayerSpec[]; mix?: { layers: LayerSpec[]; t: number } }>({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
-    viewRef.current = view; bootRef.current = boot; sheetRef.current = shelf || proSheet || vproSheet || !!restyleFor;
-    optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers };
+    viewRef.current = view; bootRef.current = boot; sheetRef.current = proSheet || vproSheet || !!restyleFor;
+    optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers, mix: mixCam && mixAmt > 0 ? { layers: mixCam.preset.layers, t: mixAmt } : undefined };
   });
 
   // Restore and persist simple settings. Reading localStorage must wait for mount so server and first client render match.
@@ -1340,6 +1344,25 @@ export default function PixiApp() {
               </section>
             ))}
             <section>
+              <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Mix with another look</h3>
+              <div className="flex gap-2 overflow-x-auto px-4 pb-1">
+                <button onClick={() => { tap(); setMixId(null); }} className={chip(!mixId)}>None</button>
+                {allCams.filter((c) => c.preset.id !== camId).map((c) => (
+                  <button key={c.preset.id} onClick={() => { tap(); setMixId(c.preset.id); }} className={chip(mixId === c.preset.id)}>{c.preset.name}</button>
+                ))}
+              </div>
+              {mixId && (
+                <div className="px-4 pt-3">
+                  <div className="flex items-baseline justify-between pb-1.5">
+                    <span className="text-[0.8125rem] text-white/55">{camDef.preset.name}</span>
+                    <span className="text-[0.8125rem] tabular-nums text-white/55">{Math.round(mixAmt * 100)}%</span>
+                    <span className="text-[0.8125rem] text-white/55">{mixCam?.preset.name}</span>
+                  </div>
+                  <input aria-label="Mix amount" type="range" min={0} max={1} step={0.01} value={mixAmt} onChange={(e) => setMixAmt(+e.target.value)} className="w-full accent-[var(--accent)]" />
+                </div>
+              )}
+            </section>
+            <section>
               <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Extra effects</h3>
               <div className="flex gap-2 overflow-x-auto px-4 pb-1">
                 {EFFECTS.filter((e) => e.id !== "frame").map((e) => (
@@ -1358,7 +1381,7 @@ export default function PixiApp() {
       </Sheet>
 
       <Sheet open={vproSheet} onClose={() => setVproSheet(false)} title="Video pro">
-        <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} />
+        <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} bars={effects.has("scope239")} onBars={(on) => setEffects((prev) => { const n = new Set(prev); if (on) n.add("scope239"); else n.delete("scope239"); return n; })} />
       </Sheet>
       <Restyle shot={restyleFor} cameras={allCams} quality={settings.quality} onClose={() => setRestyleFor(null)}
         onSave={async (r: RestyleResult) => { await addShot(r.blob, "photo", "jpg", { develop: false, orig: r.orig, meta: { camera: r.camera, look: r.look, film: r.film } }); setRestyleFor(null); say("Saved as a new photo"); }} />

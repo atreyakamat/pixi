@@ -24,6 +24,7 @@ export type GpuLayerKind =
   | "emulsion"
   | "halation"
   | "filmGrain"
+  | "letterbox"
   | "gate"
   | "reelDamage";
 

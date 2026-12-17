@@ -15,6 +15,7 @@ export const LAYER_HELP: Record<GpuLayerKind, { cat: Cat; title: string; help: s
   lightLeak: { cat: "Light", title: "Light leak", help: "Coloured light bleeding in from an edge." },
   flare: { cat: "Light", title: "Lens flare", help: "Streaks and ghosts from a bright source." },
   flash: { cat: "Light", title: "Direct flash", help: "Hot centre with dark falloff, like on-camera flash." },
+  letterbox: { cat: "Lens", title: "Letterbox", help: "Black bars top and bottom for a widescreen cinema frame." },
   vignette: { cat: "Light", title: "Vignette", help: "Darken the corners to pull the eye in." },
   chromatic: { cat: "Lens", title: "Colour fringe", help: "Red and blue edges separate, like a cheap lens." },
   blur: { cat: "Lens", title: "Blur", help: "Straight or edge-only blur, including motion direction." },

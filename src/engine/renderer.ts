@@ -18,6 +18,13 @@ void main(){
   outColor = vec4(texture(u_tex, uv).rgb, 1.0);
 }`;
 
+// Blends two finished looks (the mixer).
+const MIX_FRAG = `#version 300 es
+precision highp float;
+in vec2 v_uv; out vec4 outColor;
+uniform sampler2D u_a; uniform sampler2D u_b; uniform float u_t;
+void main(){ outColor = vec4(mix(texture(u_a, v_uv).rgb, texture(u_b, v_uv).rgb, u_t), 1.0); }`;
+
 // Mixes processed with base by intensity, then composites the CPU overlay on top.
 const COMPOSITE_FRAG = `#version 300 es
 precision highp float;
@@ -47,6 +54,8 @@ export interface RenderOptions {
   zoom?: number;
   /** Layers for the lens in front of the look, if one is fitted. */
   lens?: LayerSpec[];
+  /** Blend a second look in: its layers run on the same source and the two results are mixed by t (0..1). */
+  mix?: { layers: LayerSpec[]; t: number };
 }
 
 interface Target {
@@ -175,8 +184,8 @@ export class RetroRenderer {
     return l;
   }
 
-  private ensureTargets(w: number, h: number) {
-    if (this.w === w && this.h === h && this.targets.length === 3) return;
+  private ensureTargets(w: number, h: number, need = 3) {
+    if (this.w === w && this.h === h && this.targets.length >= need) return;
     const gl = this.gl;
     for (const t of this.targets) {
       gl.deleteTexture(t.tex);
@@ -188,7 +197,7 @@ export class RetroRenderer {
     const make = (float: boolean): boolean => {
       for (const t of this.targets) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
       this.targets = [];
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < need; i++) {
         const tex = this.makeTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex);
         if (float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -267,7 +276,7 @@ export class RetroRenderer {
     const gl = this.gl;
     const aspect = opts.aspect ?? opts.preset?.aspect ?? 3 / 4;
     const { w, h } = RetroRenderer.outputSize(aspect, opts.maxSide);
-    this.ensureTargets(w, h);
+    this.ensureTargets(w, h, opts.mix && opts.mix.t > 0.001 ? 5 : 3);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
 
@@ -295,23 +304,45 @@ export class RetroRenderer {
       layers.push({ kind: "chromatic", params: { amount: 0.12 } });
       overlays.push({ kind: "hud", variant: opts.lcd, color: "#ffffff" });
     }
-    let cur = this.targets[0];
-    let next = 1;
     const scale = Math.max(w, h) / REF_SIDE;
-    for (const layer of layers) {
-      if (layer.enabled === false) continue;
-      const prog = this.layerProgram(layer.kind);
-      gl.useProgram(prog.program);
+    // Runs a layer stack from the cropped source, ping-ponging between two targets.
+    const run = (stack: LayerSpec[], ping: [number, number]): Target => {
+      let cur = this.targets[0];
+      let next = ping[0];
+      for (const layer of stack) {
+        if (layer.enabled === false) continue;
+        const prog = this.layerProgram(layer.kind);
+        gl.useProgram(prog.program);
+        this.bindTex(0, cur.tex);
+        gl.uniform1i(this.u(prog, "u_tex"), 0);
+        gl.uniform2f(this.u(prog, "u_res"), w, h);
+        gl.uniform1f(this.u(prog, "u_time"), time);
+        gl.uniform1f(this.u(prog, "u_scale"), scale);
+        gl.uniform4fv(this.u(prog, "u_p"), this.packParams(layer));
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets[next].fbo);
+        this.draw();
+        cur = this.targets[next];
+        next = next === ping[0] ? ping[1] : ping[0];
+      }
+      return cur;
+    };
+    let cur = run(layers, [1, 2]);
+    if (opts.mix && opts.mix.t > 0.001 && this.targets.length >= 5) {
+      // The second look gets the same lens, then the two finished pictures are mixed.
+      const other = run([...(opts.lens ?? []), ...opts.mix.layers], [3, 4]);
+      const mp = this.program("mix", MIX_FRAG);
+      gl.useProgram(mp.program);
       this.bindTex(0, cur.tex);
-      gl.uniform1i(this.u(prog, "u_tex"), 0);
-      gl.uniform2f(this.u(prog, "u_res"), w, h);
-      gl.uniform1f(this.u(prog, "u_time"), time);
-      gl.uniform1f(this.u(prog, "u_scale"), scale);
-      gl.uniform4fv(this.u(prog, "u_p"), this.packParams(layer));
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets[next].fbo);
+      this.bindTex(1, other.tex);
+      gl.uniform1i(this.u(mp, "u_a"), 0);
+      gl.uniform1i(this.u(mp, "u_b"), 1);
+      gl.uniform1f(this.u(mp, "u_t"), Math.min(1, opts.mix.t));
+      // Write into a target that is neither input: if the first look ended in 1 the other ended in 3 or 4, so 2 is free,
+      // otherwise 1 is.
+      const dst = cur === this.targets[1] ? this.targets[2] : this.targets[1];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
       this.draw();
-      cur = this.targets[next];
-      next = next === 1 ? 2 : 1;
+      cur = dst;
     }
 
     // 3) overlays on a 2D canvas, refreshed when something visible changes
