@@ -51,3 +51,16 @@ input[type="text"]:focus-visible, input:not([type]):focus-visible, textarea:focu
 .t-caption2{ font-size: 0.6875rem;line-height: 1.18; font-weight: 500; letter-spacing: 0.01em; }
 
 /* Spacing is on an 8 pt grid (Tailwind's 2, 4, 6, 8…); screens use 16 pt side margins (px-4) and 24 pt between groups. */
+
+/* Smoothness: scrollers don't chain into the page behind them, and long tile grids skip work for what's off screen. */
+.overflow-y-auto, .overflow-x-auto, .overflow-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.tile-cv { content-visibility: auto; contain-intrinsic-size: auto 150px; }
+@media (hover: none) { button, [role="button"] { -webkit-touch-callout: none; } }
+
+/* Small controls keep their look but get a finger-sized hit area (about 44px tall) on touch screens. */
+@layer base {
+  @media (pointer: coarse) {
+    button, [role="switch"], [role="tab"] { position: relative; }
+    button::after, [role="switch"]::after, [role="tab"]::after { content: ""; position: absolute; inset: -6px 0; }
+  }
+}

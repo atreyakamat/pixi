@@ -18,6 +18,10 @@ export interface RollItem {
   geo?: { lat: number; lon: number };
   /** True once the file has also been written to the phone's gallery. */
   exported?: boolean;
+  /** The untouched frame (look and frame off), kept so a photo can be restyled later from the clean picture. */
+  orig?: Blob;
+  /** The film roll this shot was exposed on, while film-roll mode was on. */
+  roll?: string;
   /** Hearted in the viewer. Purely local — nothing is shared by liking a shot. */
   liked?: boolean;
 }

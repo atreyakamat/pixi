@@ -4,9 +4,12 @@ import { creative, instant, scan35, toyLens, vhs } from "./film";
 import { goldenHour } from "./golden";
 import { candyBar, flipPhone } from "./phones";
 import { lowRes } from "./lowres";
+import { extra } from "./extra";
 import { crtTv, disposable, fisheye, security, super8, webcam, y2k } from "./more";
 
-export const PRESETS: Preset[] = [
+import { modernise } from "./modern";
+
+export const PRESETS: Preset[] = ([
   ...goldenHour,
   ...dateStamp,
   ...blownOut,
@@ -28,7 +31,8 @@ export const PRESETS: Preset[] = [
   ...y2k,
   ...creative,
   ...lowRes,
-];
+  ...extra,
+] as Preset[]).map(modernise);
 
 export const FAMILIES = Array.from(new Set(PRESETS.map((p) => p.family)));
 

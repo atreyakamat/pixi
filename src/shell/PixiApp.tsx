@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RetroRenderer, type LcdMode } from "@/engine/renderer";
-import { BRANDS, CAMERAS, EFFECTS, STAMPS, cameraFromPreset, withEffects, withFilm, type EffectId } from "@/ui/cameras";
+import { BRANDS, CAMERAS, GROUPS, EFFECTS, STAMPS, cameraFromPreset, withEffects, withFilm, type EffectId } from "@/ui/cameras";
 import { Builder } from "@/ui/Builder";
 import { Gallery, type GalleryItem } from "@/ui/Gallery";
 import { FilmCarousel } from "@/ui/FilmCarousel";
@@ -30,6 +30,9 @@ import { Level } from "@/ui/Level";
 import { VideoMeters } from "@/ui/VideoMeters";
 import { VideoProSheet } from "@/ui/VideoProSheet";
 import { RES_LABEL, RES_SIDE, VIDEO_PRO_DEFAULT, loadVideoPro, saveVideoPro, type VideoPro } from "@/ui/videoPro";
+import { Restyle, type RestyleResult } from "@/ui/Restyle";
+import { doubleExposure } from "@/ui/compose";
+import { ROLL_SIZE, currentRollId, developRoll, exposeFrame, rollFull, useActiveRoll } from "@/ui/filmRoll";
 import { useBackButton } from "@/ui/back";
 import { backupVersion, isBackedUp, subscribeBackups, syncBackups } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
@@ -64,7 +67,7 @@ import { encodeTimelapse } from "@/ui/timelapse";
 
 type Shot = {
   id: string; url: string; kind: "photo" | "video"; ext: string; blob: Blob; created: number; exported?: boolean;
-  camera?: string; look?: string; film?: string; geo?: { lat: number; lon: number }; liked?: boolean;
+  camera?: string; look?: string; film?: string; geo?: { lat: number; lon: number }; liked?: boolean; roll?: string;
 };
 
 const ASPECTS = [
@@ -175,6 +178,8 @@ export default function PixiApp() {
   const setVpro = (p: VideoPro) => { setVproState(p); saveVideoPro(p); };
   /** While a video records the canvas is held at the chosen resolution instead of the adaptive preview size. */
   const videoSideRef = useRef(0);
+  const activeRoll = useActiveRoll();
+  const [restyleFor, setRestyleFor] = useState<Shot | null>(null);
   /** Flash, timer, aspect, grid, lenses: hidden until asked for. */
   const [controls, setControls] = useState(false);
   /** The viewfinder is showing a photo from the phone rather than the camera. */
@@ -239,7 +244,7 @@ export default function PixiApp() {
   const optsRef = useRef({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] as LayerSpec[] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
-    viewRef.current = view; bootRef.current = boot; sheetRef.current = shelf || proSheet || vproSheet;
+    viewRef.current = view; bootRef.current = boot; sheetRef.current = shelf || proSheet || vproSheet || !!restyleFor;
     optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers };
   });
 
@@ -401,6 +406,7 @@ export default function PixiApp() {
   const backRef = useRef<() => void>(() => {});
   useLayoutEffect(() => { backRef.current = () => {
     if (vproSheet) setVproSheet(false);
+    else if (restyleFor) setRestyleFor(null);
     else if (proSheet) setProSheet(false);
     else if (shelf) setShelf(false);
     else if (view !== "camera") { if (view === "builder") dr.open(null); setView("camera"); }
@@ -423,23 +429,23 @@ export default function PixiApp() {
     setBoot("ready"); void cam.start("environment");
   };
 
-  interface AddOpts { develop?: boolean; autoSave?: boolean; quiet?: boolean; id?: string }
+  interface AddOpts { roll?: string; develop?: boolean; autoSave?: boolean; quiet?: boolean; id?: string; orig?: Blob; meta?: { camera: string; look: string; film?: string } }
 
   const addShot = async (blob: Blob, kind: Shot["kind"], ext: string, o: AddOpts = {}): Promise<Shot> => {
     const created = nowMs();
     const thumb = kind === "photo" ? await makeThumb(blob) : undefined;
-    const camera = `${camDef.brand} ${camDef.model}`, look = camDef.preset.name, filmName = film?.name;
+    const camera = o.meta?.camera ?? `${camDef.brand} ${camDef.model}`, look = o.meta?.look ?? camDef.preset.name, filmName = o.meta ? o.meta.film : film?.name;
     const id = o.id ?? newShotId();
-    const item: Shot = { id, url: URL.createObjectURL(thumb ?? blob), kind, ext, blob, created, camera, look, film: filmName };
+    const item: Shot = { id, url: URL.createObjectURL(thumb ?? blob), kind, ext, blob, created, camera, look, film: filmName, roll: o.roll };
     setShots((s) => [item, ...s]);
-    if (kind === "photo" && o.develop !== false) {
+    if (kind === "photo" && o.develop !== false && !o.roll) {
       setSnap((n) => n + 1);
       if (settings.develop) { setDevDone(null); setDev({ id: item.id, url: item.url }); }
     }
     // Never let a slow GPS fix hold up the shutter: the shot lands now, the location tags on when it arrives.
     void lastFix().then((geo) => { if (geo) { setShots((s) => s.map((x) => (x.id === id ? { ...x, geo } : x))); void rollGeoTag(id, geo); } });
     const autoSave = o.autoSave ?? settings.saveMode === "auto";
-    const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName }, { autoSave, limit: settings.rollLimit });
+    const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName, orig: o.orig, roll: o.roll }, { autoSave, limit: settings.rollLimit });
     // Web only: ask the browser not to evict the roll when the device runs low on space. Asked once, after the first saved shot.
     if (r.stored && process.env.NEXT_PUBLIC_PIXI_TARGET === "web") {
       try { if (!localStorage.getItem("pixi:persist-asked")) { localStorage.setItem("pixi:persist-asked", "1"); void navigator.storage?.persist?.(); } } catch { /* private mode or blocked storage */ }
@@ -539,6 +545,30 @@ export default function PixiApp() {
     setDev(null); setDevDone(null);
   }, [dev, devDone, shots]);
 
+  // Switching cameras turns the viewfinder over like a card (edge-on, swap, turn back) instead of spinning the
+  // button. Each tap turns the opposite way, so the second tap undoes the first.
+  const [flipSide, setFlipSide] = useState(0);
+  const turning = useRef(false);
+  const turnCamera = async () => {
+    if (turning.current) return;
+    turning.current = true;
+    const dir = flipSide === 0 ? 1 : -1;
+    setFlipSide((v) => (v === 0 ? 1 : 0));
+    const el = canvasRef.current;
+    const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rot = (deg: number) => `perspective(900px) rotateY(${deg}deg) scale(${Math.abs(deg) > 0 ? 0.96 : 1})`;
+    try {
+      if (el && !calm) await el.animate([{ transform: rot(0), filter: "brightness(1)" }, { transform: rot(90 * dir), filter: "brightness(.55)" }], { duration: 170, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" }).finished.catch(() => {});
+      const sw = cam.live ? cam.flip() : startCamera(cam.facing === "user" ? "environment" : "user");
+      await Promise.race([sw, new Promise((r) => setTimeout(r, 2500))]);
+    } finally {
+      if (el && !calm) {
+        el.getAnimations().forEach((a) => a.cancel());
+        void el.animate([{ transform: rot(-90 * dir), filter: "brightness(.55)" }, { transform: rot(0), filter: "brightness(1)" }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" }).finished.catch(() => {});
+      }
+      turning.current = false;
+    }
+  };
   const startCamera = async (facing: "user" | "environment") => { const ok = await cam.start(facing); if (ok) { setError(""); setStill(false); } };
 
   const importFile = async (f: File | undefined) => {
@@ -582,6 +612,7 @@ export default function PixiApp() {
   };
 
   const takePhoto = async () => {
+    if (settings.filmRoll && rollFull(activeRoll)) { say("That roll is finished. Develop it in Roll to load a new one."); return; }
     const torchShot = flashOn && cam.facing === "environment" && cam.torchOk;
     if (flashOn && !torchShot) { setFlash(true); await sleep(380); }
     if (torchShot) { await cam.setTorch(true); await sleep(380); }
@@ -594,13 +625,17 @@ export default function PixiApp() {
     shutterFeel();
     setSnap((n) => n + 1);
     const quick = quickFrame(canvasRef.current);
-    if (quick && settings.develop) { setDevDone(null); setDev({ id, url: quick }); }
+    if (quick && settings.develop && !settings.filmRoll) { setDevDone(null); setDev({ id, url: quick }); }
     // Let the card paint before the full render takes the main thread; it is what the person sees.
     // rAF runs just before the paint; the timeout after it runs just after.
     await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(() => { shutterTimings(performance.now() - t0); r(); }, 0)));
     try {
       const blob = await rendererRef.current!.capture({ ...optsRef.current, maxSide: optsRef.current.preset.captureSide ?? 2048, date: new Date() }, performance.now() / 1000);
-      const p = addShot(blob, "photo", "jpg", { id, develop: !quick });
+      let orig: Blob | undefined;
+      if (settings.keepOriginals) { try { orig = await rendererRef.current!.capture({ ...optsRef.current, preset: null, maxSide: 2048, date: new Date() }, performance.now() / 1000); } catch { /* the photo matters more than its original */ } }
+      const rollId = settings.filmRoll ? currentRollId() : undefined;
+      if (rollId) exposeFrame();
+      const p = addShot(blob, "photo", "jpg", { id, develop: !quick, orig, roll: rollId });
       void p.then(() => shutterTimings(performance.now() - t0, performance.now() - t0));
     } finally {
       overrideRef.current = null; setBusy(""); setFlash(false);
@@ -745,6 +780,18 @@ export default function PixiApp() {
     setView("roll");
   };
 
+  const sealed = useMemo(() => new Set(activeRoll ? shots.filter((s) => s.roll === activeRoll.id).map((s) => s.id) : []), [activeRoll, shots]);
+  const developNow = () => { developRoll(); setBusy(""); say("Roll developed"); };
+
+  const blendShots = async (a: Shot, b: Shot) => {
+    setBusy("Blending…");
+    try {
+      const blob = await doubleExposure(a.blob, b.blob, settings.quality);
+      await addShot(blob, "photo", "jpg", { develop: false, meta: { camera: "Double exposure", look: "Double exposure" } });
+      say("Double exposure saved to your roll");
+    } catch { say("Pixi couldn't blend those two. Try different photos."); } finally { setBusy(""); }
+  };
+
   const sharePages = async (blobs: Blob[], extension: string) => {
     const r = await shareFiles(blobs, `pixi-${Date.now()}`, extension);
     // A closed share sheet is not a failure, and must not leave a message behind.
@@ -829,7 +876,7 @@ export default function PixiApp() {
   };
   const galleryItems: GalleryItem[] = useMemo(() => [
     ...myLooks.map((l) => ({ preset: lookToPreset(l), maker: "My Looks", mine: true })),
-    ...CAMERAS.map((c) => ({ preset: c.preset, maker: c.brand, mine: false })),
+    ...CAMERAS.map((c) => ({ preset: c.preset, maker: c.brand, mine: false, group: c.group })),
   ], [myLooks]);
 
   const isBuiltin = useCallback((id: string) => PRESETS.some((p) => p.id === id), []);
@@ -861,8 +908,8 @@ export default function PixiApp() {
   }, [profile.lookIds, camId, myLooks, favs, recentIds, galleryItems]);
 
   const cycle = <T,>(list: T[], cur: T, set: (v: T) => void) => set(list[(list.indexOf(cur) + 1) % list.length]);
-  const rows = (["Mine", "Digicam", "Special"] as const)
-    .map((row) => ({ row, items: allCams.filter((c) => c.row === row && (brand === "All" || c.brand === brand)) }))
+  const rows = (["My Looks", ...GROUPS] as string[])
+    .map((row) => ({ row, items: allCams.filter((c) => (c.row === "Mine" ? "My Looks" : c.group) === row && (brand === "All" || c.brand === brand || c.group === brand || (brand === "My Looks" && c.row === "Mine"))) }))
     .filter((r) => r.items.length);
   const carouselItems = useMemo(() => (["Mine", "Digicam", "Special"] as const).flatMap((r) => allCams.filter((c) => c.row === r)), [allCams]);
   const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
@@ -966,6 +1013,7 @@ export default function PixiApp() {
             </AnimatePresence>
 
             <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2">
+              {settings.filmRoll && !recording && <span className="lcd rounded-full bg-black/45 px-2.5 py-1 text-[0.6875rem] font-semibold text-white/85 backdrop-blur-md" aria-label={`Film roll, frame ${activeRoll?.n ?? 0} of ${ROLL_SIZE}`}>{activeRoll?.n ?? 0}/{ROLL_SIZE}</span>}
               <AnimatePresence mode="wait" initial={false}>
                 {recording ? (
                   <motion.span key="rec" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade}
@@ -1093,6 +1141,8 @@ export default function PixiApp() {
                 {last && dev?.id === last.id ? (
                   // The photo is still developing on its card; it lands here when it is done.
                   <motion.span key="waiting" className="h-[50px] w-[50px] rounded-[13px] bg-white/[0.06] hair" />
+                ) : last && sealed.has(last.id) ? (
+                  <motion.button key="sealed" onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll. The latest shot is sealed on the film roll." className="flex h-[50px] w-[50px] items-center justify-center rounded-[13px] bg-[#16120d] text-[0.5625rem] font-semibold uppercase text-white/40 hair">Sealed</motion.button>
                 ) : last ? (
                   <motion.button key={last.id} layoutId={`shot-${last.id}`} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={morph}
                     onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll" className="h-[50px] w-[50px] overflow-hidden rounded-[13px] hair">
@@ -1105,8 +1155,9 @@ export default function PixiApp() {
             </div>
             <Shutter video={isVideoMode} recording={recording} busy={!!busy} onPress={onShutter} />
             <div className="flex w-[52px] justify-end">
-              <motion.button whileTap={{ scale: 0.88, rotate: 180 }} transition={snappy}
-                onClick={() => { tap(); if (cam.live) void cam.flip(); else void startCamera(cam.facing === "user" ? "environment" : "user"); }}
+              <motion.button whileTap={{ scale: 0.9 }} animate={{ rotateY: flipSide * 180 }} transition={{ type: "spring", stiffness: 260, damping: 22 }}
+                style={{ transformPerspective: 400 }}
+                onClick={() => { tap(); void turnCamera(); }}
                 aria-label="Switch camera" className="flex h-[50px] w-[50px] items-center justify-center rounded-full bg-white/[0.09] text-white">
                 <I n="flip" className="h-[22px] w-[22px]" />
               </motion.button>
@@ -1139,7 +1190,7 @@ export default function PixiApp() {
                   onRestore={restoreShot}
                   onDrop={async (id) => { await trashDrop(id); setTrash(await trashAll()); }}
                   onEmptyBin={async () => { await trashEmpty(); setTrash([]); say("Bin emptied"); }}
-                  onClip={clipOk ? clipShot : undefined} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
+                  onClip={clipOk ? clipShot : undefined} onRestyle={setRestyleFor} onBlend={blendShots} sealed={sealed} rollCount={activeRoll ? { n: activeRoll.n, size: ROLL_SIZE } : null} onDevelop={developNow} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
               )}
               {view === "build" && (
                 <BuildStudio roll={shots} looks={galleryItems} recentLookIds={recentIds} settings={settings}
@@ -1232,13 +1283,13 @@ export default function PixiApp() {
         {shelfTab === "cams" && (
           <div className="space-y-5">
             <div className="flex gap-4 overflow-x-auto px-4 pb-1">
-              {["All", ...(myLooks.length ? ["My Looks"] : []), ...BRANDS].map((b) => (
+              {["All", ...(myLooks.length ? ["My Looks"] : []), ...GROUPS, ...BRANDS].map((b) => (
                 <button key={b} onClick={() => setBrand(b)} className={`shrink-0 whitespace-nowrap text-[0.8125rem] font-medium transition-colors ${brand === b ? "text-[var(--accent)]" : "text-white/45"}`}>{b}</button>
               ))}
             </div>
             {rows.map(({ row, items }) => (
               <section key={row}>
-                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{row === "Mine" ? "My Looks" : row}</h3>
+                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{row}</h3>
                 <div className="grid grid-cols-3 gap-2.5 px-4">
                   {items.map((c) => (
                     <button key={c.preset.id} onClick={() => { tap(); setCamId(c.preset.id); setShelf(false); }} className="text-center" title={c.preset.blurb}>
@@ -1309,6 +1360,8 @@ export default function PixiApp() {
       <Sheet open={vproSheet} onClose={() => setVproSheet(false)} title="Video pro">
         <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} />
       </Sheet>
+      <Restyle shot={restyleFor} cameras={allCams} quality={settings.quality} onClose={() => setRestyleFor(null)}
+        onSave={async (r: RestyleResult) => { await addShot(r.blob, "photo", "jpg", { develop: false, orig: r.orig, meta: { camera: r.camera, look: r.look, film: r.film } }); setRestyleFor(null); say("Saved as a new photo"); }} />
 
       <Sheet open={proSheet} onClose={() => setProSheet(false)} title="Manual controls">
         <div className="space-y-4 px-4">

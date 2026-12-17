@@ -33,7 +33,7 @@ function SiteQr({ size = 132 }: { size?: number }) {
   useEffect(() => {
     void QRCode.toDataURL(`${location.origin}/`, { margin: 1, width: size * 2, color: { dark: "#0b0a09", light: "#ffffff" } }).then(setSrc).catch(() => {});
   }, [size]);
-  // eslint-disable-next-line @next/next/no-img-element -- a data url
+   
   return src ? <img src={src} alt="QR code that opens Pixi on your phone" width={size} height={size} className="rounded-xl" /> : <div style={{ width: size, height: size }} className="rounded-xl bg-white/10" />;
 }
 

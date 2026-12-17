@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import { I } from "./icons";
 import { useObjectUrl, useObjectUrls } from "./useObjectUrl";
 import { fade, morph, press, snappy, tap } from "./motion";
-import { bytesLabel, copyText, shotMeta } from "./meta";
+import { bytesLabel, copyText, onThisDay, shotMeta } from "./meta";
+import { Sheet } from "./Sheet";
+import { PAPER, stickerSheets, type Paper, type StickerShape } from "./compose";
 import { Recap } from "./Recap";
 import { useBack } from "./back";
 
@@ -30,7 +32,7 @@ const dayOf = (t: number) => {
 
 export interface BinnedShot { id: string; kind: "photo" | "video"; blob: Blob; thumb?: Blob; created: number; binned: number }
 
-export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, backedUp, backupTick }: {
+export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, onRestyle, onBlend, sealed, rollCount, onDevelop, backedUp, backupTick }: {
   /** Web cloud backup: is this shot safely in the vault? `backupTick` changes when that answer might have. */
   backedUp?: (id: string) => boolean; backupTick?: number;
   shots: RollShot[]; trash: BinnedShot[];
@@ -43,6 +45,12 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   onClip?: (s: RollShot) => void;
   /** Hearts or un-hearts a shot. Local only — nothing about a like leaves the phone. */
   onLike: (s: RollShot) => void;
+  /** Opens the restyle sheet for a photo. */
+  onRestyle?: (s: RollShot) => void;
+  /** Lays two photos over each other as one double exposure. */
+  onBlend?: (a: RollShot, b: RollShot) => void;
+  /** Shots still sealed on the roll in the camera, and how far through that roll it is. */
+  sealed?: Set<string>; rollCount?: { n: number; size: number } | null; onDevelop?: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -56,6 +64,13 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   const [q, setQ] = useState("");
   const [chip, setChip] = useState("all");
   const [recap, setRecap] = useState(false);
+  const [print, setPrint] = useState(false);
+  const [paper, setPaper] = useState<Paper>("a4");
+  const [shape, setShape] = useState<StickerShape>("rounded");
+  const [cut, setCut] = useState(true);
+  const [making, setMaking] = useState(false);
+  const memories = useMemo(() => onThisDay(shots), [shots]);
+  useBack(print, () => setPrint(false));
   useBack(recap, () => setRecap(false));
   // Pinch to zoom in the viewer. While zoomed, one finger pans and the sideways swipe is paused.
   const [zs, setZs] = useState({ id: "", s: 1, x: 0, y: 0, live: false });
@@ -115,7 +130,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   }, [shots, q, chip]);
   const filtering = q.trim() !== "" || chip !== "all";
   /** What the viewer pages through: the filtered set, unless the open photo is outside it. */
-  const list = cur && !view.includes(cur) ? shots : view;
+  const list = (cur && !view.includes(cur) ? shots : view).filter((s) => !sealed?.has(s.id));
 
   // The grid holds small previews; the viewer loads the real photo only while it is open.
   const full = useObjectUrl(cur?.blob, cur?.id);
@@ -189,6 +204,33 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           </div>
         </div>
       )}
+      {rollCount && (
+        <section className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.07] p-3" aria-label="Film roll">
+          <div className="min-w-0">
+            <p className="text-[0.875rem] font-semibold">Film roll · {rollCount.n} of {rollCount.size} exposed</p>
+            <p className="text-[0.75rem] text-white/45">{rollCount.n >= rollCount.size ? "The roll is finished. Develop it to see your shots." : "Shots stay sealed until you develop the roll."}</p>
+          </div>
+          {onDevelop && rollCount.n > 0 && <button onClick={() => { tap(); onDevelop(); }} className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[0.8125rem] font-semibold text-black">Develop</button>}
+        </section>
+      )}
+      {memories.length > 0 && !picking && !filtering && (
+        <section className="px-4 pb-4" aria-label="On this day">
+          <h2 className="pb-2 text-[0.8125rem] font-semibold text-white/55">On this day</h2>
+          <div className="flex gap-3 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+            {memories.map((m) => (
+              <div key={m.year} className="shrink-0">
+                <div className="flex gap-1.5">
+                  {m.shots.slice(0, 4).map((s) => (
+                     
+                    <button key={s.id} onClick={() => { tap(); setOpen(s.id); }} aria-label={`Open photo from ${m.year}`} className="h-[84px] w-[64px] overflow-hidden rounded-xl bg-white/[0.07]"><img src={s.url} alt="" className="h-full w-full object-cover" /></button>
+                  ))}
+                </div>
+                <p className="pt-1 text-[0.6875rem] text-white/45">{new Date().getFullYear() - m.year} {new Date().getFullYear() - m.year === 1 ? "year" : "years"} ago</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {filtering && view.length === 0 && (
         <div className="px-8 py-16 text-center">
           <p className="text-[0.9375rem] text-white/55">Nothing matches.</p>
@@ -202,9 +244,11 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           <div className="grid grid-cols-3 gap-[3px]">
             {g.items.map((s, i) => (
               <motion.button key={s.id} layoutId={`shot-${s.id}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ opacity: { delay: Math.min(i, 9) * 0.02, duration: 0.25 }, layout: morph }}
-                onClick={() => (picking ? toggle(s.id) : (tap(), setOpen(s.id)))} aria-label={picking ? `Select ${s.kind}` : `Open ${s.kind} from ${g.day}`} aria-pressed={picking ? chosen.includes(s.id) : undefined}
+                onClick={() => (picking ? toggle(s.id) : sealed?.has(s.id) ? tap() : (tap(), setOpen(s.id)))} aria-label={picking ? `Select ${s.kind}` : `Open ${s.kind} from ${g.day}`} aria-pressed={picking ? chosen.includes(s.id) : undefined}
                 className="relative aspect-square overflow-hidden bg-white/[0.04]">
-                {s.kind === "photo"
+                {sealed?.has(s.id)
+                  ? <span aria-label="Sealed on the film roll" className="flex h-full w-full items-center justify-center bg-[#16120d] text-[0.6875rem] font-semibold uppercase tracking-wide text-white/35">Sealed</span>
+                  : s.kind === "photo"
                   ? <img src={s.url} alt="" className="h-full w-full object-cover" loading="lazy" />
                   : <video src={s.url} muted playsInline className="h-full w-full object-cover" />}
                 {s.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[0.6875rem] font-semibold drop-shadow">VIDEO</span>}
@@ -257,6 +301,13 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
         {picking && chosen.length > 0 && (
           <motion.div key="bar" initial={{ y: 70 }} animate={{ y: 0 }} exit={{ y: 70 }} transition={snappy}
             className="fixed inset-x-0 bottom-[66px] z-30 mx-auto flex w-full max-w-md gap-2 px-4 pb-2">
+            {onBlend && chosen.length === 2 && chosen.every((id) => shots.find((x) => x.id === id)?.kind === "photo") && (
+              <button aria-label="Blend as a double exposure" onClick={() => { const a = shots.find((x) => x.id === chosen[0]), b = shots.find((x) => x.id === chosen[1]); if (a && b) onBlend(a, b); stopPicking(); }}
+                className="h-[50px] rounded-2xl bg-white/[0.12] px-4 text-[0.875rem] font-semibold backdrop-blur">Blend</button>
+            )}
+            {chosen.some((id) => shots.find((x) => x.id === id)?.kind === "photo") && (
+              <button aria-label="Print as stickers" onClick={() => { tap(); setPrint(true); }} className="h-[50px] rounded-2xl bg-white/[0.12] px-4 text-[0.875rem] font-semibold backdrop-blur">Stickers</button>
+            )}
             <button onClick={() => { onMakeStrip(chosen); stopPicking(); }} className="flex-1 rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black shadow-[0_8px_30px_rgba(0,0,0,.7)]">
               Build with {chosen.length}
             </button>
@@ -334,6 +385,9 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
               <motion.button whileTap={press} transition={snappy} onClick={() => onSave(cur)} aria-label={cur.exported ? "Saved to your phone. Save again" : "Save to your phone"} className="flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3 py-3.5 text-[0.9375rem] font-semibold text-black">
                 <I n={cur.exported ? "check" : "save"} className="h-[18px] w-[18px] shrink-0" /> <span className="truncate">{cur.exported ? "Saved" : "Save"}</span>
               </motion.button>
+              {onRestyle && cur.kind === "photo" && (
+                <motion.button whileTap={press} transition={snappy} aria-label="Restyle this photo" title="Restyle" onClick={() => onRestyle(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="wand" className="h-[19px] w-[19px]" /></motion.button>
+              )}
               {onClip && cur.kind === "photo" && (
                 <motion.button whileTap={press} transition={snappy} aria-label="Make a develop clip" title="Develop clip" onClick={() => onClip(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="film" className="h-[19px] w-[19px]" /></motion.button>
               )}
@@ -344,7 +398,28 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           </motion.div>
         )}
       </AnimatePresence>
-      {recap && <Recap shots={shots} onClose={() => setRecap(false)} onExport={async (b, e) => { await onExportPages(b, e); setRecap(false); }} onShare={onSharePages} />}
+      <Sheet over open={print} onClose={() => setPrint(false)} title="Sticker sheet">
+        <div className="space-y-4 px-4">
+          <p className="text-[0.8125rem] text-white/55">{chosen.filter((id) => shots.find((x) => x.id === id)?.kind === "photo").length} photos, cut-ready at 300 dpi. Print at 100% with no scaling.</p>
+          <div className="flex gap-2" role="group" aria-label="Paper">
+            {(Object.keys(PAPER) as Paper[]).map((k) => <button key={k} aria-pressed={paper === k} onClick={() => setPaper(k)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${paper === k ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`}>{PAPER[k].label}</button>)}
+          </div>
+          <div className="flex gap-2" role="group" aria-label="Shape">
+            {([["rounded", "Rounded"], ["circle", "Circle"]] as const).map(([k, l]) => <button key={k} aria-pressed={shape === k} onClick={() => setShape(k)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${shape === k ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`}>{l}</button>)}
+            <button aria-pressed={cut} onClick={() => setCut(!cut)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${cut ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`}>Cut lines</button>
+          </div>
+          <button disabled={making} onClick={async () => {
+            setMaking(true);
+            try {
+              const blobs = chosen.map((id) => shots.find((x) => x.id === id)).filter((x): x is RollShot => !!x && x.kind === "photo").map((x) => x.blob);
+              const pages = await stickerSheets(blobs, { paper, shape, cutLine: cut });
+              setPrint(false); stopPicking();
+              await onSharePages(pages, "png");
+            } finally { setMaking(false); }
+          }} className="w-full rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-40">{making ? "Making sheets…" : "Make sticker sheets"}</button>
+        </div>
+      </Sheet>
+      {recap && <Recap shots={shots.filter((s) => !sealed?.has(s.id))} onClose={() => setRecap(false)} onExport={async (b, e) => { await onExportPages(b, e); setRecap(false); }} onShare={onSharePages} />}
     </>
   );
 }

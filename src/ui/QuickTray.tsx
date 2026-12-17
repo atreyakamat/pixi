@@ -1,5 +1,5 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- previews are data urls */
+ 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Preset } from "@/engine/types";

@@ -14,6 +14,9 @@ import { StudioSendPanel } from "./StudioSend";
 import { canPickFolder, loadSaveTarget, pickFolder, saveSaveTarget } from "./saveTarget";
 import { cameraState, locationState, micState, type PermState, requestLocation, requestMedia, settingsPath } from "./permissions";
 import { copyCameraInfo } from "./cameraDiag";
+import { buildReport, mailtoFor, SUPPORT_EMAIL } from "./report";
+import { shareText } from "./native";
+import { LANGS, setLang, useLang } from "./i18n";
 import type { RollShot } from "./Roll";
 import { bytesLabel, copyText, rollStats } from "./meta";
 import { askMotion } from "./Level";
@@ -25,9 +28,10 @@ import { rollImportMany } from "./roll";
 const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 
 export function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  const { t } = useLang();
   return (
     <section>
-      <h2 className="px-5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{title}</h2>
+      <h2 className="px-5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{t(title)}</h2>
       <div className="mx-4 divide-y divide-white/[0.06] overflow-hidden rounded-[18px] bg-white/[0.05]">{children}</div>
       {note && <p className="px-5 pt-2 text-[0.75rem] leading-relaxed text-white/35">{note}</p>}
     </section>
@@ -43,6 +47,42 @@ function PerfRows() {
       <Row label="Viewfinder" sub={`${r.fps} fps · median ${r.medianMs} ms${mark(r.medianMs, BUDGET.frameMs + 0.5)} · 95th ${r.p95Ms} ms · ${r.jank} stutters in ${r.frames} frames`} />
       <Row label="Shutter" sub={r.feedbackMs ? `On screen in ${r.feedbackMs} ms${mark(r.feedbackMs, BUDGET.feedbackMs)} · in your roll in ${r.savedMs || "–"} ms${mark(r.savedMs, BUDGET.savedMs)}` : "Take a photo to measure"} />
     </>
+  );
+}
+
+function ReportGroup({ say }: { say: (m: string) => void }) {
+  const [what, setWhat] = useState("");
+  const [cam, setCam] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const send = async (mail: boolean) => {
+    tap(); setBusy(true);
+    try {
+      const text = await buildReport(what, cam);
+      if (mail && SUPPORT_EMAIL) { window.location.href = mailtoFor(text); }
+      else {
+        const r = await shareText(text, "Pixi problem report");
+        say(r === "copied" ? "Report copied. Paste it into a message." : r === "failed" ? "Couldn't share it on this phone." : "Report ready to send");
+      }
+    } catch { say("Couldn't build the report."); }
+    setBusy(false);
+  };
+  return (
+    <Group title="Report a problem" note="Sends a short note about your phone and Pixi's settings, plus what you tell us. No photos, no location. You see it before it goes anywhere.">
+      <div className="px-4 py-3">
+        <textarea value={what} onChange={(e) => setWhat(e.target.value)} maxLength={600} aria-label="What went wrong" placeholder="What went wrong?"
+          className="h-24 w-full rounded-lg bg-black/40 p-2 text-[0.875rem] text-white/90 placeholder:text-white/35" />
+      </div>
+      <Row label="Include camera details" sub="Lens labels and zoom range">
+        <button role="switch" aria-checked={cam} aria-label="Include camera details" onClick={() => setCam(!cam)}
+          className={`h-7 w-12 shrink-0 rounded-full transition ${cam ? "bg-[#30d158]" : "bg-white/20"}`}>
+          <span className={`block h-6 w-6 rounded-full bg-white transition ${cam ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+        </button>
+      </Row>
+      <Row label="Send report" sub={SUPPORT_EMAIL ? "Share sheet or email" : "Opens your share sheet: WhatsApp, email, anything"}>
+        <button onClick={() => void send(false)} disabled={busy} className="shrink-0 rounded-full bg-white/[0.12] px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-50">{busy ? "Preparing…" : "Share"}</button>
+        {SUPPORT_EMAIL && <button onClick={() => void send(true)} disabled={busy} className="ml-2 shrink-0 rounded-full bg-white/[0.12] px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-50">Email</button>}
+      </Row>
+    </Group>
   );
 }
 
@@ -171,11 +211,12 @@ function PermissionsGroup() {
 }
 
 export function Row({ label, sub, children }: { label: string; sub?: string; children?: React.ReactNode }) {
+  const { t } = useLang();
   return (
     // Wraps at large text sizes: the control drops under its label instead of squeezing it.
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-4 py-3">
       <div className="min-w-[9.5rem] flex-1">
-        <div className="text-[0.9375rem]">{label}</div>
+        <div className="text-[0.9375rem]">{t(label)}</div>
         {sub && <div className="mt-0.5 text-[0.75rem] leading-snug text-white/40">{sub}</div>}
       </div>
       {children}
@@ -236,7 +277,7 @@ function VaultQr({ code }: { code: string }) {
   if (!url) return null;
   return (
     <div className="flex flex-col items-center gap-1.5">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      { }
       <img data-pixi="vault-qr" src={url} alt="QR code for your vault code" className="h-40 w-40 rounded-xl" />
       <p className="text-center text-[0.75rem] text-white/60">Same as the code: anyone who has this picture can open your vault. Screenshot it and keep it private.</p>
     </div>
@@ -364,6 +405,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
 }
 
 export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say, backCount = 0, roll = [] }:{ settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void; backCount?: number; roll?: RollShot[] }) {
+  const { lang } = useLang();
   const [use, setUse] = useState<{ count: number; bytes: number } | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   const [quota, setQuota] = useState<{ used: number; quota: number } | null>(null);
@@ -406,6 +448,12 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
 
       <div className="space-y-6">
         <StudioSendPanel say={say} />
+        <Group title="Language" note="Hindi and Marathi cover the main screens: tabs, modes and Settings headings. Longer explanations are still in English for now.">
+          <Row label="Language">
+            <Seg value={lang} onChange={(v) => setLang(v as typeof lang)} options={LANGS} />
+          </Row>
+        </Group>
+
         <Group title="Saving" note={settings.saveMode === "auto"
           ? "Every shot is kept in Pixi and copied to your phone's gallery straight away."
           : "Shots are kept in Pixi only. Open one from the Roll and tap Save when you want it on your phone."}>
@@ -439,6 +487,12 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
         <Group title="Feel">
           <Row label="Develop each shot" sub="The photo comes up slowly, the way an instant print does">
             <Toggle on={settings.develop} onChange={(v) => set("develop", v)} label="Develop each shot" />
+          </Row>
+          <Row label="Film roll" sub="Shoot 24 exposures, then develop them together. You can't peek at a shot until the roll is developed">
+            <Toggle on={settings.filmRoll} onChange={(v) => set("filmRoll", v)} label="Film roll" />
+          </Row>
+          <Row label="Keep clean originals" sub="Saves the untouched picture next to each photo so you can restyle it later. Uses more space">
+            <Toggle on={settings.keepOriginals} onChange={(v) => set("keepOriginals", v)} label="Keep clean originals" />
           </Row>
           <Row label="Level" sub="A line over the viewfinder that stays level with the horizon, and lights up when you are straight">
             <Toggle on={settings.level} onChange={async (v) => { if (v && !(await askMotion())) { say("Pixi can't read this phone's motion sensor, so the level can't work here."); return; } set("level", v); }} label="Level" />
@@ -475,6 +529,8 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
         {vaultAvailable() && <VaultGroup roll={roll} say={say} onRestored={onRestored} />}
 
         <CameraDiagGroup say={say} />
+
+        <ReportGroup say={say} />
 
         <Group title="Storage" note={`Pixi keeps your most recent ${settings.rollLimit} shots on this phone. Older ones drop off on their own.`}>
           <Row label="Your roll" sub={use ? `${use.count} ${use.count === 1 ? "shot" : "shots"} · ${mb(use.bytes)}` : "Measuring…"} />

@@ -23,9 +23,13 @@ export interface Settings {
   meter: boolean;
   /** A level line over the viewfinder that follows the horizon. */
   level: boolean;
+  /** Keep the untouched frame next to each photo so it can be restyled later. Uses more space. */
+  keepOriginals: boolean;
+  /** Shoot on a 24-exposure roll: shots stay sealed until the roll is developed. */
+  filmRoll: boolean;
 }
 
-export const DEFAULTS: Settings = { saveMode: "auto", format: "jpeg", quality: 0.92, haptics: true, develop: true, stripPair: false, rollLimit: 500, sound: true, advanced: false, meter: false, level: false, sign: false };
+export const DEFAULTS: Settings = { saveMode: "auto", format: "jpeg", quality: 0.92, haptics: true, develop: true, stripPair: false, rollLimit: 500, sound: true, advanced: false, meter: false, level: false, sign: false, keepOriginals: true, filmRoll: false };
 const KEY = "pixi:settings:v1";
 
 export function loadSettings(): Settings {
@@ -45,6 +49,8 @@ export function loadSettings(): Settings {
       advanced: v.advanced === true,
       meter: v.meter === true,
       level: v.level === true,
+      keepOriginals: v.keepOriginals !== false,
+      filmRoll: v.filmRoll === true,
       sign: v.sign === true,
     };
   } catch { return { ...DEFAULTS }; }

@@ -8,8 +8,9 @@ import { PHOTOS, photoUrl } from "@/landing/photos";
 import { I } from "./icons";
 import { press, smooth, snappy, tap } from "./motion";
 import { useBack } from "./back";
+import { GROUPS } from "./cameras";
 
-export interface GalleryItem { preset: Preset; maker: string; mine: boolean }
+export interface GalleryItem { preset: Preset; maker: string; mine: boolean; group?: string }
 
 function Tile({ it, sample, selected, fav, onPick, onFav, onEdit, onHold }: { it: GalleryItem; sample: number; selected: boolean; fav: boolean; onPick: () => void; onFav: () => void; onEdit?: () => void; onHold: (src: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -37,7 +38,7 @@ function Tile({ it, sample, selected, fav, onPick, onFav, onEdit, onHold }: { it
   }, [it.preset, sample]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="tile-cv relative">
       <motion.button whileTap={press} transition={snappy}
         onClick={() => { if (held.current) { held.current = false; return; } tap(); onPick(); }}
         onPointerDown={startHold} onPointerUp={stopHold} onPointerLeave={stopHold} onPointerCancel={stopHold} onPointerMove={stopHold}
@@ -81,15 +82,18 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
   useEffect(() => onSample(setSampleState), []);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("All");
+  const [group, setGroup] = useState("All");
   const [peek, setPeek] = useState<{ src: string; name: string; maker: string } | null>(null);
   useBack(peek !== null, () => setPeek(null));
   const makers = useMemo(() => ["All", ...(recentIds.length >= 3 ? ["Most used"] : []), "Favourites", ...(items.some((i) => i.mine) ? ["My Looks"] : []), ...Array.from(new Set(items.filter((i) => !i.mine).map((i) => i.maker)))], [items, recentIds.length]);
+  const groups = useMemo(() => ["All", ...GROUPS.filter((g) => items.some((i) => i.group === g))], [items]);
   const SPECIAL = ["All", "Most used", "Favourites", "My Looks"];
   let list = items.filter((i) => {
     if (tab === "Most used" && !recentIds.includes(i.preset.id)) return false;
     if (tab === "Favourites" && !favs.includes(i.preset.id)) return false;
     if (tab === "My Looks" && !i.mine) return false;
     if (!SPECIAL.includes(tab) && i.maker !== tab) return false;
+    if (group !== "All" && i.group !== group) return false;
     const s = q.trim().toLowerCase();
     return !s || i.preset.name.toLowerCase().includes(s) || i.preset.family.toLowerCase().includes(s) || i.preset.blurb.toLowerCase().includes(s);
   });
@@ -114,7 +118,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
       <div className="px-4 pb-3">
         <div className="flex items-center gap-2 rounded-xl bg-white/[0.08] px-3">
           <I n="search" className="h-[17px] w-[17px] shrink-0 text-white/40" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks" className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] outline-none placeholder:text-white/35" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks" aria-label="Search looks" className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] outline-none placeholder:text-white/35" />
           {q && <button onClick={() => setQ("")} aria-label="Clear search" className="text-white/40"><I n="close" className="h-4 w-4" /></button>}
         </div>
       </div>
@@ -131,9 +135,14 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
         </div>
       </div>
 
+      <div role="group" aria-label="Kind of camera" className="flex gap-2 overflow-x-auto px-4 pb-2" style={{ scrollbarWidth: "none" }}>
+        {groups.map((g) => (
+          <button key={g} aria-pressed={group === g} onClick={() => { tap(); setGroup(g); }} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-semibold transition-colors ${group === g ? "border-[var(--accent)] bg-[var(--accent)] text-black" : "border-white/15 text-white/70"}`}>{g}</button>
+        ))}
+      </div>
       <div className="flex gap-2 overflow-x-auto px-4 pb-4" style={{ scrollbarWidth: "none" }}>
         {makers.map((m) => (
-          <button key={m} onClick={() => { tap(); setTab(m); }} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${tab === m ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{m}</button>
+          <button key={m} aria-pressed={tab === m} onClick={() => { tap(); setTab(m); }} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${tab === m ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{m}</button>
         ))}
       </div>
 

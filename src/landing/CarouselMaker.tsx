@@ -290,7 +290,7 @@ export function CarouselMaker() {
                   {pics.map((p, i) => (
                     <button key={p.id} onClick={() => setPage(i)} aria-label={`Page ${i + 1}`}
                       className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg ${i === page ? "ring-2 ring-white" : "opacity-70"}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element -- a blob url, which next/image cannot take */}
+                      { }
                       <img src={p.url} alt="" className="h-full w-full object-cover" />
                     </button>
                   ))}
@@ -309,7 +309,7 @@ export function CarouselMaker() {
               {shelf.map((pr) => (
                 <button key={pr.id} onClick={() => chooseLook(pr.id)} aria-pressed={chosenLook === pr.id} aria-label={pr.name}
                   className={`relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white/[0.07] ${chosenLook === pr.id ? "ring-2 ring-white" : "opacity-80"}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a data url */}
+                  { }
                   {thumbs[pr.id] && <img src={thumbs[pr.id]} alt="" className="h-full w-full object-cover" />}
                 </button>
               ))}

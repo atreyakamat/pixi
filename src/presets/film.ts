@@ -23,8 +23,8 @@ export const scan35 = [
     family: "35mm Scan",
     blurb: "Red-magenta dusk cast, soft focus, lots of dust on the print.",
     layers: [
-      L("grade", { exposure: -0.05, contrast: 0.05, saturation: 0.05, temperature: 0.2, tint: -0.2, fade: 0.2 }),
-      L("channelMix", { rGain: 1.08, gGain: 0.94, bGain: 0.96 }),
+      L("grade", { exposure: -0.05, contrast: 0.05, saturation: -0.2, temperature: 0.1, tint: -0.14, fade: 0.2, skinProtect: 0.6 }),
+      L("channelMix", { rGain: 1.02, gGain: 0.96, bGain: 0.98 }),
       L("splitTone", { shadowHue: 340, shadowAmt: 0.4, highHue: 20, highAmt: 0.5 }),
       L("blur", { radius: 3, mode: 0 }),
       L("bloom", { threshold: 0.5, intensity: 0.7, radius: 20, warmth: 0.8 }),
@@ -238,9 +238,9 @@ export const toyLens = [
     blurb: "Plastic lens: soft edges, rainbow fringe, glowing yellow-green.",
     aspect: 1,
     layers: [
-      L("grade", { exposure: 0.05, contrast: 0.1, saturation: 0.35, temperature: 0.25, tint: 0.15 }),
+      L("grade", { exposure: 0.05, contrast: 0.1, saturation: 0.2, temperature: 0.15, tint: 0.08 }),
       L("splitTone", { shadowHue: 100, shadowAmt: 0.4, highHue: 55, highAmt: 0.5 }),
-      L("bloom", { threshold: 0.4, intensity: 1.0, radius: 34, warmth: 0.3 }),
+      L("bloom", { threshold: 0.5, intensity: 0.75, radius: 30, warmth: 0.25 }),
       L("chromatic", { amount: 0.9, lateral: 0.5 }),
       L("blur", { radius: 14, edgeOnly: 1, mode: 0 }),
       L("diffuse", { radius: 18, amount: 0.3 }),
