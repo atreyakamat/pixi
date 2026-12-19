@@ -102,9 +102,9 @@ await click(/^Home$/); await s(900);
 R.backHome = await until(async()=>/What are we making\?/.test(await text()));
 
 // Settings: performance numbers exist after shooting.
-await click(/^Looks$/); await s(900); await click(/^Settings$/); await s(900);
+await click(/^Looks$/); await s(900); await click(/^Settings$/);
+await until(()=>p.evaluate(()=>!!document.querySelector('button[aria-label="Look builder"]')));
 await p.screenshot({path:"/tmp/p-10-settings.png"});
-console.log("settings screen text:", (await text()).slice(0, 400).replace(/\n+/g, " | "));
 R.perf = await p.evaluate(()=>{ const t=document.body.innerText; return { viewfinder: /fps · median/.test(t), shutter: /On screen in \d+ ms/.test(t) }; });
 R.toggles = await p.evaluate(()=>["Shutter sound","Look builder","Frame meter","Haptics"].every(l=>document.querySelector(`button[aria-label="${l}"]`)));
 
