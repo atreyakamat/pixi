@@ -35,6 +35,8 @@ const PERMS: { key: PermKey; icon: "camera" | "mic" | "pin"; title: string; note
   { key: "loc", icon: "pin", title: "Location", note: "Tags each shot with roughly where it was taken. Never sent anywhere.", off: "Off. Shots won't carry a place." },
 ];
 
+const MEDIA: Record<"cam" | "mic", MediaStreamConstraints> = { cam: { video: true }, mic: { audio: true } };
+
 async function askMedia(constraints: MediaStreamConstraints): Promise<boolean> {
   try {
     const st = await navigator.mediaDevices.getUserMedia(constraints);
@@ -55,7 +57,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
 
   const askOne = async (k: PermKey) => {
     set(k, "asking");
-    const ok = k === "loc" ? await requestLocation() : await askMedia(k === "cam" ? { video: true } : { audio: true });
+    const ok = k === "loc" ? await requestLocation() : await askMedia(MEDIA[k]);
     set(k, ok ? "done" : "denied");
     return ok;
   };
