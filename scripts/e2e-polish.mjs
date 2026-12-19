@@ -10,15 +10,23 @@ const click=(re)=>p.evaluate(x=>{const r=new RegExp(x,"i");const el=[...document
 const text=()=>p.evaluate(()=>document.body.innerText);
 const R={};
 
-// Fresh install: onboarding is two screens.
+// Fresh install: the promise, the showcase, then one screen per permission, then where photos go.
 await p.goto("http://localhost:3111",{waitUntil:"domcontentloaded"}); await s(4500);
 R.onboard1 = /Free\. On-device\./.test(await text());
 await p.screenshot({path:"/tmp/p-1-onboard.png"});
 await click(/^Continue$/); await s(900);
-R.onboard2 = /first photo/i.test(await text()) && await has(/^Allow camera$/);
+R.onboard2 = /many films/i.test(await text());
+await click(/^Continue$/); await s(900);
+R.onboardCamera = await has(/^Allow camera$/);
 await p.screenshot({path:"/tmp/p-2-onboard.png"});
-await click(/^Allow camera$/); await s(5500);
-R.onboardDone = !(/first photo/i.test(await text()));
+await click(/^Allow camera$/);
+for (let i=0;i<40 && !(await has(/^Allow microphone$/));i++) await s(250);
+R.onboardMic = await has(/^Allow microphone$/);
+await click(/^Skip, silent videos$/); await s(900);
+await click(/^Skip, no location tag$/); await s(900);
+R.onboardSave = await has(/^Use my gallery$/);
+await click(/^Use my gallery$/); await s(5500);
+R.onboardDone = !(/Where photos go/.test(await text())) && !(await has(/^Use my gallery$/));
 
 // Camera: controls hidden until asked for.
 R.controlsHidden = !(await has(/^Flash:/));

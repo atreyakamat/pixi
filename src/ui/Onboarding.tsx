@@ -100,7 +100,9 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
               <p className="t-body mt-4 max-w-[18rem] text-white/50">
                 {cam === "denied"
                   ? "The camera is blocked. Open your phone's Settings, then Apps, Pixi, Permissions, and allow Camera. Then tap Try again."
-                  : "For the viewfinder. Nothing it sees is uploaded, and Pixi has no way to send it anywhere."}
+                  : process.env.NEXT_PUBLIC_PIXI_TARGET === "web"
+                    ? "For the viewfinder. Nothing it sees is uploaded unless you turn on Cloud backup later."
+                    : "For the viewfinder. Nothing it sees is uploaded, and Pixi has no way to send it anywhere."}
               </p>
             </Screen>
           )}

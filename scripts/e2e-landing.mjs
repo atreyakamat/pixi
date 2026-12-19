@@ -22,9 +22,9 @@ for (const [name,w,h] of [["phone",390,844],["desktop",1440,900]]) {
   await p.screenshot({path:`/tmp/l-${name}-hero.png`});
   await p.evaluate(()=>document.querySelector('button[aria-label="Take a photo in the demo"]').click()); await s(1500);
   r.printAppears = await p.evaluate(()=>!!document.querySelector('img[alt="The photo you just took, developing"]')?.src.startsWith("data:image/jpeg"));
-  // scroll through so the in-view animations and the showcase run
-  const H=await p.evaluate(()=>document.documentElement.scrollHeight);
-  for (let y=0;y<H;y+=Math.round(h*0.7)){ await p.evaluate((y)=>scrollTo(0,y),y); await s(700); }
+  // scroll through so the in-view animations and the showcase run. Half a screen at a time with a pause long enough
+  // for slow software GL (CI) to paint, and the height re-read each step since sections grow as they load.
+  for (let y=0;y<await p.evaluate(()=>document.documentElement.scrollHeight);y+=Math.round(h*0.5)){ await p.evaluate((y)=>scrollTo(0,y),y); await s(1200); }
   await s(9000);
   r.showcase = await p.evaluate(()=>[...document.querySelectorAll("figure canvas")].map(c=>{ const g=c.getContext("2d"); const dt=g.getImageData(0,0,c.width,c.height).data; const seen=new Set(); for(let i=0;i<dt.length;i+=4*503) seen.add((dt[i]>>4)+","+(dt[i+1]>>4)+","+(dt[i+2]>>4)); return seen.size; }));
   r.links = await p.evaluate(()=>({ app:[...document.querySelectorAll('a[href="/app/"]')].length, privacy:[...document.querySelectorAll('a[href="/privacy/"]')].length }));
