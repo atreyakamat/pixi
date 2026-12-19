@@ -55,7 +55,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
 
   const askOne = async (k: PermKey) => {
     set(k, "asking");
-    const ok = k === "cam" ? await askMedia({ video: true }) : k === "mic" ? await askMedia({ audio: true }) : await requestLocation();
+    const ok = k === "loc" ? await requestLocation() : await askMedia(k === "cam" ? { video: true } : { audio: true });
     set(k, ok ? "done" : "denied");
     return ok;
   };
@@ -118,16 +118,14 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                   return (
                     <motion.li key={p.key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: 0.05 * n }}>
                       <button onClick={() => { tap(); if (st !== "done" && !asking) void askOne(p.key); }} disabled={asking || st === "asking"}
-                        aria-label={`${p.title}: ${st === "done" ? "allowed" : st === "denied" ? "off" : "not asked yet"}`}
+                        aria-label={`${p.title}: ${STATE_WORD[st]}`}
                         className="flex w-full items-center gap-3 rounded-2xl bg-[var(--hw-chip)] px-4 py-3.5 hw-edge">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.07]"><I n={p.icon} className="h-5 w-5" w={1.7} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[0.9375rem] font-semibold">{p.title}</span>
                           <span className="block text-[0.75rem] leading-snug text-white/50">{st === "denied" ? p.off : p.note}</span>
                         </span>
-                        <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${st === "done" ? "bg-[var(--accent)] text-black" : st === "asking" ? "bg-white/10" : "hw-edge"}`}>
-                          {st === "done" ? <I n="check" className="h-4 w-4" w={2.4} /> : st === "asking" ? <span className="h-2 w-2 animate-pulse rounded-full bg-white/70" /> : st === "denied" ? <I n="close" className="h-3.5 w-3.5 text-white/40" w={2} /> : null}
-                        </span>
+                        <StateDot st={st} />
                       </button>
                     </motion.li>
                   );
@@ -176,6 +174,15 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       </div>
     </motion.div>
   );
+}
+
+const STATE_WORD: Record<Ask, string> = { done: "allowed", denied: "off", asking: "asking", idle: "not asked yet" };
+
+/** The tick, the pulse or the cross at the end of a permission row. */
+function StateDot({ st }: { st: Ask }) {
+  if (st === "done") return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-black"><I n="check" className="h-4 w-4" w={2.4} /></span>;
+  if (st === "asking") return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10"><span className="h-2 w-2 animate-pulse rounded-full bg-white/70" /></span>;
+  return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hw-edge">{st === "denied" && <I n="close" className="h-3.5 w-3.5 text-white/40" w={2} />}</span>;
 }
 
 const SHOWCASE: { label: string; film: string | null }[] = [
