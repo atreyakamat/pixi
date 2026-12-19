@@ -20,10 +20,10 @@ await p.screenshot({path:"/tmp/p-2-onboard.png"});
 await click(/^Allow camera$/); await s(5500);
 R.onboardDone = !(/first photo/i.test(await text()));
 
-// Camera: full screen, no tab bar; the trick panel is hidden until asked for.
-R.fullScreen = await p.evaluate(()=>!document.querySelector('nav[aria-label="Main"]'));
+// Camera: controls hidden until asked for.
 R.controlsHidden = !(await has(/^Flash:/));
 await p.screenshot({path:"/tmp/p-3-camera.png"});
+R.fullScreen = await p.evaluate(()=>!document.querySelector('nav[aria-label="Main"]')); // the camera has no tab bar
 await click(/Show camera controls/); await s(800);
 R.controlsShown = await has(/^Flash:/) && await has(/^Timer:/);
 await p.screenshot({path:"/tmp/p-4-controls.png"});
