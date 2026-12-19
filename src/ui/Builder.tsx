@@ -186,7 +186,7 @@ export function Builder({ draft, saved, templates, commit, undo, redo, canUndo, 
 
       <AnimatePresence>
         {guide && (
-          <motion.div key="guide" className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="How looks work"
+          <motion.div key="guide" className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="How looks work"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} onClick={() => setGuide(false)}>
             <motion.div initial={{ y: 40, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={sheetT}
               className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-[26px] bg-[#131316] p-5 safe-b" onClick={(e) => e.stopPropagation()}>

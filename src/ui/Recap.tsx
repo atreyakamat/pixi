@@ -84,7 +84,7 @@ export function Recap({ shots, onClose, onExport, onShare }: {
         <div className="flex justify-center gap-2" role="group" aria-label="Period">
           {(["year", "all"] as const).map((r) => (
             <button key={r} onClick={() => { tap(); setRange(r); }} aria-pressed={range === r}
-              className={`rounded-full px-4 py-2 text-[0.8125rem] font-medium ${range === r ? "bg-white text-black" : "bg-white/[0.08] text-white/75"}`}>{r === "year" ? `${year}` : "All time"}</button>
+              className={`rounded-full px-4 py-2 text-[0.8125rem] font-medium ${range === r ? "bg-[var(--accent)] text-black" : "bg-[var(--hw-chip)] text-white/75 hw-edge"}`}>{r === "year" ? `${year}` : "All time"}</button>
           ))}
         </div>
         <div className="flex gap-2">

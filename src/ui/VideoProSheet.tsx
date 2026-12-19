@@ -1,7 +1,7 @@
 "use client";
 import { ANGLES, FPS_CHOICES, RES_LABEL, VIDEO_PRO_DEFAULT, shutterLabel, type ProCaps, type VideoPro, type VideoRes } from "./videoPro";
+import { chip } from "./hw";
 
-const chip = (on: boolean) => `shrink-0 rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
 
 function Row({ label, value, children }: { label: string; value?: string; children: React.ReactNode }) {
   return (

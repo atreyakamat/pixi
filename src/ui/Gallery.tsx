@@ -60,10 +60,10 @@ function Tile({ it, sample, selected, fav, onPick, onFav, onEdit, onHold }: { it
       <div className="absolute right-1.5 top-1.5 flex gap-1">
         {onEdit && (
           <motion.button whileTap={press} transition={snappy} aria-label={`Edit ${it.preset.name}`} onClick={() => { tap(); onEdit(); }}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white/90 backdrop-blur-md"><I n="pencil" className="h-[15px] w-[15px]" /></motion.button>
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--hw-veil)] text-white/90"><I n="pencil" className="h-[15px] w-[15px]" /></motion.button>
         )}
         <motion.button whileTap={press} transition={snappy} aria-label={fav ? "Remove from favourites" : "Add to favourites"} aria-pressed={fav} onClick={() => { tap(); onFav(); }}
-          className={`flex h-8 w-8 items-center justify-center rounded-full bg-black/40 backdrop-blur-md ${fav ? "text-[var(--accent)]" : "text-white/70"}`}>
+          className={`flex h-8 w-8 items-center justify-center rounded-full bg-[var(--hw-veil)] ${fav ? "text-[var(--accent)]" : "text-white/70"}`}>
           <I n="star" className="h-[15px] w-[15px]" w={fav ? 2.6 : 1.7} />
         </motion.button>
       </div>
@@ -142,7 +142,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
       </div>
       <div className="flex gap-2 overflow-x-auto px-4 pb-4" style={{ scrollbarWidth: "none" }}>
         {makers.map((m) => (
-          <button key={m} aria-pressed={tab === m} onClick={() => { tap(); setTab(m); }} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${tab === m ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`}>{m}</button>
+          <button key={m} aria-pressed={tab === m} onClick={() => { tap(); setTab(m); }} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${tab === m ? "bg-[var(--hw-chip)] text-[var(--accent)] shadow-[inset_0_0_0_1.5px_var(--accent)]" : "bg-[var(--hw-chip)] text-white/70 hw-edge"}`}>{m}</button>
         ))}
       </div>
 
@@ -161,7 +161,7 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
       <AnimatePresence>
         {peek && (
           <motion.div key="peek" role="dialog" aria-label={`${peek.name} preview`}
-            className="fixed inset-0 z-[65] flex flex-col items-center justify-center bg-black/92 px-6 backdrop-blur-sm"
+            className="fixed inset-0 z-[65] flex flex-col items-center justify-center bg-black/95 px-6"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
             onClick={() => setPeek(null)}>
             <motion.img src={peek.src} alt="" initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} transition={smooth}
