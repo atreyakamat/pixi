@@ -19,6 +19,11 @@ type Ask = "idle" | "asking" | "denied" | "done";
  * Every ask says what it is for before the system prompt appears, and every one can be skipped — a
  * refused permission costs one feature, never the app.
  */
+// The browser version has opt-in Cloud backup; the Android app has no way to upload at all. Each says what is true for it.
+const CAMERA_NOTE = process.env.NEXT_PUBLIC_PIXI_TARGET === "web"
+  ? "For the viewfinder. Nothing it sees is uploaded unless you turn on Cloud backup later."
+  : "For the viewfinder. Nothing it sees is uploaded, and Pixi has no way to send it anywhere.";
+
 export function Onboarding({ onFinish }: { onFinish: () => void }) {
   const [i, setI] = useState(0);
   const [cam, setCam] = useState<Ask>("idle");
@@ -100,9 +105,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
               <p className="t-body mt-4 max-w-[18rem] text-white/50">
                 {cam === "denied"
                   ? "The camera is blocked. Open your phone's Settings, then Apps, Pixi, Permissions, and allow Camera. Then tap Try again."
-                  : process.env.NEXT_PUBLIC_PIXI_TARGET === "web"
-                    ? "For the viewfinder. Nothing it sees is uploaded unless you turn on Cloud backup later."
-                    : "For the viewfinder. Nothing it sees is uploaded, and Pixi has no way to send it anywhere."}
+                  : CAMERA_NOTE}
               </p>
             </Screen>
           )}
