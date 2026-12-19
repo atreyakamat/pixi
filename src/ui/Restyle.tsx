@@ -7,10 +7,10 @@ import { FILMS, type FilmStock } from "@/presets/films";
 import { rollGet } from "./roll";
 import type { RollShot } from "./Roll";
 import type { Preset } from "@/engine/types";
+import { chip } from "./hw";
 
 export interface RestyleResult { blob: Blob; camera: string; look: string; film?: string; orig?: Blob }
 
-const chip = (on: boolean) => `shrink-0 rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
 
 function draw(c: HTMLCanvasElement | null, bmp: ImageBitmap) {
   if (!c) return;

@@ -558,7 +558,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
       </div>
 
       {confirm && (
-        <div role="dialog" aria-modal="true" aria-label="Empty the roll" className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm" onClick={() => setConfirm(false)}>
+        <div role="dialog" aria-modal="true" aria-label="Empty the roll" className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-6" onClick={() => setConfirm(false)}>
           <div className="w-full max-w-[300px] rounded-[22px] bg-[#1c1c1f] p-5 text-center" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-[1.0625rem] font-semibold">Empty the roll?</h3>
             <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-white/50">This removes every shot Pixi is holding on this phone. Anything already saved to your gallery stays there.</p>

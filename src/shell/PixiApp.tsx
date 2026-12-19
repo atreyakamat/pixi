@@ -12,7 +12,7 @@ import { makeThumb, markExported, rollAdd, rollAll, rollDelete, rollGeoTag, roll
 import { lastFix } from "@/ui/permissions";
 import { ShareSheet } from "@/ui/ShareSheet";
 import { AnimatePresence, motion } from "framer-motion";
-import { I, type IconName } from "@/ui/icons";
+import { I } from "@/ui/icons";
 import { Splash } from "@/ui/Splash";
 import { Onboarding } from "@/ui/Onboarding";
 import { Shutter } from "@/ui/Shutter";
@@ -52,7 +52,10 @@ import { FrameMeter } from "@/ui/FrameMeter";
 import { applySystemTextSize } from "@/ui/textSize";
 import { FILMS } from "@/presets/films";
 import { useDraft } from "@/ui/useDraft";
-import { QuickToggle, QuickTray } from "@/ui/QuickTray";
+import { QuickTray } from "@/ui/QuickTray";
+import { CameraTopBar } from "@/ui/CameraTopBar";
+import { TrickPanel } from "@/ui/TrickPanel";
+import { chip, knob, pill, seg } from "@/ui/hw";
 import { SystemCamera } from "@/ui/SystemCamera";
 import { loadFavs, loadLooks, lookToPreset, newId, persistFavs, persistLooks, presetToLook, type SavedLook } from "@/ui/store";
 import { PRESETS } from "@/presets";
@@ -64,7 +67,8 @@ import { CameraIcon } from "@/ui/CameraIcon";
 import { sampleScene } from "@/ui/sampleScene";
 import { onSample, samplePhoto } from "@/ui/samplePhoto";
 import { useCamera } from "@/ui/useCamera";
-import { PRO_CONTROLS, PRO_DEFAULT, applyMode, type ModeId, type ProState } from "@/ui/modes";
+import { MODES, PRO_CONTROLS, PRO_DEFAULT, applyMode, type ModeId, type ProState } from "@/ui/modes";
+import { useLang } from "@/ui/i18n";
 import { WATERMARKS, watermarkOverlays, type WatermarkId } from "@/ui/watermarks";
 import { encodeTimelapse } from "@/ui/timelapse";
 
@@ -90,6 +94,13 @@ const GRIDS = [
   { id: "diag", label: "Grid diagonal" },
 ];
 const TIMERS = [0, 3, 5, 10];
+/** "3:4" for a look's own shape, so the readout names the frame you will get. */
+const RATIOS: [number, number][] = [[3, 4], [1, 1], [4, 3], [9, 16], [16, 9], [4, 5], [5, 4], [2, 3], [3, 2], [2.39, 1]];
+const ratioLabel = (v: number) => {
+  let best = RATIOS[0], d = Infinity;
+  for (const r of RATIOS) { const e = Math.abs(r[0] / r[1] - v); if (e < d) { d = e; best = r; } }
+  return d < 0.02 ? `${best[0]}:${best[1]}` : v.toFixed(2);
+};
 /** Frames the booth can shoot straight into. Every one of these holds four photos. */
 const BOOTH_FRAMES: [string, string][] = [["st-classic", "Strip"], ["st-grid", "2×2"], ["st-film", "Film"], ["st-theater", "Ticket"]];
 const TL_INTERVALS = [1, 2, 5, 10, 30];
@@ -139,6 +150,7 @@ function GridOverlay({ id }: { id: string }) {
 }
 
 export default function PixiApp() {
+  const { t: tr } = useLang();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<RetroRenderer | null>(null);
@@ -186,11 +198,11 @@ export default function PixiApp() {
   const videoSideRef = useRef(0);
   const activeRoll = useActiveRoll();
   const [restyleFor, setRestyleFor] = useState<Shot | null>(null);
-  /** Flash, timer, aspect, grid, lenses: hidden until asked for. */
-  const [controls, setControls] = useState(false);
+  /** The trick panel: flash, timer, aspect, grid, level, lenses, strength. Hidden until asked for. */
+  const [tricks, setTricks] = useState(false);
   /** The viewfinder is showing a photo from the phone rather than the camera. */
   const [still, setStill] = useState(false);
-  const pullRef = useRef<number | null>(null);
+  const swipeRef = useRef<number | null>(null);
   const [frameId, setFrameId] = useState<"auto" | "none" | "polaroid" | "thin" | "rounded" | "film">("auto");
   const [boothLayout, setBoothLayout] = useState("st-classic");
   const [boothStep, setBoothStep] = useState(0);
@@ -290,7 +302,9 @@ export default function PixiApp() {
     const el = slotRef.current;
     if (!el) return;
     const calc = () => {
-      const W = el.clientWidth - 16, H = el.clientHeight - 16;
+      const cs = getComputedStyle(el);
+      const W = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const H = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       if (W <= 0 || H <= 0) return;
       let w = W, h = W / aspect;
       if (h > H) { h = H; w = H * aspect; }
@@ -416,6 +430,7 @@ export default function PixiApp() {
     else if (restyleFor) setRestyleFor(null);
     else if (proSheet) setProSheet(false);
     else if (shelf) setShelf(false);
+    else if (tricks) setTricks(false);
     else if (view !== "camera") { if (view === "builder") dr.open(null); setView("camera"); }
     else void import("@capacitor/app").then(({ App }) => App.minimizeApp());
   }; });
@@ -919,12 +934,21 @@ export default function PixiApp() {
     .map((row) => ({ row, items: allCams.filter((c) => (c.row === "Mine" ? "My Looks" : c.group) === row && (brand === "All" || c.brand === brand || c.group === brand || (brand === "My Looks" && c.row === "Mine"))) }))
     .filter((r) => r.items.length);
   const carouselItems = useMemo(() => (["Mine", "Digicam", "Special"] as const).flatMap((r) => allCams.filter((c) => c.row === r)), [allCams]);
-  const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
-  const seg = (on: boolean) => `shrink-0 rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/70"}`;
   const mmss = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
   const isVideoMode = mode === "video" || mode === "timelapse";
   const last = shots[0];
   const aspectLabel = ASPECTS.find((a) => a.id === aspectId)!.label;
+  // The LCD readout: what the camera is doing right now, in the fewest characters.
+  const filmLeft = ROLL_SIZE - (activeRoll?.n ?? 0);
+  const readout = recording ? (mode === "timelapse" ? `${tlCount} FRAMES` : mmss)
+    : boothStep ? `${boothStep} OF 4`
+      : settings.filmRoll ? `${filmLeft} LEFT`
+        : `${tr(MODES.find((m) => m.id === mode)?.label ?? "Photo").toUpperCase()} ${aspectId === "look" ? ratioLabel(aspect) : aspectLabel}${zoom > 1.05 ? ` ${Math.round(zoom * 10) / 10}×` : ""}`;
+  const readoutLabel = recording ? (mode === "timelapse" ? `Recording, ${tlCount} frames` : `Recording, ${mmss}`)
+    : boothStep ? `Booth, shot ${boothStep} of 4`
+      : settings.filmRoll ? `Film roll, frame ${activeRoll?.n ?? 0} of ${ROLL_SIZE}` : undefined;
+  const busyCam = recording || !!busy || boothStep > 0;
+  const modeHint = mode === "portrait" || mode === "night" || mode === "timelapse" || mode === "booth" || mode === "pro" || (mode === "video" && !recording);
 
   return (
     <main className="fixed inset-0 mx-auto flex w-full max-w-md flex-col overflow-hidden bg-black text-white">
@@ -932,62 +956,12 @@ export default function PixiApp() {
       <AnimatePresence>{boot === "onboard" && <Onboarding key="ob" onFinish={finishOnboard} />}</AnimatePresence>
 
       {view === "camera" && (
-        // The camera keeps out of the way: what is switched on shows as a quiet badge, and every
-        // control lives one tap (or one pull down on this bar) away.
-        <header className="safe-t relative z-20 shrink-0"
-          onPointerDown={(e) => { pullRef.current = e.clientY; }}
-          onPointerUp={(e) => { if (pullRef.current !== null && e.clientY - pullRef.current > 24) { tap(); setControls(true); } pullRef.current = null; }}>
-          <div className="flex h-11 items-center justify-between px-4">
-            <div className="flex min-w-[88px] items-center gap-1.5">
-              {flashOn && <span className="flex h-6 items-center rounded-full bg-[var(--accent)] px-2 text-black"><I n="bolt" className="h-3.5 w-3.5" w={2} /></span>}
-              {timerSec > 0 && <span className="t-caption2 flex h-6 items-center gap-1 rounded-full bg-white/10 px-2 font-semibold tabular-nums"><I n="timer" className="h-3.5 w-3.5" w={2} />{timerSec}s</span>}
-              {gridId !== "off" && <span className="flex h-6 items-center rounded-full bg-white/10 px-2"><I n="grid" className="h-3.5 w-3.5" w={2} /></span>}
-            </div>
-            <motion.button whileTap={press} transition={snappy} aria-label={controls ? "Hide camera controls" : "Show camera controls"} aria-expanded={controls}
-              onClick={() => { tap(); setControls((c) => !c); }}
-              className="flex h-11 w-11 items-center justify-center text-white/70">
-              <motion.span animate={{ rotate: controls ? 180 : 0 }} transition={snappy}><I n="chevD" className="h-5 w-5" w={2} /></motion.span>
-            </motion.button>
-            <div className="flex min-w-[88px] justify-end">
-              {settings.meter ? <span className="t-caption2 text-white/40">meter on</span> : null}
-            </div>
-          </div>
-          <AnimatePresence initial={false}>
-            {controls && (
-              <motion.div key="controls" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={smooth} className="overflow-hidden">
-                <div className="flex items-start justify-around px-2 pb-2">
-                  {([
-                    ["Flash", "bolt", flashOn, () => setFlashOn(!flashOn), flashOn ? "On" : "Off"],
-                    ["Timer", "timer", timerSec > 0, () => cycle(TIMERS, timerSec, setTimerSec), timerSec > 0 ? `${timerSec}s` : "Off"],
-                    ["Aspect", "ratio", aspectId !== "look", () => !recording && cycle(ASPECTS.map((a) => a.id), aspectId, setAspectId), aspectId === "look" ? "Look" : aspectLabel],
-                    ["Grid", "grid", gridId !== "off", () => cycle(GRIDS.map((g) => g.id), gridId, setGridId), gridId === "off" ? "Off" : "On"],
-                    ["Film", "sliders", false, () => { setShelfTab("style"); setShelf(true); }, "Edit"],
-                  ] as [string, IconName, boolean, () => void, string][]).map(([label, icon, on, act, note]) => (
-                    <motion.button key={label} aria-label={`${label}: ${note}`} aria-pressed={on} whileTap={press} transition={snappy}
-                      onClick={() => { tap(); act(); }}
-                      className="flex w-14 flex-col items-center gap-1">
-                      <span className={`flex h-11 w-11 items-center justify-center rounded-full ${on ? "bg-[var(--accent)] text-black" : "bg-white/[0.09] text-white"}`}><I n={icon} className="h-5 w-5" w={1.8} /></span>
-                      <span className="t-caption2 text-white/55">{note}</span>
-                    </motion.button>
-                  ))}
-                </div>
-                {cam.live && (
-                  <div className="flex justify-center pb-2">
-                    <div className="flex items-center gap-0.5 rounded-full bg-white/[0.07] p-1">
-                      {cam.lenses.map((l) => (
-                        <button key={l.id} onClick={() => { tap(); void cam.useLens(l.id); }} className={`t-caption1 rounded-full px-3 py-1.5 font-semibold transition-colors ${cam.lensId === l.id ? "bg-white/15 text-[var(--accent)]" : "text-white/75"}`}>{l.label}</button>
-                      ))}
-                      <span className="mx-0.5 h-3.5 w-px bg-white/15" />
-                      {[1, 2, 3].map((z) => (
-                        <button key={z} onClick={() => { tap(); setZoom(z); }} className={`t-caption1 rounded-full px-3 py-1.5 font-semibold tabular-nums transition-colors ${Math.abs(zoom - z) < 0.15 ? "bg-white/15 text-[var(--accent)]" : "text-white/75"}`}>{z}×</button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </header>
+        // Full-screen camera: the picture takes everything between a slim top bar and the shutter.
+        // What is switched on shows on the amber readout; every other setting is in the trick panel.
+        <CameraTopBar onLooks={() => { setTricks(false); setView("looks"); }} disabled={busyCam}
+          flashOn={flashOn} onFlash={() => setFlashOn(!flashOn)}
+          readout={readout} readoutLabel={readoutLabel} rec={recording} timerSec={timerSec}
+          tricksOpen={tricks} onTricks={() => setTricks((v) => !v)} />
       )}
 
       {view === "builder" && (
@@ -998,15 +972,15 @@ export default function PixiApp() {
         </header>
       )}
 
-      <div ref={slotRef} className={`relative flex min-h-0 items-center justify-center ${view === "camera" ? "mx-3 mt-1 flex-1" : view === "builder" ? "mx-3 h-[30dvh] shrink-0" : "hidden"}`}>
-        <div className="relative overflow-hidden rounded-[22px] bg-[#0c0c0e] transition-[width,height] duration-300 ease-out" style={{ width: fit.w, height: fit.h }}>
+      <div ref={slotRef} className={`relative flex min-h-0 items-center justify-center ${view === "camera" ? "flex-1" : view === "builder" ? "mx-3 h-[30dvh] shrink-0 p-2" : "hidden"}`}>
+        <div className={`relative overflow-hidden bg-[#0c0c0e] transition-[width,height] duration-300 ease-out ${view === "camera" ? "" : "rounded-[22px]"}`} style={{ width: fit.w, height: fit.h }}>
           <div className="relative h-full w-full touch-none"
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <canvas ref={canvasRef} role="img" aria-label="Live camera preview" className="gpu absolute inset-0 block h-full w-full" />
             <GridOverlay id={gridId} />
             <VideoMeters source={canvasRef} histo={vpro.histo && mode === "video"} zebra={vpro.zebra && mode === "video"} active={view === "camera"} />
             {settings.level && view === "camera" && <Level />}
-            <span className="pointer-events-none absolute inset-0 rounded-[22px] hair" />
+            {view !== "camera" && <span className="pointer-events-none absolute inset-0 rounded-[22px] hair" />}
 
             {ring && <div key={ring.k} className="pointer-events-none absolute h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-[var(--accent)] motion-safe:animate-ping" style={{ left: `${ring.x}%`, top: `${ring.y}%` }} />}
             {snap > 0 && <motion.div key={snap} className="pointer-events-none absolute inset-0 bg-white" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 0.32, ease: "easeOut" }} />}
@@ -1019,29 +993,11 @@ export default function PixiApp() {
               )}
             </AnimatePresence>
 
-            <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2">
-              {settings.filmRoll && !recording && <span className="lcd rounded-full bg-black/45 px-2.5 py-1 text-[0.6875rem] font-semibold text-white/85 backdrop-blur-md" aria-label={`Film roll, frame ${activeRoll?.n ?? 0} of ${ROLL_SIZE}`}>{activeRoll?.n ?? 0}/{ROLL_SIZE}</span>}
-              <AnimatePresence mode="wait" initial={false}>
-                {recording ? (
-                  <motion.span key="rec" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade}
-                    className="lcd flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[0.6875rem] font-semibold backdrop-blur-md">
-                    <motion.span animate={{ opacity: [1, 0.25, 1] }} transition={{ duration: 1.4, repeat: Infinity }} className="h-[7px] w-[7px] rounded-full bg-[#ff3b30]" />
-                    {mode === "timelapse" ? `${tlCount} FRAMES` : mmss}
-                  </motion.span>
-                ) : boothStep || aspectId !== "look" ? (
-                  <motion.span key={`idle${boothStep}`} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade}
-                    className="lcd rounded-full bg-black/40 px-2.5 py-1 text-[0.6875rem] font-semibold text-white/85 backdrop-blur-md">
-                    {boothStep ? `${boothStep} OF 4` : aspectLabel}
-                  </motion.span>
-                ) : null}
-              </AnimatePresence>
-            </div>
-
             <AnimatePresence>
               {busy && (
                 <motion.div key="busy" role="status" aria-live="polite" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 backdrop-blur-[2px]">
-                  <span className="rounded-full bg-black/70 px-4 py-2 text-[0.8125rem] font-medium">{busy}</span>
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55">
+                  <span className={`${pill} hw-lcd px-4 py-2 text-[0.75rem] font-semibold`}>{busy.toUpperCase()}</span>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1053,14 +1009,14 @@ export default function PixiApp() {
             {lens !== "none" && cam.live && !busy && (
               <button onClick={() => { tap(); setShelfTab("lens"); setShelf(true); }} onPointerDown={(e) => e.stopPropagation()}
                 aria-label={`${lensById(lens).name} lens fitted. Change it`}
-                className="t-footnote absolute right-3 top-3 whitespace-nowrap rounded-full bg-black/55 px-3 py-1.5 font-medium backdrop-blur-md">
+                className={`t-footnote absolute right-3 top-3 whitespace-nowrap px-3 py-1.5 font-medium ${pill}`}>
                 {lensById(lens).name} lens
               </button>
             )}
 
             {still && !cam.live && (
               <button onClick={() => { tap(); void startCamera(cam.facing); }} onPointerDown={(e) => e.stopPropagation()}
-                data-pixi="still-pill" className="t-footnote absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-3.5 py-1.5 font-medium backdrop-blur-md">
+                data-pixi="still-pill" className={`t-footnote absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap px-3.5 py-1.5 font-medium ${pill}`}>
                 Photo from your phone · <span className="text-[var(--accent)]">Back to camera</span>
               </button>
             )}
@@ -1068,17 +1024,17 @@ export default function PixiApp() {
             {!cam.live && !still && !(error || cam.error) && boot === "ready" && (
               <motion.button whileTap={press} transition={snappy} onClick={() => { void startCamera(cam.facing); }}
                 className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/40">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-black"><I n="camera" className="h-7 w-7" /></span>
+                <span className={`${knob(true)} h-14 w-14`}><I n="camera" className="h-7 w-7" /></span>
                 <span className="text-[0.8125rem] font-medium">Tap to start the camera</span>
               </motion.button>
             )}
 
             {(error || cam.error) && (
-              <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-black/80 p-3.5 text-center backdrop-blur-xl" onPointerDown={(e) => e.stopPropagation()}>
+              <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-[var(--hw-sheet)] p-3.5 text-center hw-edge" onPointerDown={(e) => e.stopPropagation()}>
                 <p className="text-[0.8125rem] leading-snug text-white/85">{error || cam.error}</p>
                 <div className="mt-3 flex justify-center gap-2">
-                  <button onClick={() => { setError(""); cam.setError(""); void startCamera(cam.facing); }} className="rounded-full bg-white px-4 py-1.5 text-[0.8125rem] font-semibold text-black">Try again</button>
-                  <label className="cursor-pointer rounded-full bg-white/12 px-4 py-1.5 text-[0.8125rem] font-medium">Import a photo<input type="file" accept="image/*" hidden onChange={(e) => importFile(e.target.files?.[0])} /></label>
+                  <button onClick={() => { setError(""); cam.setError(""); void startCamera(cam.facing); }} className="rounded-full bg-[var(--accent)] px-4 py-1.5 text-[0.8125rem] font-semibold text-black">Try again</button>
+                  <label className="cursor-pointer rounded-full bg-[var(--hw-chip)] px-4 py-1.5 text-[0.8125rem] font-medium hw-edge">Import a photo<input type="file" accept="image/*" hidden onChange={(e) => importFile(e.target.files?.[0])} /></label>
                 </div>
               </div>
             )}
@@ -1095,14 +1051,18 @@ export default function PixiApp() {
       </div>
 
       {view === "camera" && (
-        <div className="shrink-0">
-          <div className="pt-2.5"><CameraCarousel items={carouselItems} value={camId} onPick={setCamId} /></div>
+        <div className="relative z-20 shrink-0 safe-b">
+          {/* A tap or a swipe up on the handle brings up the trick panel. The top bar has the same button for keyboards. */}
+          <button aria-hidden tabIndex={-1} onClick={() => { tap(); setTricks(true); }}
+            onPointerDown={(e) => { swipeRef.current = e.clientY; }}
+            onPointerUp={(e) => { if (swipeRef.current !== null && swipeRef.current - e.clientY > 24) setTricks(true); swipeRef.current = null; }}
+            className="mx-auto flex h-6 w-20 touch-none items-center justify-center">
+            <span className="h-[5px] w-9 rounded-full bg-white/30" />
+          </button>
 
-          <div className="mt-2 flex items-center gap-2 px-4">
-            <div className="flex w-[116px] justify-start">
-              {cam.backCount === 1 && cam.facing === "environment" && !still && !recording && !busy && boothStep === 0 && <SystemCamera onPhoto={(f) => void importFile(f)} />}
-            </div>
-          <button onClick={() => { setShelfTab("cams"); setShelf(true); }} className="flex min-w-0 flex-1 flex-col items-center">
+          <CameraCarousel items={carouselItems} value={camId} onPick={setCamId} />
+
+          <button onClick={() => { tap(); setShelfTab("cams"); setShelf(true); }} className="mx-auto mt-1 flex max-w-[80%] flex-col items-center">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={camDef.preset.id} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={fade} className="max-w-full truncate text-[0.9375rem] font-semibold tracking-[-0.01em]">
                 {camDef.preset.name}
@@ -1112,12 +1072,9 @@ export default function PixiApp() {
               {camDef.brand} {camDef.model}{film ? ` · ${film.name}` : ""}
             </span>
           </button>
-            <div className="flex w-[116px] justify-end">
-              {!recording && !busy && boothStep === 0 && <QuickToggle onOpen={() => setQuick(true)} />}
-            </div>
-          </div>
 
-          <div className="flex h-7 items-center justify-center px-6">
+          {modeHint && (
+            <div className="flex h-8 items-center justify-center px-6">
             {mode === "portrait" && (
               <label className="flex w-full max-w-[260px] items-center gap-3 text-[0.6875rem] text-white/50">
                 <span>Blur</span>
@@ -1138,25 +1095,26 @@ export default function PixiApp() {
             )}
             {mode === "pro" && <button onClick={() => setProSheet(true)} className={seg(false)}>Manual controls</button>}
             {mode === "video" && !recording && <button onClick={() => setVproSheet(true)} className={seg(false)}>Video pro · {RES_LABEL[vpro.res]} {vpro.fps}</button>}
-          </div>
+            </div>
+          )}
 
-          <ModeDial mode={mode} onChange={setMode} disabled={recording || !!busy || boothStep > 0} />
+          <ModeDial mode={mode} onChange={setMode} disabled={busyCam} />
 
-          <div className="flex items-center justify-between px-9 pb-1.5 pt-1.5">
+          <div className="relative z-[27] flex items-center justify-between px-8 pb-2 pt-1.5">
             <div className="flex w-[52px] justify-start">
               <AnimatePresence mode="popLayout" initial={false}>
                 {last && dev?.id === last.id ? (
                   // The photo is still developing on its card; it lands here when it is done.
-                  <motion.span key="waiting" className="h-[50px] w-[50px] rounded-[13px] bg-white/[0.06] hair" />
+                  <motion.span key="waiting" className="h-[52px] w-[52px] rounded-[14px] bg-[var(--hw-chip)] hw-edge" />
                 ) : last && sealed.has(last.id) ? (
-                  <motion.button key="sealed" onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll. The latest shot is sealed on the film roll." className="flex h-[50px] w-[50px] items-center justify-center rounded-[13px] bg-[#16120d] text-[0.5625rem] font-semibold uppercase text-white/40 hair">Sealed</motion.button>
+                  <motion.button key="sealed" onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll. The latest shot is sealed on the film roll." className="hw-lcd flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-[#16120d] text-[0.5625rem] font-semibold uppercase hw-edge">Sealed</motion.button>
                 ) : last ? (
                   <motion.button key={last.id} layoutId={`shot-${last.id}`} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={morph}
-                    onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll" className="h-[50px] w-[50px] overflow-hidden rounded-[13px] hair">
+                    onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll" className="h-[52px] w-[52px] overflow-hidden rounded-[14px] border-2 border-white/85">
                     {last.kind === "photo" ? <img src={last.url} alt="" className="h-full w-full object-cover" /> : <video src={last.url} muted className="h-full w-full object-cover" />}
                   </motion.button>
                 ) : (
-                  <motion.span key="empty" exit={{ opacity: 0 }} className="h-[50px] w-[50px] rounded-[13px] bg-white/[0.04] hair" />
+                  <motion.span key="empty" exit={{ opacity: 0 }} className="h-[52px] w-[52px] rounded-[14px] bg-[var(--hw-chip)] hw-edge" />
                 )}
               </AnimatePresence>
             </div>
@@ -1165,11 +1123,36 @@ export default function PixiApp() {
               <motion.button whileTap={{ scale: 0.9 }} animate={{ rotateY: flipSide * 180 }} transition={{ type: "spring", stiffness: 260, damping: 22 }}
                 style={{ transformPerspective: 400 }}
                 onClick={() => { tap(); void turnCamera(); }}
-                aria-label="Switch camera" className="flex h-[50px] w-[50px] items-center justify-center rounded-full bg-white/[0.09] text-white">
+                aria-label="Switch camera" className={`${knob()} h-[52px] w-[52px]`}>
                 <I n="flip" className="h-[22px] w-[22px]" />
               </motion.button>
             </div>
           </div>
+
+          <TrickPanel open={tricks} onClose={() => setTricks(false)}
+            tricks={[
+              { id: "flash", label: "Flash", icon: "bolt", on: flashOn, note: flashOn ? "On" : "Off", act: () => setFlashOn(!flashOn) },
+              { id: "timer", label: "Timer", icon: "timer", on: timerSec > 0, note: timerSec > 0 ? `${timerSec}s` : "Off", act: () => cycle(TIMERS, timerSec, setTimerSec) },
+              { id: "aspect", label: "Aspect", icon: "ratio", on: aspectId !== "look", note: aspectId === "look" ? "Auto" : aspectLabel, act: () => cycle(ASPECTS.map((a) => a.id), aspectId, setAspectId), disabled: recording },
+              { id: "grid", label: "Grid", icon: "grid", on: gridId !== "off", note: gridId === "off" ? "Off" : GRIDS.find((g) => g.id === gridId)!.label.replace("Grid ", ""), act: () => cycle(GRIDS.map((g) => g.id), gridId, setGridId) },
+              { id: "level", label: "Level", icon: "level", on: settings.level, note: settings.level ? "On" : "Off", act: () => setSettings({ ...settings, level: !settings.level }) },
+            ]}
+            lenses={cam.live && cam.lenses.length > 1 ? { items: cam.lenses, value: cam.lensId, onPick: (id) => void cam.useLens(id) } : undefined}
+            zoom={zoom} onZoom={cam.live ? setZoom : undefined}
+            intensity={intensity} onIntensity={setIntensity}
+            links={[
+              { label: "Quick looks", icon: "looks", act: () => { setTricks(false); setQuick(true); } },
+              { label: "Film", icon: "film", act: () => { setTricks(false); setShelfTab("film"); setShelf(true); } },
+              { label: "Style", icon: "wand", act: () => { setTricks(false); setShelfTab("style"); setShelf(true); } },
+              { label: "Lens", icon: "camera", act: () => { setTricks(false); setShelfTab("lens"); setShelf(true); } },
+            ]}
+            extra={<>
+              {cam.backCount === 1 && cam.facing === "environment" && !still && !busyCam && <SystemCamera onPhoto={(f) => { setTricks(false); void importFile(f); }} />}
+              <label className={`${chip(false)} flex cursor-pointer items-center gap-1.5`}>
+                <I n="image" className="h-[15px] w-[15px]" />Import a photo
+                <input type="file" accept="image/*" hidden onChange={(e) => { setTricks(false); void importFile(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+            </>} />
         </div>
       )}
 
@@ -1247,20 +1230,22 @@ export default function PixiApp() {
       <AnimatePresence>
         {toast && (
           <motion.div key={toast.k} role="status" initial={{ y: 14, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 8, opacity: 0 }} transition={snappy}
-            className="fixed inset-x-0 bottom-[86px] z-[70] mx-auto flex w-fit max-w-[88%] items-center gap-2.5 rounded-full bg-white/95 py-2 pl-4 pr-2 text-[0.8125rem] font-semibold text-black shadow-xl backdrop-blur">
+            className={`fixed inset-x-0 ${view === "camera" ? "bottom-[calc(env(safe-area-inset-bottom)+112px)]" : "bottom-[86px]"} z-[70] mx-auto flex w-fit max-w-[88%] items-center gap-2.5 rounded-full bg-[var(--hw-sheet)] py-2 pl-4 pr-2 text-[0.8125rem] font-semibold text-[var(--foreground)] shadow-xl hw-edge`}>
             <span className="min-w-0 break-words">{toast.msg}</span>
             {toast.act
-              ? <button onClick={() => { const a = toast.act!; setToast(); a.run(); }} className="shrink-0 rounded-full bg-black px-3 py-1.5 text-[0.75rem] font-semibold text-white">{toast.act.label}</button>
+              ? <button onClick={() => { const a = toast.act!; setToast(); a.run(); }} className="shrink-0 rounded-full bg-[var(--accent)] px-3 py-1.5 text-[0.75rem] font-semibold text-black">{toast.act.label}</button>
               : <span className="w-2" />}
           </motion.div>
         )}
       </AnimatePresence>
 
-      <Nav view={view} disabled={recording || !!busy || boothStep > 0}
-        onChange={(v) => { if (v === "looks" && view === "builder") return; setView(v); }} />
+      {view !== "camera" && (
+        <Nav view={view} disabled={busyCam}
+          onChange={(v) => { if (v === "looks" && view === "builder") return; setView(v); }} />
+      )}
 
       <Sheet open={shelf} onClose={() => setShelf(false)} title="Camera shelf" steady resetKey={shelfTab}>
-        <div className="sticky top-0 z-10 bg-[#131316] px-4 pb-4"><div className="flex rounded-xl bg-white/[0.07] p-[3px]">
+        <div className="sticky top-0 z-10 bg-[var(--hw-sheet)] px-4 pb-4"><div className="flex rounded-xl bg-white/[0.07] p-[3px]">
           {([["cams", "Cameras"], ["lens", "Lens"], ["film", "Film"], ["style", "Style"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => { tap(); setShelfTab(k); }} className="relative flex-1 rounded-[9px] py-1.5 text-[0.8125rem] font-medium">
               {shelfTab === k && <motion.span layoutId="shelf-seg" className="absolute inset-0 rounded-[9px] bg-white/[0.14]" style={{ boxShadow: "0 1px 3px rgba(0,0,0,.4)" }} transition={smooth} />}

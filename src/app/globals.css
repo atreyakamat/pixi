@@ -1,6 +1,15 @@
 @import "tailwindcss";
 
-:root { --background: #07070a; --foreground: #f4f1ea; --accent: #ffc247; }
+:root {
+  --background: #07070a; --foreground: #f4f1ea; --accent: #ffc247;
+  /* Quiet hardware (src/ui/hw.ts): solid surfaces, a hairline edge, amber for "on". No live blur. */
+  --hw-base: #07070a;   /* behind everything */
+  --hw-chip: #17171b;   /* buttons, chips */
+  --hw-veil: rgba(12, 12, 14, .86); /* a pill laid over the picture */
+  --hw-sheet: #121215;  /* sheets and panels */
+  --hw-line: rgba(255, 255, 255, .10);
+  --hw-lcd: #ffc247;    /* the readout */
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -18,6 +27,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .safe-t { padding-top: env(safe-area-inset-top); }
 .gpu { transform: translateZ(0); will-change: transform; }
 .lcd { font-family: var(--font-mono); letter-spacing: .08em; }
+.hw-edge { box-shadow: inset 0 0 0 1px var(--hw-line); }
+/* The amber readout: monospace, lit digits, a faint glow like a backlit LCD segment. */
+.hw-lcd { font-family: var(--font-mono); letter-spacing: .08em; color: var(--hw-lcd); text-shadow: 0 0 6px rgba(255, 194, 71, .35); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
 /* Touch targets: any button smaller than 44px in a direction accepts taps out to 44px in that direction, without changing how it looks. Bigger ones are left alone. */

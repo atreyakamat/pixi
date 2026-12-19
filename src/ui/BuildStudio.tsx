@@ -10,6 +10,7 @@ import { fade, press, smooth, snappy, tap } from "./motion";
 import { ext, mime, type Settings } from "./settings";
 import { PanoSplit } from "./PanoSplit";
 import { ScrollCanvas } from "./ScrollCanvas";
+import { chip } from "./hw";
 
 export interface BuildSource { id: string; url: string; blob: Blob; kind: "photo" | "video" }
 
@@ -381,7 +382,6 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
     return allFrames ? [...featured, ...rest] : cur ? [...featured, cur] : featured;
   }, [allFrames, doc.tplId, ff, filtering]);
 
-  const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium transition-colors ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
   const ready = carousel ? keepCount > 0 : doc.srcs.some(Boolean);
   const fieldList = (tpl.fields ?? []).filter((fd) => !(carousel && fd.key === "caption"));
 
@@ -433,7 +433,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
           {busy && (
             <motion.div key="b" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}
               className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <span className="rounded-full bg-black/75 px-4 py-2 text-[0.8125rem] font-medium backdrop-blur">{busy}</span>
+              <span className="rounded-full bg-[var(--hw-veil)] px-4 py-2 text-[0.8125rem] font-medium hw-edge">{busy}</span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -457,7 +457,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
             <div className="mb-2 flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }} aria-label="Filter frames">
               {([["kind", "carousel", "Carousel"], ["kind", "strip", "Strip"], ["kind", "card", "Card"], ["kind", "print", "Print"], ["ratio", "1:1", "1:1"], ["ratio", "4:5", "4:5"], ["ratio", "9:16", "9:16"], ["n", "1", "1 photo"], ["n", "2", "2"], ["n", "3", "3"], ["n", "4+", "4+"]] as const).map(([g, v, label]) => (
                 <button key={g + v} onClick={() => { tap(); setFf((f) => ({ ...f, [g]: f[g] === v ? undefined : v })); }} aria-pressed={ff[g] === v}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.75rem] font-medium ${ff[g] === v ? "bg-white text-black" : "bg-white/[0.08] text-white/75"}`}>{label}</button>
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.75rem] font-medium ${ff[g] === v ? "bg-[var(--accent)] text-black" : "bg-[var(--hw-chip)] text-white/75 hw-edge"}`}>{label}</button>
               ))}
               {filtering && <button onClick={() => { tap(); setFf({}); }} className="shrink-0 px-2 text-[0.75rem] text-white/50">Clear</button>}
             </div>

@@ -60,7 +60,7 @@ export function QuickTray({ open, onClose, cams, camId, onCam, baseCam, filmId, 
   const scroller = useRef<HTMLDivElement>(null);
   const seg = (t: Tab, label: string) => (
     <button key={t} onClick={() => { tap(); setTab(t); }} aria-pressed={tab === t}
-      className={`rounded-full px-3 py-1 text-[0.75rem] font-semibold transition-colors ${tab === t ? "bg-white text-black" : "text-white/65"}`}>{label}</button>
+      className={`rounded-full px-3 py-1 text-[0.75rem] font-semibold transition-colors ${tab === t ? "bg-[var(--accent)] text-black" : "text-white/65"}`}>{label}</button>
   );
   const list = tab === "mine" ? mine : looks;
 
@@ -68,7 +68,7 @@ export function QuickTray({ open, onClose, cams, camId, onCam, baseCam, filmId, 
     <AnimatePresence>
       {open && (
         <motion.div key="tray" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={snappy}
-          className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[20px] bg-[#1c1c1e]/95 pb-2.5 pt-2 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] backdrop-blur-xl" onPointerDown={(e) => e.stopPropagation()}>
+          className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[20px] bg-[var(--hw-sheet)] pb-2.5 pt-2 shadow-[0_-8px_30px_rgba(0,0,0,0.5),inset_0_0_0_1px_var(--hw-line)]" onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex items-center gap-1.5 px-3 pb-2">
             <div className="flex gap-0.5 rounded-full bg-white/[0.08] p-0.5">{seg("looks", "Looks")}{seg("films", "Films")}{seg("mine", "Mine")}</div>
             <div className="flex-1" />

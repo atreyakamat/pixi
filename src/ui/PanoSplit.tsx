@@ -8,6 +8,7 @@ import { press, snappy, tap } from "./motion";
 import { ext, mime, type Settings } from "./settings";
 import type { BuildSource } from "./BuildStudio";
 import { useBack } from "./back";
+import { chip } from "./hw";
 
 /** Slice sizes Instagram takes in a feed (1:1, 4:5) and in a story (9:16). */
 const RATIOS = [
@@ -107,7 +108,6 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare, downlo
     setLocal((l) => [item, ...l]); setPick(item.id); setCount(0);
   };
 
-  const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black" role="dialog" aria-label="Split a panorama">
@@ -136,7 +136,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare, downlo
             <canvas ref={whole} data-pixi="pano-whole" className="mx-auto max-h-[44dvh] min-w-full object-contain" style={{ aspectRatio: `${W} / ${H}` }} />
           </div>
         )}
-        {busy && <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/75 px-4 py-2 text-[0.8125rem] font-medium backdrop-blur">{busy}</span>}
+        {busy && <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--hw-veil)] px-4 py-2 text-[0.8125rem] font-medium hw-edge">{busy}</span>}
       </div>
 
       <div className="shrink-0 space-y-3 pb-3">
