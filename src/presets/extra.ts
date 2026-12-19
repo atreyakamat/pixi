@@ -111,7 +111,7 @@ export const cine16 = [
     layers: [
       L("gate", { weave: 0.35, flicker: 0.25, hotspot: 0.35, corner: 0.25, soft: 0.3, fps: 24 }),
       L("halation", { threshold: 0.78, amount: 0.2, radius: 14, tight: 0.6, green: 0.3, glow: 0.1 }),
-      L("emulsion", { exposure: -0.05, contrast: 1.3, toe: 1.0, shoulder: 0.9, sat: 1.4, xtalk: 0.05, cross: 0.2, warmth: 0.05, hlDesat: 0.15, fade: 0.0, shHue: 235, shAmt: 0.15, hiHue: 40, hiAmt: 0.2 }),
+      L("emulsion", { exposure: -0.05, contrast: 1.22, toe: 0.88, shoulder: 0.9, sat: 1.4, xtalk: 0.05, cross: 0.2, warmth: 0.05, hlDesat: 0.15, fade: 0.03, shHue: 235, shAmt: 0.15, hiHue: 40, hiAmt: 0.2 }),
       L("filmGrain", { amount: 0.8, size: 1.4, clump: 0.6, colour: 0.8, fps: 24 }),
       L("reelDamage", { dust: 0.4, hairs: 0.2, scratches: 0.3, blotch: 0.05, fps: 12 }),
     ],
@@ -147,7 +147,7 @@ export const super8More = [
     layers: [
       L("gate", { weave: 0.5, flicker: 0.4, hotspot: 0.45, corner: 0.5, soft: 0.45, fps: 18 }),
       L("halation", { threshold: 0.7, amount: 0.4, radius: 18, tight: 0.5, green: 0.3, glow: 0.2 }),
-      L("emulsion", { exposure: 0.0, contrast: 1.25, toe: 0.9, shoulder: 0.85, sat: 1.45, xtalk: 0.06, cross: 0.25, warmth: 0.18, hlDesat: 0.15, fade: 0.04, shHue: 230, shAmt: 0.2, hiHue: 40, hiAmt: 0.3 }),
+      L("emulsion", { exposure: 0.0, contrast: 1.17, toe: 0.78, shoulder: 0.85, sat: 1.45, xtalk: 0.06, cross: 0.25, warmth: 0.18, hlDesat: 0.15, fade: 0.07, shHue: 230, shAmt: 0.2, hiHue: 40, hiAmt: 0.3 }),
       L("filmGrain", { amount: 1.2, size: 1.8, clump: 0.75, colour: 0.75, fps: 18 }),
       L("reelDamage", { dust: 0.5, hairs: 0.3, scratches: 0.4, blotch: 0.1, fps: 12 }),
     ],
@@ -475,7 +475,7 @@ export const super8Stocks = [
     layers: [
       L("gate", { weave: 0.4, flicker: 0.3, hotspot: 0.4, corner: 0.45, soft: 0.4, fps: 18 }),
       L("halation", { threshold: 0.72, amount: 0.3, radius: 16, tight: 0.55, green: 0.3, glow: 0.15 }),
-      L("emulsion", { exposure: -0.05, contrast: 1.3, toe: 0.95, shoulder: 0.9, sat: 1.5, xtalk: 0.06, cross: 0.2, warmth: 0.2, hlDesat: 0.12, fade: 0.0, shHue: 235, shAmt: 0.15, hiHue: 40, hiAmt: 0.3 }),
+      L("emulsion", { exposure: -0.05, contrast: 1.22, toe: 0.83, shoulder: 0.9, sat: 1.5, xtalk: 0.06, cross: 0.2, warmth: 0.2, hlDesat: 0.12, fade: 0.03, shHue: 235, shAmt: 0.15, hiHue: 40, hiAmt: 0.3 }),
       L("filmGrain", { amount: 0.9, size: 1.6, clump: 0.65, colour: 0.75, fps: 18 }),
       L("reelDamage", { dust: 0.45, hairs: 0.25, scratches: 0.35, blotch: 0.08, fps: 12 }),
     ],

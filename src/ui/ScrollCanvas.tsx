@@ -6,6 +6,8 @@ import { tap } from "./motion";
 import { useBack } from "./back";
 import { layoutToBlob } from "./layouts";
 import { shareOrSave } from "./native";
+import { applyLook } from "./applyLook";
+import type { Preset } from "@/engine/types";
 import { ext as extOf, mime, type Settings } from "./settings";
 import type { BuildSource } from "./BuildStudio";
 import {
@@ -21,8 +23,10 @@ const MAX_PHOTOS = 40;
  * so a picture can run across the seam from one page to the next. Saves the pages as images, or
  * records a vertical reel that pans across them through a film burn.
  */
-export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, download }: {
+export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, onShare, download }: {
   photos: BuildSource[];
+  /** Looks that can be put on every photo at once. */
+  looks?: { id: string; name: string; preset: Preset }[];
   settings: Settings;
   onClose: () => void;
   onExport: (blobs: Blob[], extension: string) => Promise<void>;
@@ -41,8 +45,16 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
   const [note, setNote] = useState("");
   const [fps, setFps] = useState<24 | 30 | 60>(30);
   const [hold, setHold] = useState(1.2);
+  const [music, setMusic] = useState<{ name: string; data: ArrayBuffer } | null>(null);
+  const musicRef = useRef<HTMLInputElement>(null);
   const [arr, setArr] = useState<ArrangeId | null>(null);
+  const [lookId, setLookId] = useState<string | null>(null);
+  const [snap, setSnap] = useState<{ x?: number; y?: number } | undefined>();
   const pics = useRef<PicMap>(new Map());
+  const srcs = useRef(new Map<string, BuildSource>());
+  const lookRef = useRef<Preset | null>(null);
+  const ptrs = useRef(new Map<string, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; a: number; item: Item } | null>(null);
   const bmps = useRef<ImageBitmap[]>([]);
   const urls = useRef<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -65,15 +77,36 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
 
   useEffect(() => () => { bmps.current.forEach((b) => b.close()); urls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
-  /** Decodes a photo once and keeps it for as long as the editor is open. */
-  const load = useCallback(async (src: BuildSource) => {
-    if (pics.current.has(src.id)) return pics.current.get(src.id)!;
-    const b = await createImageBitmap(src.blob);
+  /** Decodes a photo, through the chosen look if there is one. */
+  const make = useCallback(async (src: BuildSource) => {
+    const preset = lookRef.current;
+    const b = preset ? await applyLook(src.blob, preset, 1600) : await createImageBitmap(src.blob);
     bmps.current.push(b);
-    const info = { src: b, w: b.width, h: b.height };
+    return { src: b as CanvasImageSource, w: b.width, h: b.height };
+  }, []);
+  const load = useCallback(async (src: BuildSource) => {
+    const have = pics.current.get(src.id);
+    if (have) return have;
+    const info = await make(src);
+    srcs.current.set(src.id, src);
     pics.current.set(src.id, info);
     return info;
-  }, []);
+  }, [make]);
+
+  const chooseLook = async (l: { id: string; preset: Preset } | null) => {
+    setLookId(l?.id ?? null);
+    lookRef.current = l?.preset ?? null;
+    setBusy("Applying look…");
+    try {
+      for (const [id, src] of srcs.current) {
+        const old = pics.current.get(id);
+        pics.current.set(id, await make(src));
+        (old?.src as ImageBitmap | undefined)?.close?.();
+      }
+      setVer((v) => v + 1);
+    } catch { setNote("That look couldn't be applied"); }
+    finally { setBusy(""); }
+  };
 
   // Draw the whole canvas into the editor view whenever anything changes.
   const raf = useRef(0);
@@ -83,10 +116,10 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
       const c = cvs.current; if (!c) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       c.width = Math.round(W * ps * dpr); c.height = Math.round(H * ps * dpr);
-      drawScroll(c.getContext("2d")!, doc, pics.current, { x: 0, y: 0, w: W, h: H }, ps * dpr, { guides: true, selected: sel });
+      drawScroll(c.getContext("2d")!, doc, pics.current, { x: 0, y: 0, w: W, h: H }, ps * dpr, { guides: true, selected: sel, snap });
     });
     return () => cancelAnimationFrame(raf.current);
-  }, [doc, sel, ver, W, H, ps]);
+  }, [doc, sel, ver, W, H, ps, snap]);
 
   const toggleTray = async (src: BuildSource) => {
     if (tray.includes(src.id)) { setTray((t) => t.filter((x) => x !== src.id)); return; }
@@ -107,11 +140,14 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
     setTray((t) => [...t, ...next.map((s) => s.id)].slice(0, MAX_PHOTOS));
   };
 
-  const run = (kind: ArrangeId) => {
-    const refs = tray.map((id) => pics.current.get(id) && { id, w: pics.current.get(id)!.w, h: pics.current.get(id)!.h }).filter(Boolean) as { id: string; w: number; h: number }[];
+  const run = (kind: ArrangeId, ids: string[] = tray) => {
+    const refs = ids.map((id) => pics.current.get(id) && { id, w: pics.current.get(id)!.w, h: pics.current.get(id)!.h }).filter(Boolean) as { id: string; w: number; h: number }[];
     if (!refs.length) { setNote("Pick some photos first"); return; }
     setArr(kind); edit((d) => arrange(d, kind, refs)); setSel(null); setVer((v) => v + 1);
   };
+
+  const reorder = (fn: (t: string[]) => string[]) => { const next = fn(tray); setTray(next); if (arr) run(arr, next); };
+  const shuffle = (t: string[]) => { const a = [...t]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   // ------------------------------------------------------------ pointer: drag an item, or pan the canvas
   const drag = useRef<{ mode: "move" | "pan"; id?: string; dx: number; dy: number; sx: number; sl: number } | null>(null);
@@ -131,21 +167,61 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
     }
     return null;
   };
+  const cur = doc.items.find((i) => i.id === sel) ?? null;
+  const SNAP = 18;
+  const snapTo = (x: number, y: number) => {
+    const pw = RATIOS[doc.ratio].w;
+    let sx: number | undefined, sy: number | undefined;
+    for (let k = 0; k <= doc.pages * 2; k++) { const c = (k * pw) / 2; if (Math.abs(x - c) < SNAP) { sx = c; break; } } // seams and page centres
+    if (Math.abs(y - H / 2) < SNAP) sy = H / 2;
+    return { x: sx ?? x, y: sy ?? y, guide: sx !== undefined || sy !== undefined ? { x: sx, y: sy } : undefined };
+  };
   const down = (e: React.PointerEvent) => {
-    const p = toDoc(e), it = hit(p);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    ptrs.current.set(String(e.pointerId), { x: e.clientX, y: e.clientY });
+    if (ptrs.current.size === 2 && cur) { // a second finger turns the drag into a pinch on the selected item
+      const [a, b] = [...ptrs.current.values()];
+      pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, a: Math.atan2(b.y - a.y, b.x - a.x), item: cur };
+      drag.current = null; push(); return;
+    }
+    const p = toDoc(e), it = hit(p);
     if (it) { push(); setSel(it.id); setTab((t) => (t === "photos" ? "edit" : t)); drag.current = { mode: "move", id: it.id, dx: it.x - p.x, dy: it.y - p.y, sx: 0, sl: 0 }; }
     else { setSel(null); drag.current = { mode: "pan", dx: 0, dy: 0, sx: e.clientX, sl: box.current?.scrollLeft ?? 0 }; }
   };
   const move = (e: React.PointerEvent) => {
+    if (ptrs.current.has(String(e.pointerId))) ptrs.current.set(String(e.pointerId), { x: e.clientX, y: e.clientY });
+    const pz = pinch.current;
+    if (pz && ptrs.current.size >= 2) {
+      const [a, b] = [...ptrs.current.values()];
+      const k = (Math.hypot(a.x - b.x, a.y - b.y) || 1) / pz.d;
+      const rot = Math.round(pz.item.rot + ((Math.atan2(b.y - a.y, b.x - a.x) - pz.a) * 180) / Math.PI);
+      const it = pz.item;
+      const grow: Partial<Item> = it.k === "photo" ? { w: Math.min(2400, Math.max(120, it.w * k)), rot } : it.k === "text" ? { size: Math.min(240, Math.max(20, it.size * k)), rot } : { w: Math.min(1600, Math.max(30, it.w * k)), h: it.shape === "line" ? it.h : Math.max(30, it.h * k), rot };
+      patch(it.id, grow);
+      return;
+    }
     const d = drag.current; if (!d) return;
     if (d.mode === "pan") { if (box.current) box.current.scrollLeft = d.sl - (e.clientX - d.sx); return; }
     const p = toDoc(e);
-    setDoc((s) => ({ ...s, items: s.items.map((i) => (i.id === d.id ? { ...i, x: Math.round(p.x + d.dx), y: Math.round(p.y + d.dy) } : i)) }));
+    const s = snapTo(p.x + d.dx, p.y + d.dy);
+    setSnap(s.guide);
+    setDoc((st) => ({ ...st, items: st.items.map((i) => (i.id === d.id ? { ...i, x: Math.round(s.x), y: Math.round(s.y) } : i)) }));
   };
-  const up = () => { drag.current = null; };
+  const up = (e: React.PointerEvent) => {
+    ptrs.current.delete(String(e.pointerId));
+    if (ptrs.current.size < 2) pinch.current = null;
+    drag.current = null; setSnap(undefined);
+  };
 
-  const cur = doc.items.find((i) => i.id === sel) ?? null;
+  /** Swaps a photo's place with the next photo to its left or right, to change the running order. */
+  const swap = (dir: -1 | 1) => {
+    if (!cur || cur.k !== "photo") return;
+    const ph = doc.items.filter((i): i is Extract<Item, { k: "photo" }> => i.k === "photo").sort((a, b) => a.x - b.x);
+    const at = ph.findIndex((i) => i.id === cur.id), other = ph[at + dir];
+    if (!other) return;
+    edit((d) => ({ ...d, items: d.items.map((i) => (i.id === cur.id ? { ...i, x: other.x, y: other.y } : i.id === other.id ? { ...i, x: cur.x, y: cur.y } : i)) }));
+  };
+
 
   const addText = () => {
     const it: Item = { id: newId(), k: "text", t: "your text", x: W / 2, y: H * 0.88, rot: 0, size: 72, color: "#FFFFFF", font: "sans" };
@@ -185,11 +261,11 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
     if (!doc.items.some((i) => i.k === "photo")) { setNote("Arrange some photos first"); return; }
     setSel(null);
     try {
-      setBusy("Recording the reel…");
-      const r = await recordReel(doc, pics.current, { fps, hold, onProgress: (p) => setBusy(`Recording the reel… ${Math.round(p * 100)}%`) });
+      setBusy("Making the reel…");
+      const r = await recordReel(doc, pics.current, { fps, hold, music: music?.data, onProgress: (p) => setBusy(`Making the reel… ${Math.round(p * 100)}%`) });
       setBusy("Saving…");
       await shareOrSave(r.blob, `pixi-reel.${r.ext}`);
-      setNote("Reel ready");
+      setNote(r.silent ? "Reel ready, but this device can't add music" : r.mode === "live" ? "Reel ready (recorded live, so frames can drop)" : "Reel ready");
     } catch { setNote("This device couldn't record the reel."); }
     finally { setBusy(""); }
   };
@@ -249,6 +325,20 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
             <div className="flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }}>
               {ARRANGEMENTS.map((a) => <button key={a.id} onClick={() => { tap(); run(a.id); }} aria-pressed={arr === a.id} title={a.blurb} className={chip(arr === a.id)}>{a.name}</button>)}
             </div>
+            {tray.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }}>
+                <span className="shrink-0 text-[0.6875rem] text-white/45">Order</span>
+                <button onClick={() => { tap(); reorder((t) => [...t].reverse()); }} className={chip(false)}>Reverse</button>
+                <button onClick={() => { tap(); reorder(shuffle); }} className={chip(false)}>Shuffle</button>
+              </div>
+            )}
+            {looks.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }}>
+                <span className="shrink-0 text-[0.6875rem] text-white/45">Look</span>
+                <button onClick={() => { tap(); void chooseLook(null); }} aria-pressed={lookId === null} className={chip(lookId === null)}>None</button>
+                {looks.slice(0, 80).map((l) => <button key={l.id} onClick={() => { tap(); void chooseLook(l); }} aria-pressed={lookId === l.id} className={chip(lookId === l.id)}>{l.name}</button>)}
+              </div>
+            )}
             <p className="px-4 text-[0.75rem] text-white/40">{arr ? ARRANGEMENTS.find((a) => a.id === arr)?.blurb : "Pick photos, then choose how they sit on the canvas. Drag any of them to fine-tune."}</p>
           </>
         )}
@@ -303,6 +393,8 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
                 {slider("Rotate", cur.rot, -180, 180, 1, (n) => patch(cur.id, { rot: n }))}
                 {cur.k === "photo" && slider("Corners", cur.radius, 0, 160, 2, (n) => patch(cur.id, { radius: n }))}
                 <div className="flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }}>
+                  {cur.k === "photo" && <button onClick={() => { tap(); swap(-1); }} aria-label="Swap with the photo on the left" className={chip(false)}>← Swap</button>}
+                  {cur.k === "photo" && <button onClick={() => { tap(); swap(1); }} aria-label="Swap with the photo on the right" className={chip(false)}>Swap →</button>}
                   {cur.k === "photo" && <button onClick={() => { tap(); patch(cur.id, { border: cur.border ? 0 : 22, polaroid: false }, true); }} aria-pressed={cur.border > 0} className={chip(cur.border > 0)}>Border</button>}
                   {cur.k === "photo" && <button onClick={() => { tap(); patch(cur.id, { polaroid: !cur.polaroid, border: 0 }, true); }} aria-pressed={cur.polaroid} className={chip(cur.polaroid)}>Polaroid</button>}
                   {cur.k === "photo" && <button onClick={() => { tap(); patch(cur.id, { shadow: !cur.shadow }, true); }} aria-pressed={cur.shadow} className={chip(cur.shadow)}>Shadow</button>}
@@ -322,6 +414,11 @@ export function ScrollCanvas({ photos, settings, onClose, onExport, onShare, dow
               {([24, 30, 60] as const).map((f) => <button key={f} onClick={() => { tap(); setFps(f); }} aria-pressed={fps === f} className={chip(fps === f)}>{f} fps</button>)}
             </div>
             {slider("Per photo", hold, 0.6, 3, 0.1, setHold, false)}
+            <div className="flex items-center gap-2 px-4">
+              <button onClick={() => musicRef.current?.click()} className={chip(!!music)}>{music ? "Change music" : "Add music"}</button>
+              {music && <><span className="min-w-0 flex-1 truncate text-[0.75rem] text-white/50">{music.name}</span><button onClick={() => setMusic(null)} aria-label="Remove music" className="text-[0.75rem] text-white/50 underline">Remove</button></>}
+              <input ref={musicRef} type="file" accept="audio/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (f.size > 40e6) { setNote("Pick a file under 40 MB"); return; } setMusic({ name: f.name, data: await f.arrayBuffer() }); }} />
+            </div>
             <p className="px-4 text-[0.75rem] leading-relaxed text-white/40">A vertical 9:16 video that rests on each page and crosses to the next through a film burn. About {Math.round(doc.pages * hold + (doc.pages - 1) * 0.7)} seconds.</p>
             <div className="px-4">
               <button onClick={() => void reel()} disabled={!!busy} className="w-full rounded-2xl bg-white/[0.1] py-3.5 text-[0.9375rem] font-semibold disabled:opacity-35">Make vertical reel</button>

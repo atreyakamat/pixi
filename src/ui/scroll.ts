@@ -220,7 +220,7 @@ export interface View { x: number; y: number; w: number; h: number }
  * Draws the part of the canvas inside `view` onto g, at `scale` pixels per canvas unit.
  * Used for the editor (whole canvas), for each exported page, and for each reel frame.
  */
-export function drawScroll(g: CanvasRenderingContext2D, d: ScrollDoc, pics: PicMap, view: View, scale: number, opts: { guides?: boolean; selected?: string | null } = {}) {
+export function drawScroll(g: CanvasRenderingContext2D, d: ScrollDoc, pics: PicMap, view: View, scale: number, opts: { guides?: boolean; selected?: string | null; snap?: { x?: number; y?: number } } = {}) {
   const full = docSize(d);
   g.save();
   g.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
@@ -252,6 +252,12 @@ export function drawScroll(g: CanvasRenderingContext2D, d: ScrollDoc, pics: PicM
       g.strokeStyle = "#FFC447"; g.lineWidth = 3 / scale; g.setLineDash([10 / scale, 6 / scale]); g.strokeRect(-b.w / 2 - 6, -b.h / 2 - 6, b.w + 12, b.h + 12);
       g.restore();
     }
+  }
+  if (opts.snap) {
+    g.save(); g.strokeStyle = "#FFC447"; g.lineWidth = 2.5 / scale;
+    if (opts.snap.x !== undefined) { g.beginPath(); g.moveTo(opts.snap.x, 0); g.lineTo(opts.snap.x, full.h); g.stroke(); }
+    if (opts.snap.y !== undefined) { g.beginPath(); g.moveTo(0, opts.snap.y); g.lineTo(full.w, opts.snap.y); g.stroke(); }
+    g.restore();
   }
   if (opts.guides) {
     g.save(); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 2 / scale; g.setLineDash([14 / scale, 10 / scale]);
@@ -329,50 +335,127 @@ export function arrange(d: ScrollDoc, kind: ArrangeId, pics: PicRef[]): ScrollDo
 
 // ---------------------------------------------------------------- vertical reel
 
-export interface ReelOpts { fps: 24 | 30 | 60; hold: number; onProgress?: (p: number) => void }
+export interface ReelOpts { fps: 24 | 30 | 60; hold: number; /** An audio file to lay under the reel. */ music?: ArrayBuffer; onProgress?: (p: number) => void }
+export interface ReelResult { blob: Blob; ext: "mp4" | "webm"; /** How it was made: "exact" renders every frame offline, "live" records the screen in real time. */ mode: "exact" | "live"; silent?: boolean }
 
-/**
- * Records a 9:16 video that pans across the canvas, resting on each page and crossing to the next
- * through a film burn. Returned as a Blob; the browser's recorder picks mp4 or webm.
- */
-export async function recordReel(d: ScrollDoc, pics: PicMap, o: ReelOpts): Promise<{ blob: Blob; ext: "mp4" | "webm" }> {
-  if (typeof MediaRecorder === "undefined") throw new Error("no recorder");
+const OUT_W = 720, OUT_H = 1280, MOVE = 0.7;
+
+/** Sets up a 9:16 window that pans over the canvas: rests on each page, then crosses to the next through a film burn. */
+function reelRig(d: ScrollDoc, pics: PicMap, hold: number) {
   const { w: totalW, h } = docSize(d);
   const vw = Math.round((h * 9) / 16); // the window we look through is 9:16 whatever the pages are
-  const OUT_H = 1280, OUT_W = 720, scale = OUT_H / h;
+  const scale = OUT_H / h;
   const stops = Array.from({ length: d.pages }, (_, i) => (d.pages === 1 ? 0 : (i / (d.pages - 1)) * Math.max(0, totalW - vw)));
   const out = document.createElement("canvas"); out.width = OUT_W; out.height = OUT_H;
   const g = out.getContext("2d")!;
   // Draw the canvas once at output scale and scroll that, instead of re-drawing every item every frame.
   const strip = document.createElement("canvas"); strip.width = Math.max(1, Math.round(totalW * scale)); strip.height = OUT_H;
   drawScroll(strip.getContext("2d")!, d, pics, { x: 0, y: 0, w: totalW, h }, scale);
+  const slot = hold + MOVE;
+  const total = d.pages * hold + (d.pages - 1) * MOVE;
+  const frameAt = (t: number) => {
+    const k = Math.min(d.pages - 1, Math.floor(t / slot));
+    const into = t - k * slot;
+    const m = k < d.pages - 1 && into > hold ? Math.min(1, (into - hold) / MOVE) : 0;
+    const e = m < 0.5 ? 4 * m * m * m : 1 - Math.pow(-2 * m + 2, 3) / 2;
+    const x = stops[k] + (k < d.pages - 1 ? (stops[k + 1] - stops[k]) * e : 0);
+    g.fillStyle = "#000"; g.fillRect(0, 0, OUT_W, OUT_H);
+    g.drawImage(strip, x * scale, 0, vw * scale, OUT_H, 0, 0, OUT_W, OUT_H);
+    if (m > 0) drawBurnTransition(g, OUT_W, OUT_H, m, k + 1);
+  };
+  return { out, total, frameAt };
+}
+
+/** Mixes the music down to a stereo track exactly as long as the reel, fading out over the last second. */
+async function reelAudio(music: ArrayBuffer, seconds: number) {
+  const rate = 44100;
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
+  const buf = await ctx.decodeAudioData(music.slice(0));
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(1, 0); gain.gain.setValueAtTime(1, Math.max(0, seconds - 1)); gain.gain.linearRampToValueAtTime(0, seconds);
+  src.connect(gain).connect(ctx.destination); src.start();
+  return ctx.startRendering();
+}
+
+/**
+ * Renders every frame offline with WebCodecs and writes an MP4. The frame rate is exact whatever the phone can do
+ * live, and music is mixed in. Returns null when this browser has no H.264 encoder, so the live recorder can take over.
+ */
+async function encodeReel(d: ScrollDoc, pics: PicMap, o: ReelOpts): Promise<ReelResult | null> {
+  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
+  const cfg: VideoEncoderConfig = { codec: "avc1.640028", width: OUT_W, height: OUT_H, bitrate: 6_000_000, framerate: o.fps };
+  if (!(await VideoEncoder.isConfigSupported(cfg)).supported) return null;
+  const { Muxer, ArrayBufferTarget } = await import("mp4-muxer");
+  const rig = reelRig(d, pics, o.hold);
+
+  let pcm: AudioBuffer | null = null;
+  if (o.music && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined") {
+    try { if ((await AudioEncoder.isConfigSupported({ codec: "mp4a.40.2", sampleRate: 44100, numberOfChannels: 2, bitrate: 128_000 })).supported) pcm = await reelAudio(o.music, rig.total); } catch { pcm = null; }
+  }
+  const target = new ArrayBufferTarget();
+  const muxer = new Muxer({ target, fastStart: "in-memory", video: { codec: "avc", width: OUT_W, height: OUT_H }, ...(pcm ? { audio: { codec: "aac" as const, numberOfChannels: 2, sampleRate: 44100 } } : {}) });
+  let failure: unknown = null;
+  const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { failure = e; } });
+  venc.configure(cfg);
+  const frames = Math.round(rig.total * o.fps);
+  for (let i = 0; i < frames; i++) {
+    if (failure) throw failure;
+    rig.frameAt(i / o.fps);
+    const vf = new VideoFrame(rig.out, { timestamp: Math.round((i * 1e6) / o.fps), duration: Math.round(1e6 / o.fps) });
+    venc.encode(vf, { keyFrame: i % (o.fps * 2) === 0 });
+    vf.close();
+    o.onProgress?.((i / frames) * (pcm ? 0.9 : 1));
+    while (venc.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 4)); // let the encoder catch up instead of piling frames in memory
+    if (i % 12 === 0) await new Promise((r) => setTimeout(r, 0)); // keep the page responsive
+  }
+  await venc.flush(); venc.close();
+  if (pcm) {
+    const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { failure = e; } });
+    aenc.configure({ codec: "mp4a.40.2", sampleRate: 44100, numberOfChannels: 2, bitrate: 128_000 });
+    const L = pcm.getChannelData(0), R = pcm.getChannelData(Math.min(1, pcm.numberOfChannels - 1));
+    for (let at = 0; at < L.length; at += 4096) {
+      const n = Math.min(4096, L.length - at);
+      const data = new Float32Array(n * 2); data.set(L.subarray(at, at + n), 0); data.set(R.subarray(at, at + n), n);
+      const ad = new AudioData({ format: "f32-planar", sampleRate: 44100, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((at / 44100) * 1e6), data });
+      aenc.encode(ad); ad.close();
+      if (aenc.encodeQueueSize > 16) await new Promise((r) => setTimeout(r, 0));
+    }
+    await aenc.flush(); aenc.close();
+  }
+  if (failure) throw failure;
+  muxer.finalize();
+  o.onProgress?.(1);
+  return { blob: new Blob([target.buffer], { type: "video/mp4" }), ext: "mp4", mode: "exact", silent: !!o.music && !pcm };
+}
+
+/** The fallback: plays the animation in real time and records it. Slower phones drop frames, and there is no music. */
+async function recordLive(d: ScrollDoc, pics: PicMap, o: ReelOpts): Promise<ReelResult> {
+  if (typeof MediaRecorder === "undefined") throw new Error("no recorder");
+  const rig = reelRig(d, pics, o.hold);
   const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
-  const rec = new MediaRecorder(out.captureStream(o.fps), type ? { mimeType: type, videoBitsPerSecond: 8_000_000 } : undefined);
+  const rec = new MediaRecorder(rig.out.captureStream(o.fps), type ? { mimeType: type, videoBitsPerSecond: 8_000_000 } : undefined);
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise<void>((r) => { rec.onstop = () => r(); });
-  const HOLD = o.hold, MOVE = 0.7, slot = HOLD + MOVE;
-  const total = d.pages * HOLD + (d.pages - 1) * MOVE;
   rec.start();
   const t0 = performance.now();
   await new Promise<void>((res) => {
     const tick = () => {
       const t = (performance.now() - t0) / 1000;
-      if (t >= total) { res(); return; }
-      const k = Math.min(d.pages - 1, Math.floor(t / slot));
-      const into = t - k * slot;
-      const m = k < d.pages - 1 && into > HOLD ? Math.min(1, (into - HOLD) / MOVE) : 0;
-      const e = m < 0.5 ? 4 * m * m * m : 1 - Math.pow(-2 * m + 2, 3) / 2;
-      const x = stops[k] + (k < d.pages - 1 ? (stops[k + 1] - stops[k]) * e : 0);
-      g.fillStyle = "#000"; g.fillRect(0, 0, OUT_W, OUT_H);
-      g.drawImage(strip, x * scale, 0, vw * scale, OUT_H, 0, 0, OUT_W, OUT_H);
-      if (m > 0) drawBurnTransition(g, OUT_W, OUT_H, m, k + 1);
-      o.onProgress?.(t / total);
+      if (t >= rig.total) { res(); return; }
+      rig.frameAt(t); o.onProgress?.(t / rig.total);
       requestAnimationFrame(tick);
     };
     tick();
   });
   rec.stop(); await stopped;
   const mp4 = type.startsWith("video/mp4");
-  return { blob: new Blob(chunks, { type: mp4 ? "video/mp4" : "video/webm" }), ext: mp4 ? "mp4" : "webm" };
+  return { blob: new Blob(chunks, { type: mp4 ? "video/mp4" : "video/webm" }), ext: mp4 ? "mp4" : "webm", mode: "live", silent: !!o.music };
+}
+
+/** Makes the vertical reel: frame-exact MP4 with music where the browser can encode it, else a live recording. */
+export async function recordReel(d: ScrollDoc, pics: PicMap, o: ReelOpts): Promise<ReelResult> {
+  try { const r = await encodeReel(d, pics, o); if (r) return r; } catch { /* fall through to the live recorder */ }
+  return recordLive(d, pics, o);
 }

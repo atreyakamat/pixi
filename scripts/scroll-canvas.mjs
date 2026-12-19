@@ -10,7 +10,7 @@ const errs = []; p.on("pageerror", e => errs.push(String(e)));
 const s = ms => new Promise(r => setTimeout(r, ms));
 let ok = true; const check = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) ok = false; };
 const btn = (re) => p.evaluate((x) => { const r = new RegExp(x, "i"); const e = [...document.querySelectorAll("[role=dialog] button, [role=dialog] [role=tab]")].find(b => r.test(b.textContent.trim()) || r.test(b.getAttribute("aria-label") || "")); e?.click(); return !!e; }, re.source);
-await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); window.__dl = []; const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl.push(this.download); else c.call(this); }; });
+await p.evaluateOnNewDocument(() => { localStorage.setItem("pixi:onboarded", "1"); window.__dl = []; const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) { window.__dl.push(this.download); window.__href = window.__href || {}; window.__href[this.download] = this.href; } else c.call(this); }; });
 await p.goto("http://localhost:3112/make/", { waitUntil: "domcontentloaded" }); await s(2500);
 await p.evaluate(() => [...document.querySelectorAll("button")].find(b => /Scroll canvas/.test(b.textContent))?.click()); await s(800);
 check("dialog opens", await p.evaluate(() => !!document.querySelector("[role=dialog][aria-label='Scroll canvas']")));
@@ -42,10 +42,30 @@ await p.screenshot({ path: "/tmp/shots/scroll-2.png" });
 // pages download
 await btn(/^Download \d+ pages/); await s(5000);
 check("pages downloaded", await p.evaluate(() => window.__dl.filter(n => /\.(jpg|png|webp)$/.test(n)).length) >= 3);
-// reel
-await btn(/^Reel$/); await s(300); await btn(/^24 fps$/); await btn(/Make vertical reel/);
-await s(14000);
+// look on every photo, swap, reel with music
+await btn(/^Photos$/); await s(300);
+const lookBefore = await p.evaluate(() => document.querySelector("[data-pixi=scroll-canvas]").toDataURL().length);
+await p.evaluate(() => { const row = [...document.querySelectorAll("[role=dialog] span")].find(x => x.textContent === "Look"); row?.parentElement.children[3]?.click(); }); await s(9000);
+const lookAfter = await p.evaluate(() => document.querySelector("[data-pixi=scroll-canvas]").toDataURL().length);
+check("a look changes every photo", lookBefore !== lookAfter);
+await btn(/^Reel$/); await s(300); await btn(/^24 fps$/);
+await (await p.$("[role=dialog] input[type=file][accept='audio/*']")).uploadFile("/tmp/tone.wav"); await s(500);
+check("music added", /tone\.wav/.test(await p.evaluate(() => document.body.innerText)));
+await btn(/Make vertical reel/);
+await s(25000);
 const dl = await p.evaluate(() => window.__dl);
 check("reel downloaded", dl.some(n => /pixi-reel\.(mp4|webm)$/.test(n)));
+const reel = await p.evaluate(async () => { const n = Object.keys(window.__href).find(k => /pixi-reel/.test(k)); const u = new Uint8Array(await (await fetch(window.__href[n])).arrayBuffer()); const t = new TextDecoder("latin1").decode(u); return { name: n, size: u.length, avc: t.includes("avc1"), aac: t.includes("mp4a") }; });
+console.log(JSON.stringify(reel));
+fs.writeFileSync("/tmp/shots/reel.mp4", Buffer.from(await p.evaluate(async () => { const n = Object.keys(window.__href).find(k => /pixi-reel/.test(k)); const u = new Uint8Array(await (await fetch(window.__href[n])).arrayBuffer()); let b = ""; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(b); }), "base64"));
+// Headless Linux Chrome has no AAC encoder; there the app must say so instead of silently dropping the music.
+const said = await p.evaluate(() => /can.t add music/.test(document.body.innerText));
+check("reel is an exact-mode mp4; music is mixed in or the app says it can't", /\.mp4$/.test(reel.name) && reel.avc && (reel.aac || said));
+// every control in the dialog has a name a screen reader can say, on every tab
+let unnamed = [];
+for (const tab of ["Photos", "Style", "Edit", "Reel"]) { await btn(new RegExp("^" + tab + "$")); await s(250);
+  unnamed.push(...await p.evaluate(() => [...document.querySelectorAll("[role=dialog] button, [role=dialog] input, [role=dialog] select")].filter(e => !e.hidden && !(e.textContent.trim() || e.getAttribute("aria-label") || e.closest("label")?.textContent.trim())).map(e => e.outerHTML.slice(0, 80)))); }
+if (unnamed.length) console.log(unnamed);
+check("every control has a name", unnamed.length === 0);
 check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
 await b.close(); process.exit(ok ? 0 : 1);

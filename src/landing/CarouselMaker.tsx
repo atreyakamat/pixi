@@ -368,7 +368,7 @@ export function CarouselMaker() {
           </div>
         </section>
       </div>
-      {scrollOpen && <ScrollCanvas photos={[]} settings={DEFAULTS} onClose={() => setScrollOpen(false)} onExport={download} onShare={download} download />}
+      {scrollOpen && <ScrollCanvas photos={[]} looks={PRESETS.slice(0, 60).map((l) => ({ id: l.id, name: l.name, preset: l }))} settings={DEFAULTS} onClose={() => setScrollOpen(false)} onExport={download} onShare={download} download />}
       {pano && <PanoSplit photos={[]} settings={DEFAULTS} onClose={() => setPano(false)} onExport={download} onShare={download} download />}
     </main>
   );

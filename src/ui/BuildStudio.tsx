@@ -621,7 +621,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
           </motion.button>
         </div>
       </div>
-      {scroll && <ScrollCanvas photos={photos} settings={settings} onClose={() => setScroll(false)} onExport={async (b, e) => { await onExport(b, e); setScroll(false); }} onShare={onShare} />}
+      {scroll && <ScrollCanvas photos={photos} looks={looks.map((l) => ({ id: l.preset.id, name: l.preset.name, preset: l.preset }))} settings={settings} onClose={() => setScroll(false)} onExport={async (b, e) => { await onExport(b, e); setScroll(false); }} onShare={onShare} />}
       {pano && <PanoSplit photos={photos} settings={settings} onClose={() => setPano(false)} onExport={async (b, e) => { await onExport(b, e); setPano(false); }} onShare={onShare} />}
     </div>
   );
