@@ -68,8 +68,11 @@ new network call without discussing it first.
   never create, guess or commit a key. A tag push publishes a GitHub Release with `pixi-<version>.apk`
   and a fixed-name copy `pixi.apk`.
 - The landing page's "Get the Android app" button is gated behind `NEXT_PUBLIC_PIXI_APK` (empty =
-  hidden). It's set on Netlify to `/downloads/pixi.apk`, which `netlify.toml` redirects to
-  `github.com/atreyakamat/pixi/releases/latest/download/pixi.apk`. **Never commit an APK to git.**
+  hidden). It's set on Netlify to `/downloads/pixi.apk`. Until the first GitHub Release exists, the
+  last APK stays in `public/downloads/pixi.apk` and is served from there. `netlify.toml` has a
+  non-forced redirect to `github.com/atreyakamat/pixi/releases/latest/download/pixi.apk`, which takes
+  over once that file is deleted. Delete it only after a release with `pixi.apk` is published.
+  **Never commit a new APK to git.**
 - GitHub PR/release creation: `gh pr create` and `gh release create` can be blocked by this
   environment's auto-approval classifier (destructive/unwanted-action heuristic). The REST fallback
   (`gh api repos/OWNER/REPO/pulls -f title=... -f head=... -f base=... -f draft=true -f body=...`)

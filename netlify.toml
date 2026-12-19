@@ -26,11 +26,18 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
-# The APK is no longer kept in git. The download button still points at /downloads/pixi.apk
-# (NEXT_PUBLIC_PIXI_APK), and this sends it to the newest GitHub Release, which the Release APK
-# workflow publishes with a file named pixi.apk. 302, not 301, so browsers never cache an old target.
+# The APK is replaced in place on every release at the same path, so keep caches short.
+[[headers]]
+  for = "/downloads/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+# The download button points at /downloads/pixi.apk (NEXT_PUBLIC_PIXI_APK). While the last APK is still
+# in public/downloads/, Netlify serves that file and this rule does nothing (it is not forced).
+# Once the first GitHub Release exists, delete public/downloads/pixi.apk and this rule takes over,
+# sending people to the newest release's pixi.apk. The button never points at a missing file.
 [[redirects]]
   from = "/downloads/pixi.apk"
   to = "https://github.com/atreyakamat/pixi/releases/latest/download/pixi.apk"
   status = 302
-  force = true
+  force = false

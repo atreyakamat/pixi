@@ -51,7 +51,7 @@ New personal developer accounts (created after 13 November 2023) must run a clos
 
 ## The APK on GitHub (for the website's download button)
 
-The APK is no longer committed to git. `.github/workflows/release-apk.yml` builds and signs it in GitHub Actions.
+New APKs are no longer committed to git. `.github/workflows/release-apk.yml` builds and signs it in GitHub Actions.
 
 Once, add these four secrets in GitHub → the repo → Settings → Secrets and variables → Actions → New repository secret:
 
@@ -65,3 +65,5 @@ Once, add these four secrets in GitHub → the repo → Settings → Secrets and
 Use the same keystore that signed the APK people already have installed, or their app can't update.
 
 Every release: push a tag, for example `git tag v1.4.0 && git push origin v1.4.0`. The workflow publishes a GitHub Release with `pixi-1.4.0.apk` and a copy named `pixi.apk`. The website's button (`/downloads/pixi.apk`) redirects to the newest release's `pixi.apk`, so there is nothing else to upload.
+
+First release only: the old APK is still in `public/downloads/pixi.apk`, and Netlify serves it while it is there, so the button keeps working. After your first tagged release is published, delete that file (`git rm public/downloads/pixi.apk`) and push. From then on the button goes to the newest release.
