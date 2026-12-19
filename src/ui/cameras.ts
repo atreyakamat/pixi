@@ -27,6 +27,8 @@ const FAMILY_BODY: Record<string, Body[]> = {
   Rangefinder: ["slab", "compact"],
   "CCD Compact": ["compact", "slab"],
   "Lens Lab": ["toy", "fisheye"],
+  Cinema: ["super8"],
+  Seasonal: ["compact", "bridge"],
 };
 const BODY_BY_ID: Record<string, Body> = { "lr-vga-02": "phone", "lr-flip-03": "flip", "lr-webcam-00": "webcam", "lr-pocket-mono": "toy" };
 const DIGI = new Set(["Fisheye", "Disposable", "Y2K", "Date Stamp", "Blown-out", "Night Blur", "Flash & Compact", "Golden Hour", "Button Phone", "Flip Phone", "0.1MP", "CCD Compact"]);
@@ -59,6 +61,8 @@ export const BRAND_OF: Record<string, { brand: string; prefix: string }> = {
   Rangefinder: { brand: "Kestrel", prefix: "KR" },
   "CCD Compact": { brand: "Kestrel", prefix: "KC" },
   "Lens Lab": { brand: "Vanta", prefix: "VL" },
+  Cinema: { brand: "Vanta", prefix: "VC" },
+  Seasonal: { brand: "Solstice", prefix: "SS" },
 };
 
 /** The shelf's top-level groups: what kind of camera it is, in plain words. */
@@ -66,7 +70,7 @@ export const GROUPS = ["Digicam", "Camcorder & Video", "Cine & Film", "Instant &
 const GROUP_OF: Record<string, (typeof GROUPS)[number]> = {
   "Date Stamp": "Digicam", "Flash & Compact": "Digicam", "Blown-out": "Digicam", "Night Blur": "Digicam", "Golden Hour": "Digicam", Y2K: "Digicam", "CCD Compact": "Digicam",
   "VHS & Camcorder": "Camcorder & Video", "Hi8 & DV": "Camcorder & Video", "Security Cam": "Camcorder & Video", "CRT & TV": "Camcorder & Video",
-  "35mm Scan": "Cine & Film", "16mm Cine": "Cine & Film", "Super 8": "Cine & Film", "Medium Format": "Cine & Film", Rangefinder: "Cine & Film",
+  "35mm Scan": "Cine & Film", "16mm Cine": "Cine & Film", Cinema: "Cine & Film", Seasonal: "Lens & Creative", "Super 8": "Cine & Film", "Medium Format": "Cine & Film", Rangefinder: "Cine & Film",
   "Instant Print": "Instant & Toy", "Toy Lens": "Instant & Toy", Disposable: "Instant & Toy",
   "Button Phone": "Phones & Webcams", "Flip Phone": "Phones & Webcams", "0.1MP": "Phones & Webcams", Webcam: "Phones & Webcams",
   Fisheye: "Lens & Creative", "Lens Lab": "Lens & Creative", Creative: "Lens & Creative",
@@ -89,11 +93,21 @@ export const CAMERAS: CameraDef[] = PRESETS.map((p) => {
   };
 });
 
-export type EffectId = "sparkle" | "frame" | "light";
+export type EffectId = "sparkle" | "frame" | "light" | "leakPink" | "leakTeal" | "dust" | "burn" | "flare" | "glow" | "fade" | "scope239" | "scope185" | "rec";
 export const EFFECTS: { id: EffectId; label: string }[] = [
   { id: "sparkle", label: "Sparkle" },
   { id: "frame", label: "Frame" },
   { id: "light", label: "Light leak" },
+  { id: "leakPink", label: "Pink leak" },
+  { id: "leakTeal", label: "Teal leak" },
+  { id: "dust", label: "Dust & scratches" },
+  { id: "burn", label: "Film burn" },
+  { id: "flare", label: "Sun flare" },
+  { id: "glow", label: "Dream glow" },
+  { id: "fade", label: "Faded" },
+  { id: "scope239", label: "Cinema 2.39" },
+  { id: "scope185", label: "Cinema 1.85" },
+  { id: "rec", label: "REC display" },
 ];
 
 export interface StampDef { id: string; label: string; sample: string; overlay: OverlaySpec | null }
@@ -127,6 +141,22 @@ export function withEffects(base: Preset, fx: FxState): Preset {
     layers.push({ kind: "flare", params: { x: 0.8, y: 0.2, intensity: 0.7, hue: 330, ghosts: 0.5, streakLen: 0.7, angle: 45 } });
   }
   if (on.has("light")) layers.push({ kind: "lightLeak", params: { hue: 20, intensity: 0.55, x: 1, y: 0.4 } });
+  if (on.has("leakPink")) layers.push({ kind: "lightLeak", params: { hue: 330, intensity: 0.6, x: 0, y: 0.7 } });
+  if (on.has("leakTeal")) layers.push({ kind: "lightLeak", params: { hue: 180, intensity: 0.5, x: 1, y: 0.8 } });
+  if (on.has("burn")) {
+    layers.push({ kind: "lightLeak", params: { hue: 12, intensity: 1.1, x: 1.05, y: 0.35, size: 0.9, streak: 0.5 } });
+    layers.push({ kind: "bloom", params: { threshold: 0.6, intensity: 0.5, radius: 24, warmth: 0.7 } });
+  }
+  if (on.has("dust")) layers.push({ kind: "reelDamage", params: { dust: 0.55, hairs: 0.3, scratches: 0.45, blotch: 0.1, fps: 12 } });
+  if (on.has("flare")) layers.push({ kind: "flare", params: { x: 0.85, y: 0.15, intensity: 0.7, hue: 40, ghosts: 0.4, streakLen: 0.4, angle: 30 } });
+  if (on.has("glow")) {
+    layers.push({ kind: "diffuse", params: { radius: 12, amount: 0.45 } });
+    layers.push({ kind: "bloom", params: { threshold: 0.5, intensity: 0.8, radius: 24, warmth: 0.2 } });
+  }
+  if (on.has("fade")) layers.push({ kind: "grade", params: { contrast: -0.12, saturation: -0.1, fade: 0.2 } });
+  if (on.has("scope239")) layers.push({ kind: "letterbox", params: { ratio: 2.39 } });
+  else if (on.has("scope185")) layers.push({ kind: "letterbox", params: { ratio: 1.85 } });
+  if (on.has("rec")) overlays.push({ kind: "osd", lines: [{ text: "● REC", x: 0.07, y: 0.07 }, { text: "hh:mm:ss", x: 0.93, y: 0.07, align: "right" }], color: "#ffffff", size: 0.032 });
   if (stamp !== "preset") {
     overlays = overlays.filter((o) => o.kind !== "stamp");
     const def = STAMPS.find((x) => x.id === stamp);

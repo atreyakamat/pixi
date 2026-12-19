@@ -19,6 +19,6 @@ const n = await p.evaluate(() => document.querySelectorAll("section .grid > *").
 check("grid narrowed", n > 5 && n < 30);
 await p.screenshot({ path: "/tmp/shots/groups.png" });
 await chip("Cine & Film"); await s(1000); t = await txt();
-check("16mm in Cine & Film", /16mm Documentary/.test(t));
+check("16mm in Cine & Film", await p.evaluate(() => /16mm Documentary/.test(document.body.textContent)));
 check("no page errors", errs.length === 0); if (errs.length) console.log(errs);
 await b.close(); process.exit(ok ? 0 : 1);

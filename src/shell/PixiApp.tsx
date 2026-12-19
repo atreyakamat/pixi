@@ -1,9 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RetroRenderer, type LcdMode } from "@/engine/renderer";
 import { BRANDS, CAMERAS, GROUPS, EFFECTS, STAMPS, cameraFromPreset, withEffects, withFilm, type EffectId } from "@/ui/cameras";
-import { Builder } from "@/ui/Builder";
+const Builder = dynamic(() => import("@/ui/Builder").then((m) => m.Builder), { ssr: false });
 import { Gallery, type GalleryItem } from "@/ui/Gallery";
 import { FilmCarousel } from "@/ui/FilmCarousel";
 import { isNative, saveAll, saveMessage, saveToGallery, shareFiles, shareOrSave, wasCancelled } from "@/ui/native";
@@ -20,24 +21,25 @@ import { CameraCarousel } from "@/ui/CameraCarousel";
 import { Sheet } from "@/ui/Sheet";
 import { Nav, type View } from "@/ui/Nav";
 import { Roll, type BinnedShot } from "@/ui/Roll";
-import { BuildStudio } from "@/ui/BuildStudio";
+const BuildStudio = dynamic(() => import("@/ui/BuildStudio").then((m) => m.BuildStudio), { ssr: false });
 import { DevelopCard } from "@/ui/Develop";
 import { layoutToBlob, renderLayout } from "@/ui/layouts";
 import { layoutById } from "@/ui/layoutTemplates";
-import { SettingsScreen } from "@/ui/Settings";
+const SettingsScreen = dynamic(() => import("@/ui/Settings").then((m) => m.SettingsScreen), { ssr: false });
 import { keepStorage } from "@/ui/backup";
 import { Level } from "@/ui/Level";
 import { VideoMeters } from "@/ui/VideoMeters";
 import { VideoProSheet } from "@/ui/VideoProSheet";
 import { RES_LABEL, RES_SIDE, VIDEO_PRO_DEFAULT, loadVideoPro, saveVideoPro, type VideoPro } from "@/ui/videoPro";
-import { Restyle, type RestyleResult } from "@/ui/Restyle";
+import type { RestyleResult } from "@/ui/Restyle";
+const Restyle = dynamic(() => import("@/ui/Restyle").then((m) => m.Restyle), { ssr: false });
 import { doubleExposure } from "@/ui/compose";
 import { ROLL_SIZE, currentRollId, developRoll, exposeFrame, rollFull, useActiveRoll } from "@/ui/filmRoll";
 import { useBackButton } from "@/ui/back";
 import { backupVersion, isBackedUp, subscribeBackups, syncBackups } from "@/landing/vault";
 import { canMakeClip, makeDevelopClip } from "@/ui/developClip";
 import { acceptMedia } from "@/ui/media";
-import { Learn } from "@/ui/Learn";
+const Learn = dynamic(() => import("@/ui/Learn").then((m) => m.Learn), { ssr: false });
 import { LENSES, type LensId, lensById, loadLens, saveLens } from "@/ui/lenses";
 import type { LayerSpec } from "@/engine/types";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
@@ -55,7 +57,8 @@ import { SystemCamera } from "@/ui/SystemCamera";
 import { loadFavs, loadLooks, lookToPreset, newId, persistFavs, persistLooks, presetToLook, type SavedLook } from "@/ui/store";
 import { PRESETS } from "@/presets";
 import { useToasts } from "@/ui/useToasts";
-import { ProfileScreen, type ProfileLook } from "@/ui/ProfileScreen";
+import type { ProfileLook } from "@/ui/ProfileScreen";
+const ProfileScreen = dynamic(() => import("@/ui/ProfileScreen").then((m) => m.ProfileScreen), { ssr: false });
 import { decodeProfile, EMPTY_PROFILE, loadProfile, persistProfile, type Profile } from "@/ui/profile";
 import { CameraIcon } from "@/ui/CameraIcon";
 import { sampleScene } from "@/ui/sampleScene";
@@ -168,6 +171,9 @@ export default function PixiApp() {
   const dr = useDraft();
   const [camId, setCamId] = useState(CAMERAS[0].preset.id);
   const [effects, setEffects] = useState<Set<EffectId>>(new Set());
+  /** The mixer: a second look blended over the first. */
+  const [mixId, setMixId] = useState<string | null>(null);
+  const [mixAmt, setMixAmt] = useState(0.5);
   const [stamp, setStamp] = useState("preset");
   const [brand, setBrand] = useState("All");
   const [shelf, setShelf] = useState(false);
@@ -232,6 +238,7 @@ export default function PixiApp() {
   const building = view === "builder" && dr.draft;
   const aspect = aspectId === "look" ? camDef.preset.aspect ?? 3 / 4 : ASPECTS.find((a) => a.id === aspectId)!.v;
 
+  const mixCam = useMemo(() => (mixId ? allCams.find((c) => c.preset.id === mixId) ?? null : null), [mixId, allCams]);
   const preset = useMemo(() => {
     if (building && dr.draft) return lookToPreset(dr.draft);
     const withFx = withEffects(withFilm(camDef.preset, film), { effects, stamp });
@@ -241,11 +248,11 @@ export default function PixiApp() {
     return { ...moded, overlays: [...base, ...frame, ...watermarkOverlays(wmId, camDef, wmText)] };
   }, [camDef, film, effects, stamp, mode, pro, focus, portraitBlur, wmId, wmText, frameId, building, dr.draft]);
 
-  const optsRef = useRef({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] as LayerSpec[] });
+  const optsRef = useRef<{ preset: typeof preset; intensity: number; mirror: boolean; lcd: LcdMode; aspect: number; zoom: number; lens: LayerSpec[]; mix?: { layers: LayerSpec[]; t: number } }>({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
-    viewRef.current = view; bootRef.current = boot; sheetRef.current = shelf || proSheet || vproSheet || !!restyleFor;
-    optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers };
+    viewRef.current = view; bootRef.current = boot; sheetRef.current = proSheet || vproSheet || !!restyleFor;
+    optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers, mix: mixCam && mixAmt > 0 ? { layers: mixCam.preset.layers, t: mixAmt } : undefined };
   });
 
   // Restore and persist simple settings. Reading localStorage must wait for mount so server and first client render match.
@@ -1340,6 +1347,25 @@ export default function PixiApp() {
               </section>
             ))}
             <section>
+              <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Mix with another look</h3>
+              <div className="flex gap-2 overflow-x-auto px-4 pb-1">
+                <button onClick={() => { tap(); setMixId(null); }} className={chip(!mixId)}>None</button>
+                {allCams.filter((c) => c.preset.id !== camId).map((c) => (
+                  <button key={c.preset.id} onClick={() => { tap(); setMixId(c.preset.id); }} className={chip(mixId === c.preset.id)}>{c.preset.name}</button>
+                ))}
+              </div>
+              {mixId && (
+                <div className="px-4 pt-3">
+                  <div className="flex items-baseline justify-between pb-1.5">
+                    <span className="text-[0.8125rem] text-white/55">{camDef.preset.name}</span>
+                    <span className="text-[0.8125rem] tabular-nums text-white/55">{Math.round(mixAmt * 100)}%</span>
+                    <span className="text-[0.8125rem] text-white/55">{mixCam?.preset.name}</span>
+                  </div>
+                  <input aria-label="Mix amount" type="range" min={0} max={1} step={0.01} value={mixAmt} onChange={(e) => setMixAmt(+e.target.value)} className="w-full accent-[var(--accent)]" />
+                </div>
+              )}
+            </section>
+            <section>
               <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Extra effects</h3>
               <div className="flex gap-2 overflow-x-auto px-4 pb-1">
                 {EFFECTS.filter((e) => e.id !== "frame").map((e) => (
@@ -1358,7 +1384,7 @@ export default function PixiApp() {
       </Sheet>
 
       <Sheet open={vproSheet} onClose={() => setVproSheet(false)} title="Video pro">
-        <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} />
+        <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} onAspect={setAspectId} bars={effects.has("scope239")} onBars={(on) => setEffects((prev) => { const n = new Set(prev); if (on) n.add("scope239"); else n.delete("scope239"); return n; })} />
       </Sheet>
       <Restyle shot={restyleFor} cameras={allCams} quality={settings.quality} onClose={() => setRestyleFor(null)}
         onSave={async (r: RestyleResult) => { await addShot(r.blob, "photo", "jpg", { develop: false, orig: r.orig, meta: { camera: r.camera, look: r.look, film: r.film } }); setRestyleFor(null); say("Saved as a new photo"); }} />

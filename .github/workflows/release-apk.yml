@@ -1,0 +1,84 @@
+name: Release APK
+# Builds the signed Android APK in GitHub Actions, so it no longer has to be built on a laptop.
+#
+# Run it from the Actions tab ("Run workflow") or push a tag like v1.4.0 (tag pushes also publish a GitHub Release).
+#
+# One-time setup, in the repo's Settings → Secrets and variables → Actions:
+#   ANDROID_KEYSTORE_BASE64   the release keystore, base64 encoded (base64 -w0 pixi-release.jks)
+#   ANDROID_KEYSTORE_PASSWORD the keystore password
+#   ANDROID_KEY_ALIAS         the key alias
+#   ANDROID_KEY_PASSWORD      the key password
+# Keep the keystore backed up somewhere safe: a new one cannot update an app installed under the old one.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version name, e.g. 1.4.0 (defaults to the tag, or 0.0.<run number>)"
+        required: false
+permissions:
+  contents: write
+concurrency:
+  group: release-apk
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Version
+        id: v
+        run: |
+          NAME="${{ inputs.version }}"
+          if [ -z "$NAME" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then NAME="${GITHUB_REF_NAME#v}"; fi
+          if [ -z "$NAME" ]; then NAME="0.0.${GITHUB_RUN_NUMBER}"; fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm run check
+      - run: PIXI_TARGET=app npx next build
+      - run: npx cap sync android
+      - name: Restore the signing key
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > android/app/pixi-release.jks
+          {
+            echo "storeFile=pixi-release.jks"
+            echo "storePassword=$KS_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > android/keystore.properties
+      - name: Build the release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PpixiVersionCode=${{ steps.v.outputs.code }} -PpixiVersionName=${{ steps.v.outputs.name }}
+      - name: Name the file
+        run: |
+          mkdir -p dist
+          if [ "$HAS_KEYSTORE" = "true" ]; then SUF=""; else SUF="-UNSIGNED"; fi
+          cp android/app/build/outputs/apk/release/*.apk "dist/pixi-${{ steps.v.outputs.name }}${SUF}.apk"
+          ls -la dist
+      - name: No signing key found
+        if: env.HAS_KEYSTORE != 'true'
+        run: echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, so this APK is unsigned and cannot be installed. Add the four secrets listed at the top of this workflow."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixi-apk-${{ steps.v.outputs.name }}
+          path: dist/*.apk
+      - name: Publish a GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true

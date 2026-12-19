@@ -5,7 +5,7 @@ export type VideoRes = "720" | "1080" | "4k";
 
 export interface VideoPro {
   res: VideoRes;
-  fps: 24 | 25 | 30 | 60;
+  fps: 24 | 30 | 60;
   mbps: number;
   /** Shutter angle in degrees. 180 is the cinema standard (1/48 s at 24 fps). */
   shutterAuto: boolean;
@@ -28,7 +28,7 @@ export const VIDEO_PRO_DEFAULT: VideoPro = {
 
 export const RES_SIDE: Record<VideoRes, number> = { "720": 1280, "1080": 1920, "4k": 3840 };
 export const RES_LABEL: Record<VideoRes, string> = { "720": "720p", "1080": "1080p", "4k": "4K" };
-export const FPS_CHOICES: VideoPro["fps"][] = [24, 25, 30, 60];
+export const FPS_CHOICES: VideoPro["fps"][] = [24, 30, 60];
 export const ANGLES = [90, 144, 172, 180, 270, 360];
 
 const KEY = "pixi:vpro:v1";
@@ -40,7 +40,7 @@ export function loadVideoPro(): VideoPro {
     const bool = (v: unknown, f: boolean) => (typeof v === "boolean" ? v : f);
     return {
       res: raw.res === "720" || raw.res === "1080" || raw.res === "4k" ? raw.res : d.res,
-      fps: FPS_CHOICES.includes(raw.fps as 24) ? (raw.fps as VideoPro["fps"]) : d.fps,
+      fps: FPS_CHOICES.includes(raw.fps as 24) ? (raw.fps as VideoPro["fps"]) : (raw.fps as number) === 25 ? 30 : d.fps,
       mbps: num(raw.mbps, 2, 60, d.mbps),
       shutterAuto: bool(raw.shutterAuto, d.shutterAuto), angle: num(raw.angle, 45, 360, d.angle),
       isoAuto: bool(raw.isoAuto, d.isoAuto), iso: num(raw.iso, 0, 1, d.iso),

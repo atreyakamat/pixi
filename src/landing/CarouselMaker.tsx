@@ -7,6 +7,7 @@ import { applyLook } from "@/ui/applyLook";
 import { PRESETS, presetById } from "@/presets";
 import { thumbFor } from "@/ui/thumbs";
 import { PanoSplit } from "@/ui/PanoSplit";
+import { ScrollCanvas } from "@/ui/ScrollCanvas";
 import { DEFAULTS } from "@/ui/settings";
 
 /**
@@ -38,6 +39,7 @@ export function CarouselMaker() {
   /** Photo ids left out of the download, so one page can be re-saved after a small change. */
   const [left, setLeft] = useState<string[]>([]);
   const [pano, setPano] = useState(false);
+  const [scrollOpen, setScrollOpen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Photos run through the chosen look, made once each and kept until the look changes. */
   const litCache = useRef(new Map<string, Promise<ImageBitmap>>());
@@ -243,7 +245,7 @@ export function CarouselMaker() {
         uploaded — your photos are drawn in this browser and never leave your device.
       </p>
 
-      <div className="mt-8 grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section>
           <div className="relative overflow-hidden rounded-2xl bg-white/[0.04] p-4">
             <canvas ref={canvasRef} className="mx-auto block h-auto w-full max-w-[420px] rounded-lg"
@@ -278,6 +280,7 @@ export function CarouselMaker() {
               {pics.length ? "Add more photos" : "Choose photos"}
             </button>
             <button onClick={() => setPano(true)} className="mt-2 w-full rounded-2xl bg-white/[0.08] py-3 text-[0.9375rem] font-medium">Split one panorama into slices</button>
+            <button onClick={() => setScrollOpen(true)} className="mt-2 w-full rounded-2xl bg-[var(--accent)] py-3 text-[0.9375rem] font-semibold text-black">Scroll canvas: photos that run across pages</button>
             <input ref={fileRef} type="file" accept="image/*" multiple hidden
               onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />
             {pics.length > 0 && (
@@ -365,6 +368,7 @@ export function CarouselMaker() {
           </div>
         </section>
       </div>
+      {scrollOpen && <ScrollCanvas photos={[]} looks={PRESETS.slice(0, 60).map((l) => ({ id: l.id, name: l.name, preset: l }))} settings={DEFAULTS} onClose={() => setScrollOpen(false)} onExport={download} onShare={download} download />}
       {pano && <PanoSplit photos={[]} settings={DEFAULTS} onClose={() => setPano(false)} onExport={download} onShare={download} download />}
     </main>
   );

@@ -169,6 +169,24 @@ export const LAYER_DEFS: Record<GpuLayerKind, LayerDef> = {
       c = mix(c, c*hc, p_highAmt*b);
     `,
   },
+  // Film loaded backwards: light reaches the red layer first, so brightness decides the colour.
+  // Shadows go deep red, mids orange, highlights yellow-white, whatever the original hue was.
+  redscale: {
+    label: "Redscale",
+    params: [
+      p("amount", 0.9, 0, 1, 0.01, "Amount"),
+      p("rGamma", 0.55, 0.3, 1.2, 0.01, "Red curve"),
+      p("gGamma", 1.5, 0.8, 3, 0.01, "Green curve"),
+      p("bGamma", 4, 1.5, 8, 0.1, "Blue curve"),
+      p("gGain", 0.82, 0.3, 1.2, 0.01, "Green level"),
+      p("bGain", 0.3, 0, 0.8, 0.01, "Blue level"),
+    ],
+    body: /* glsl */ `
+      float y = clamp(dot(c, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+      vec3 rs = vec3(pow(y, p_rGamma), pow(y, p_gGamma)*p_gGain, pow(y, p_bGamma)*p_bGain);
+      c = mix(c, rs, p_amount);
+    `,
+  },
   channelMix: {
     label: "Channel mix",
     params: [
@@ -262,6 +280,17 @@ export const LAYER_DEFS: Record<GpuLayerKind, LayerDef> = {
       c += nl*p_noise*0.3 + nc*p_chromaNoise*0.3;
       float lv = mix(256.0, 10.0, p_levels);
       c = floor(c*lv + 0.5)/lv;
+    `,
+  },
+  letterbox: {
+    label: "Letterbox",
+    params: [p("ratio", 2.39, 1.2, 3, 0.01, "Widescreen ratio"), p("soft", 0.0, 0, 1, 0.01, "Edge softness")],
+    body: /* glsl */ `
+      float aspect = u_res.x/u_res.y;
+      float vis = min(1.0, aspect / p_ratio);
+      float e = max(0.0005, p_soft*0.01);
+      float m = 1.0 - smoothstep(vis*0.5 - e, vis*0.5 + e, abs(uv.y - 0.5));
+      c *= m;
     `,
   },
   vignette: {
