@@ -4,8 +4,9 @@ import { I, type IconName } from "./icons";
 import { smooth, tap } from "./motion";
 import { useLang } from "./i18n";
 
-export type View = "camera" | "looks" | "builder" | "roll" | "share" | "build" | "settings" | "profile" | "learn";
+export type View = "home" | "edit" | "camera" | "looks" | "builder" | "roll" | "share" | "build" | "settings" | "profile" | "learn";
 const TABS: [View, string, IconName][] = [
+  ["home", "Home", "home"],
   ["camera", "Camera", "camera"],
   ["looks", "Looks", "looks"],
   ["roll", "Roll", "roll"],
@@ -13,7 +14,7 @@ const TABS: [View, string, IconName][] = [
 ];
 
 /** Which tab should light up for a screen that is not itself a tab. */
-const GROUP: Record<string, View> = { builder: "looks", share: "looks", settings: "looks", profile: "looks" };
+const GROUP: Record<string, View> = { builder: "looks", share: "looks", settings: "looks", profile: "looks", edit: "home" };
 
 export function Nav({ view, onChange, disabled }: { view: View; onChange: (v: View) => void; disabled?: boolean }) {
   const active = GROUP[view] ?? view;

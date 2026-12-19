@@ -120,10 +120,15 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
   const { docs, at } = past;
   const doc = docs[at];
   const tpl = useMemo(() => layoutById(doc.tplId), [doc.tplId]);
+  // "touched" says someone has arranged something by hand, so home can offer to pick it back up.
+  // The smart start alone isn't work worth returning to.
+  const touched = useRef<boolean | null>(null);
   useEffect(() => {
-    const t = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ doc, skipped })); } catch { /* storage full or blocked: the draft is a convenience */ } }, 400);
+    if (touched.current === null) { try { touched.current = !seed?.length && !!(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "{}") as { touched?: boolean }).touched; } catch { touched.current = false; } }
+    if (docs.length > 1) touched.current = true;
+    const t = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ doc, skipped, touched: touched.current })); } catch { /* storage full or blocked: the draft is a convenience */ } }, 400);
     return () => clearTimeout(t);
-  }, [doc, skipped]);
+  }, [doc, skipped, docs.length, seed]);
   const sign = settings.sign && handle ? `@${handle}` : undefined;
   const carousel = isCarousel(tpl);
   const maxPages = tpl.slides?.max ?? tpl.slots.length;

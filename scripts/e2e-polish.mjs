@@ -1,8 +1,11 @@
-// The Apple-polish round: two-screen onboarding, hidden controls, instant shutter feedback,
+// The Apple-polish round: one-screen permissions, home with four modes, hidden controls, instant shutter feedback,
 // develop → thumbnail hand-off, calm toasts, empty roll, builder behind Advanced, Build smart start.
 import puppeteer from "puppeteer-core";
 const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"] });
-const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
+// Onboarding's "Allow all" also asks for location; grant it so the ask answers at once.
+await b.defaultBrowserContext().overridePermissions("http://localhost:3111", ["geolocation"]);
+const p = await b.newPage(); await p.setGeolocation({ latitude: 15.49, longitude: 73.83 });
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
 const errs=[]; p.on("pageerror",e=>errs.push("PE "+e)); p.on("console",m=>{ if(m.type()==="error") errs.push("CE "+m.text()); });
 const s=ms=>new Promise(r=>setTimeout(r,ms));
 const has=(re)=>p.evaluate(x=>{const r=new RegExp(x,"i");return [...document.querySelectorAll("button")].some(b=>r.test(b.textContent.trim())||r.test(b.getAttribute("aria-label")||""));},re.source);
@@ -14,23 +17,25 @@ const until=async(f,ms=20000)=>{ const t=Date.now(); while(Date.now()-t<ms){ if(
 const click=async(re)=>{ let ok=false; await until(async()=>(ok=await clickNow(re)),15000); return ok; };
 const R={};
 
-// Fresh install: the promise, the showcase, then one screen per permission, then where photos go.
+// Fresh install: the promise, the showcase, then every permission on one screen. Then home.
 await p.goto("http://localhost:3111",{waitUntil:"domcontentloaded"}); await s(4500);
 R.onboard1 = await until(async()=>/Free\. On-device\./.test(await text()));
 await p.screenshot({path:"/tmp/p-1-onboard.png"});
 await click(/^Continue$/); await s(900);
 R.onboard2 = await until(async()=>/many films/i.test(await text()));
 await click(/^Continue$/); await s(900);
-R.onboardCamera = await until(()=>has(/^Allow camera$/));
+R.onboardPerms = await until(async()=>/What Pixi uses/.test(await text()) && await has(/^Allow all$/));
 await p.screenshot({path:"/tmp/p-2-onboard.png"});
-await click(/^Allow camera$/);
-for (let i=0;i<40 && !(await has(/^Allow microphone$/));i++) await s(250);
-R.onboardMic = await has(/^Allow microphone$/);
-await click(/^Skip, silent videos$/); await s(900);
-await click(/^Skip, no location tag$/); await s(900);
-R.onboardSave = await until(()=>has(/^Use my gallery$/));
-await click(/^Use my gallery$/); await s(5500);
-R.onboardDone = !(/Where photos go/.test(await text())) && !(await has(/^Use my gallery$/));
+await click(/^Allow all$/);
+R.permsAnswered = await until(()=>has(/^Camera: allowed$/));
+await click(/^Continue$/); await s(1500);
+R.onboardDone = await until(async()=>!/What Pixi uses/.test(await text()));
+
+// Home: four modes, and the camera is off until it's opened.
+R.home = await until(async()=>/What are we making\?/.test(await text()));
+R.fourModes = (await Promise.all([/^Open Camera$/,/^Open Edit$/,/^Open Carousels$/,/^Open Photo booth$/].map(has))).every(Boolean);
+await p.screenshot({path:"/tmp/p-2b-home.png"});
+await click(/^Open Camera$/); await s(2500);
 
 // Camera: controls hidden until asked for.
 R.controlsHidden = !(await has(/^Flash:/));
@@ -81,6 +86,20 @@ await p.evaluate(()=>document.querySelector('button[aria-label^="Open photo"]')?
 R.viewerOpen = await until(()=>has(/^Close$/));
 await p.screenshot({path:"/tmp/p-9-viewer.png"});
 await click(/^Close$/); await s(800);
+
+// Edit from home: pick a photo from the roll or the phone.
+await click(/^Home$/); await s(900);
+R.homeLatest = await until(()=>has(/^Open this photo$/));
+await click(/^Open Edit$/); await s(900);
+R.editPicker = await until(async()=>/Edit a photo/.test(await text()) && await has(/^Edit this photo$/) && await has(/^From your phone$/));
+await p.screenshot({path:"/tmp/p-9b-edit.png"});
+await click(/^Back to home$/); await s(700);
+
+// Photo booth from home lands on the camera in booth mode; the camera's Home button goes back.
+await click(/^Open Photo booth$/); await s(2500);
+R.boothCamera = await until(async()=>!!(await p.evaluate(()=>!document.querySelector('nav[aria-label="Main"]'))) && await has(/^Home$/));
+await click(/^Home$/); await s(900);
+R.backHome = await until(async()=>/What are we making\?/.test(await text()));
 
 // Settings: performance numbers exist after shooting.
 await click(/^Looks$/); await s(900); await click(/^Settings$/); await s(900);
