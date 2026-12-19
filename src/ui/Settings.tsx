@@ -550,7 +550,9 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
 
         <Group title="About">
           <Row label="Pixi" sub={isNative() ? "Android app" : "Web app"} />
-          <Row label="Free. On-device. No account." sub="Every look is rendered on this phone. Pixi has no server, no sign-in and no analytics, so your photos never leave the phone unless you share them." />
+          <Row label="Free. On-device. No account." sub={isNative()
+            ? "Every look is rendered on this phone. The Android app has no server, no sign-in and no analytics, so your photos never leave the phone unless you share them."
+            : "Every look is rendered on this device. Photos stay in this browser unless you share them or turn on Cloud backup. The website keeps anonymous daily visit counts, never a photo."} />
           <a href="/privacy/" className="block px-4 py-3 text-[0.9375rem] text-[var(--accent)]">Privacy policy</a>
         </Group>
       </div>
