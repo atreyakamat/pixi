@@ -19,7 +19,7 @@ export function Nav({ view, onChange, disabled }: { view: View; onChange: (v: Vi
   const active = GROUP[view] ?? view;
   const { t } = useLang();
   return (
-    <nav aria-label="Main" className="relative z-30 flex shrink-0 justify-center border-t border-white/[0.07] bg-black/80 px-3 pt-1.5 backdrop-blur-xl safe-b">
+    <nav aria-label="Main" className="relative z-30 flex shrink-0 justify-center border-t border-[var(--hw-line)] bg-[var(--hw-base)] px-3 pt-1.5 safe-b">
       {TABS.map(([v, label, icon]) => {
         const on = active === v;
         return (

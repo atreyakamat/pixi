@@ -258,7 +258,7 @@ export function ProfileScreen({ profile, setProfile, shots, looks, myLooks, isBu
 
       <AnimatePresence>
         {showQr && qr && (
-          <motion.div key="qr" role="dialog" aria-label="Your profile QR code" className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/85 px-8 backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} onClick={() => setShowQr(false)}>
+          <motion.div key="qr" role="dialog" aria-label="Your profile QR code" className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/92 px-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} onClick={() => setShowQr(false)}>
             <motion.div initial={{ scale: 0.86, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0 }} transition={reveal} className="w-full max-w-[18rem] rounded-[28px] bg-white p-5 text-center text-black">
               <img src={qr.url} alt="QR code for your Pixi profile" className="w-full" style={{ imageRendering: "pixelated" }} />
               <div className="mt-3 text-[1.0625rem] font-semibold">{profile.name.trim() || `@${profile.handle}`}</div>

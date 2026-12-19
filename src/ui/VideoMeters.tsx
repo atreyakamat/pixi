@@ -36,7 +36,7 @@ export function VideoMeters({ source, histo, zebra, active }: { source: React.Re
       {zebra && <canvas ref={zRef} width={96} height={128} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ imageRendering: "pixelated" }} />}
       {histo && m && (
         <div role="img" aria-label={`Histogram. ${m.clip > 0.02 ? "Highlights are clipping." : m.dark > 0.3 ? "Large dark area." : "Exposure looks balanced."}`}
-          className="pointer-events-none absolute bottom-3 left-3 w-[92px] rounded-lg bg-black/55 p-1.5 backdrop-blur-md">
+          className="pointer-events-none absolute bottom-3 left-3 w-[92px] rounded-lg bg-[var(--hw-veil)] p-1.5">
           <svg viewBox="0 0 64 24" className="h-[34px] w-full">
             {m.bins.map((b, i) => <rect key={i} x={i} y={24 - b * 24} width={0.9} height={b * 24} fill={i > 60 ? "#ff6b5e" : "rgba(255,255,255,.85)"} />)}
           </svg>

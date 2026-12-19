@@ -199,7 +199,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           <div className="mt-2 flex items-center gap-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }} role="group" aria-label="Filter your roll">
             {([["all", "All"], ["liked", "Hearted"], ["photo", "Photos"], ["video", "Videos"], ...topLooks.map((l) => [`look:${l}`, l] as const)] as const).map(([v, label]) => (
               <button key={v} onClick={() => { tap(); setChip(v); }} aria-pressed={chip === v}
-                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.75rem] font-medium ${chip === v ? "bg-white text-black" : "bg-white/[0.08] text-white/75"}`}>{label}</button>
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.75rem] font-medium ${chip === v ? "bg-[var(--accent)] text-black" : "bg-[var(--hw-chip)] text-white/75 hw-edge"}`}>{label}</button>
             ))}
           </div>
         </div>
@@ -303,16 +303,16 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
             className="fixed inset-x-0 bottom-[66px] z-30 mx-auto flex w-full max-w-md gap-2 px-4 pb-2">
             {onBlend && chosen.length === 2 && chosen.every((id) => shots.find((x) => x.id === id)?.kind === "photo") && (
               <button aria-label="Blend as a double exposure" onClick={() => { const a = shots.find((x) => x.id === chosen[0]), b = shots.find((x) => x.id === chosen[1]); if (a && b) onBlend(a, b); stopPicking(); }}
-                className="h-[50px] rounded-2xl bg-white/[0.12] px-4 text-[0.875rem] font-semibold backdrop-blur">Blend</button>
+                className="h-[50px] rounded-2xl bg-[var(--hw-chip)] px-4 text-[0.875rem] font-semibold hw-edge">Blend</button>
             )}
             {chosen.some((id) => shots.find((x) => x.id === id)?.kind === "photo") && (
-              <button aria-label="Print as stickers" onClick={() => { tap(); setPrint(true); }} className="h-[50px] rounded-2xl bg-white/[0.12] px-4 text-[0.875rem] font-semibold backdrop-blur">Stickers</button>
+              <button aria-label="Print as stickers" onClick={() => { tap(); setPrint(true); }} className="h-[50px] rounded-2xl bg-[var(--hw-chip)] px-4 text-[0.875rem] font-semibold hw-edge">Stickers</button>
             )}
             <button onClick={() => { onMakeStrip(chosen); stopPicking(); }} className="flex-1 rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black shadow-[0_8px_30px_rgba(0,0,0,.7)]">
               Build with {chosen.length}
             </button>
             <button aria-label="Delete selected" onClick={() => { chosen.forEach((id) => { const s2 = shots.find((x) => x.id === id); if (s2) onDelete(s2); }); stopPicking(); }}
-              className="flex h-[50px] w-[50px] items-center justify-center rounded-2xl bg-white/[0.12] text-[#ff453a] backdrop-blur"><I n="trash" className="h-[19px] w-[19px]" /></button>
+              className="flex h-[50px] w-[50px] items-center justify-center rounded-2xl bg-[var(--hw-chip)] text-[#ff453a] hw-edge"><I n="trash" className="h-[19px] w-[19px]" /></button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -402,11 +402,11 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
         <div className="space-y-4 px-4">
           <p className="text-[0.8125rem] text-white/55">{chosen.filter((id) => shots.find((x) => x.id === id)?.kind === "photo").length} photos, cut-ready at 300 dpi. Print at 100% with no scaling.</p>
           <div className="flex gap-2" role="group" aria-label="Paper">
-            {(Object.keys(PAPER) as Paper[]).map((k) => <button key={k} aria-pressed={paper === k} onClick={() => setPaper(k)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${paper === k ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`}>{PAPER[k].label}</button>)}
+            {(Object.keys(PAPER) as Paper[]).map((k) => <button key={k} aria-pressed={paper === k} onClick={() => setPaper(k)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${paper === k ? "bg-[var(--accent)] text-black" : "bg-[var(--hw-chip)] text-white/80 hw-edge"}`}>{PAPER[k].label}</button>)}
           </div>
           <div className="flex gap-2" role="group" aria-label="Shape">
-            {([["rounded", "Rounded"], ["circle", "Circle"]] as const).map(([k, l]) => <button key={k} aria-pressed={shape === k} onClick={() => setShape(k)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${shape === k ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`}>{l}</button>)}
-            <button aria-pressed={cut} onClick={() => setCut(!cut)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${cut ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`}>Cut lines</button>
+            {([["rounded", "Rounded"], ["circle", "Circle"]] as const).map(([k, l]) => <button key={k} aria-pressed={shape === k} onClick={() => setShape(k)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${shape === k ? "bg-[var(--accent)] text-black" : "bg-[var(--hw-chip)] text-white/80 hw-edge"}`}>{l}</button>)}
+            <button aria-pressed={cut} onClick={() => setCut(!cut)} className={`rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${cut ? "bg-[var(--accent)] text-black" : "bg-[var(--hw-chip)] text-white/80 hw-edge"}`}>Cut lines</button>
           </div>
           <button disabled={making} onClick={async () => {
             setMaking(true);

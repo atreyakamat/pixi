@@ -20,7 +20,8 @@ await p.screenshot({path:"/tmp/p-2-onboard.png"});
 await click(/^Allow camera$/); await s(5500);
 R.onboardDone = !(/first photo/i.test(await text()));
 
-// Camera: controls hidden until asked for.
+// Camera: full screen, no tab bar; the trick panel is hidden until asked for.
+R.fullScreen = await p.evaluate(()=>!document.querySelector('nav[aria-label="Main"]'));
 R.controlsHidden = !(await has(/^Flash:/));
 await p.screenshot({path:"/tmp/p-3-camera.png"});
 await click(/Show camera controls/); await s(800);
@@ -28,7 +29,8 @@ R.controlsShown = await has(/^Flash:/) && await has(/^Timer:/);
 await p.screenshot({path:"/tmp/p-4-controls.png"});
 await click(/Hide camera controls/); await s(600);
 
-// Empty roll: one sentence, one button.
+// Empty roll: one sentence, one button. The camera is full screen, so the tab bar is one tap away (All looks).
+await click(/^All looks$/); await s(900);
 await click(/^Roll$/); await s(900);
 R.emptyRoll = /Your roll is empty/.test(await text()) && await has(/^Take a photo$/);
 await p.screenshot({path:"/tmp/p-5-empty.png"});
@@ -47,8 +49,8 @@ R.silentSuccess = await p.evaluate(()=>!/Saved to|Kept in Pixi|Downloaded/.test(
 await p.screenshot({path:"/tmp/p-7-landed.png"});
 for (let i=0;i<4;i++){ await click(/^Take photo$/); await s(4200); }
 
-// Looks: builder hidden by default.
-await click(/^Looks$/); await s(2500);
+// Looks: builder hidden by default. "All looks" is the camera's way back to the tabs.
+await click(/^All looks$/); await s(2500);
 R.builderHidden = !(await has(/^Edit /)) && !(await has(/Create a new look/));
 
 // Build opens already filled, with six featured frames and More.

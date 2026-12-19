@@ -38,6 +38,7 @@ const P: Record<string, string> = {
   heart: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z",
   pin: "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01",
+  level: "M2 12h4M18 12h4M8 12a4 4 0 0 1 8 0M12 4v2",
 };
 export type IconName = keyof typeof P;
 export function I({ n, className = "h-5 w-5", w = 1.8, filled = false }: { n: IconName; className?: string; w?: number; filled?: boolean }) {

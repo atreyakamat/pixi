@@ -82,7 +82,15 @@ The shutter shows a copy of the viewfinder in the same frame, then does the full
 
 **Guards.** Instagram takes 20 photos per post, so Build says how many posts a long set becomes. Saving a set that would push older shots past the roll's limit is refused, with Share offered instead, so originals are never dropped as a side effect.
 
+## 9. Full-screen camera, Quiet hardware controls
+
+**Decision.** The camera has no tab bar. The viewfinder runs edge to edge between a slim top bar (all looks, flash, an amber LCD readout, the trick panel) and the shutter cluster. Every other setting lives in the trick panel (`src/ui/TrickPanel.tsx`), which stops above the shutter so you can change something and shoot. Controls use one visual language, "Quiet hardware" (`src/ui/hw.ts`, `--hw-*` in `globals.css`): solid dark buttons with a hairline edge, amber for what is switched on, no live blur anywhere in the app.
+
+**Why.** The picture is the product, so it gets the space. A backdrop blur re-samples the camera picture every frame and costs cheap phones frames; solid chips read just as well. One set of chip and button styles keeps the camera, sheets and Build looking like one device.
+
+**Cost.** The tabs are one tap further from the camera ("All looks", or the last-shot button for Roll). The viewfinder keeps the photo's own shape rather than filling the screen, so what you see is what you get.
+
 ## Known debt
 
-- `src/shell/PixiApp.tsx` is about 1,100 lines and owns too much (camera modes, capture, navigation). The toast queue has moved out to `src/ui/useToasts.ts`; capture should follow as a `useCapture` hook. The e2e suites cover it, which makes that refactor safe to do.
+- `src/shell/PixiApp.tsx` is about 1,400 lines and owns too much (camera modes, capture, navigation). The toast queue has moved out to `src/ui/useToasts.ts`; capture should follow as a `useCapture` hook. The e2e suites cover it, which makes that refactor safe to do.
 - Performance has only been measured in software rendering; see `docs/PERFORMANCE.md`.

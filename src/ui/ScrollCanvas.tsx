@@ -10,6 +10,7 @@ import { applyLook } from "./applyLook";
 import type { Preset } from "@/engine/types";
 import { ext as extOf, mime, type Settings } from "./settings";
 import type { BuildSource } from "./BuildStudio";
+import { chip } from "./hw";
 import {
   ARRANGEMENTS, BACKGROUNDS, FONTS, MAX_PAGES, MIN_PAGES, RATIOS, arrange, blankDoc, docSize, drawScroll, itemBox, newId, recordReel, renderPage,
   type ArrangeId, type FontId, type Item, type PicMap, type RatioId, type ScrollDoc, type SeamKind, type ShapeId,
@@ -270,7 +271,6 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
     finally { setBusy(""); }
   };
 
-  const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.8125rem] font-medium ${on ? "bg-white text-black" : "bg-white/[0.08] text-white/80"}`;
   const slider = (label: string, v: number, min: number, max: number, step: number, set: (n: number) => void, record = true) => (
     <label className="flex items-center gap-3 px-4 text-[0.6875rem] text-white/55">
       <span className="w-[58px]">{label}</span>
@@ -298,7 +298,7 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
             className="block rounded-lg" style={{ width: W * ps, height: PREVIEW_H, touchAction: "none", maxWidth: "none" }} />
         </div>
-        {busy && <span aria-live="polite" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/75 px-4 py-2 text-[0.8125rem] font-medium backdrop-blur">{busy}</span>}
+        {busy && <span aria-live="polite" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--hw-veil)] px-4 py-2 text-[0.8125rem] font-medium hw-edge">{busy}</span>}
       </div>
 
       <div className="shrink-0 space-y-3 pb-3">

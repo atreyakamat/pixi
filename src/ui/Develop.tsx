@@ -33,7 +33,7 @@ export function DevelopCard({ id, src, onDone }: { id: string; src: string; onDo
     <motion.div
       layoutId={`shot-${id}`}
       aria-hidden data-pixi="develop"
-      className="pointer-events-none fixed bottom-[148px] left-6 z-[55] w-[112px] rounded-[8px] bg-[#FBF8F2] p-[7px] pb-[24px] shadow-[0_18px_40px_rgba(0,0,0,.7),0_2px_6px_rgba(0,0,0,.4)]"
+      className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+100px)] left-6 z-[55] w-[112px] rounded-[8px] bg-[#FBF8F2] p-[7px] pb-[24px] shadow-[0_18px_40px_rgba(0,0,0,.7),0_2px_6px_rgba(0,0,0,.4)]"
       initial={still ? { opacity: 0 } : { y: 90, opacity: 0, scale: 0.7, rotate: -6 }}
       animate={{ y: 0, opacity: 1, scale: 1, rotate: still ? 0 : -1.5 }}
       transition={reveal}
