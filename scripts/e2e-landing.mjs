@@ -28,7 +28,9 @@ for (const [name,w,h] of [["phone",390,844],["desktop",1440,900]]) {
   await s(9000);
   r.showcase = await p.evaluate(()=>[...document.querySelectorAll("figure canvas")].map(c=>{ const g=c.getContext("2d"); const dt=g.getImageData(0,0,c.width,c.height).data; const seen=new Set(); for(let i=0;i<dt.length;i+=4*503) seen.add((dt[i]>>4)+","+(dt[i+1]>>4)+","+(dt[i+2]>>4)); return seen.size; }));
   r.links = await p.evaluate(()=>({ app:[...document.querySelectorAll('a[href="/app/"]')].length, privacy:[...document.querySelectorAll('a[href="/privacy/"]')].length }));
-  r.stillHidden = await p.evaluate(()=>[...document.querySelectorAll("main h2, main h3, main p")].filter(e=>parseFloat(getComputedStyle(e).opacity)<0.05 || (e.parentElement && parseFloat(getComputedStyle(e.parentElement).opacity)<0.05)).length);
+  // Text an in-view animation never revealed. Elements not laid out at all (display: none at this width) don't count.
+  r.hiddenText = await p.evaluate(()=>[...document.querySelectorAll("main h2, main h3, main p")].filter(e=>e.getClientRects().length>0 && (parseFloat(getComputedStyle(e).opacity)<0.05 || (e.parentElement && parseFloat(getComputedStyle(e.parentElement).opacity)<0.05))).map(e=>e.textContent.trim().slice(0,40)));
+  r.stillHidden = r.hiddenText.length;
   r.external = external;
   await p.evaluate(()=>scrollTo(0,0)); await s(600);
   await p.screenshot({path:`/tmp/l-${name}-full.png`, fullPage:true});
