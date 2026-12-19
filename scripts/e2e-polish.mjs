@@ -79,3 +79,13 @@ R.oneToast = await p.evaluate(()=>document.querySelectorAll('[role="status"]').l
 console.log(JSON.stringify(R,null,1));
 console.log("errors:", JSON.stringify(errs));
 await b.close();
+
+// Pass or fail, so CI can gate on it. Timings are informational: headless software GL is slow.
+const failed = Object.entries(R).filter(([k, v]) => {
+  if (k === "developAppearsMs") return false;
+  if (k === "featuredFrames") return !(v > 0);
+  if (k === "allFrames") return !(v > R.featuredFrames);
+  if (v && typeof v === "object") return Object.values(v).some((x) => x !== true);
+  return v !== true;
+}).map(([k]) => k);
+if (failed.length || errs.length) { console.error("FAILED:", failed.join(", ") || "page errors"); process.exit(1); }

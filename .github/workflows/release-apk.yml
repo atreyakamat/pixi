@@ -2,6 +2,9 @@ name: Release APK
 # Builds the signed Android APK in GitHub Actions, so it no longer has to be built on a laptop.
 #
 # Run it from the Actions tab ("Run workflow") or push a tag like v1.4.0 (tag pushes also publish a GitHub Release).
+# The release carries pixi-<version>.apk and a copy named pixi.apk. The website's download button goes to
+# releases/latest/download/pixi.apk (see netlify.toml), so publishing a release is how the site gets a new APK.
+# The APK is not committed to git any more.
 #
 # One-time setup, in the repo's Settings → Secrets and variables → Actions:
 #   ANDROID_KEYSTORE_BASE64   the release keystore, base64 encoded (base64 -w0 pixi-release.jks)
@@ -32,7 +35,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: Version
         id: v
         run: |
@@ -68,7 +71,9 @@ jobs:
           mkdir -p dist
           if [ "$HAS_KEYSTORE" = "true" ]; then SUF=""; else SUF="-UNSIGNED"; fi
           cp android/app/build/outputs/apk/release/*.apk "dist/pixi-${{ steps.v.outputs.name }}${SUF}.apk"
-          ls -la dist
+          # A second copy with a fixed name, so releases/latest/download/pixi.apk always works (the website links there).
+          if [ "$HAS_KEYSTORE" = "true" ]; then mkdir -p release && cp "dist/pixi-${{ steps.v.outputs.name }}.apk" release/pixi.apk; fi
+          ls -la dist release 2>/dev/null || true
       - name: No signing key found
         if: env.HAS_KEYSTORE != 'true'
         run: echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, so this APK is unsigned and cannot be installed. Add the four secrets listed at the top of this workflow."
@@ -80,5 +85,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          files: |
+            dist/*.apk
+            release/pixi.apk
           generate_release_notes: true

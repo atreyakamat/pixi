@@ -82,7 +82,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             <Screen key="promise">
               <PixiMark size={88} />
               <h1 className="t-large mt-10">Free. On-device.<br />No account.</h1>
-              <p className="t-body mt-4 max-w-[18rem] text-white/50">A retro camera that develops every shot like an instant print. Your photos never leave the phone.</p>
+              <p className="t-body mt-4 max-w-[18rem] text-white/50">A retro camera that develops every shot like an instant print. {process.env.NEXT_PUBLIC_PIXI_TARGET === "web" ? "Your photos stay in this browser unless you turn on Cloud backup." : "Your photos never leave the phone."}</p>
             </Screen>
           )}
 

@@ -48,3 +48,20 @@ New personal developer accounts (created after 13 November 2023) must run a clos
 ## The web version
 
 `netlify.toml` is set up: build command `PIXI_TARGET=web npx next build`, publish folder `out`. The landing page is at `/`, the app at `/app/`, profiles at `/u/`. After the first deploy, set `NEXT_PUBLIC_PIXI_SITE` to the site's https address when building the Android app, so profile links made on the phone point at it. Connect the repo in Netlify and it deploys on every push to `main`. The camera needs HTTPS, which Netlify provides.
+
+## The APK on GitHub (for the website's download button)
+
+The APK is no longer committed to git. `.github/workflows/release-apk.yml` builds and signs it in GitHub Actions.
+
+Once, add these four secrets in GitHub → the repo → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | your release keystore as one line of base64: `base64 -w0 android/app/pixi-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | the key alias |
+| `ANDROID_KEY_PASSWORD` | the key password |
+
+Use the same keystore that signed the APK people already have installed, or their app can't update.
+
+Every release: push a tag, for example `git tag v1.4.0 && git push origin v1.4.0`. The workflow publishes a GitHub Release with `pixi-1.4.0.apk` and a copy named `pixi.apk`. The website's button (`/downloads/pixi.apk`) redirects to the newest release's `pixi.apk`, so there is nothing else to upload.
