@@ -25,6 +25,10 @@ for (const [name,w,h] of [["phone",390,844],["desktop",1440,900]]) {
   // scroll through so the in-view animations and the showcase run. Half a screen at a time with a pause long enough
   // for slow software GL (CI) to paint, and the height re-read each step since sections grow as they load.
   for (let y=0;y<await p.evaluate(()=>document.documentElement.scrollHeight);y+=Math.round(h*0.5)){ await p.evaluate((y)=>scrollTo(0,y),y); await s(1200); }
+  // Then bring each section that is still unrevealed to the middle of the screen and give it time, so a slow CI
+  // runner can't scroll past a section before its in-view animation fires.
+  const pending = await p.evaluate(()=>[...document.querySelectorAll("main h2, main h3, main p")].map((e,i)=>[e,i]).filter(([e])=>e.getClientRects().length>0 && (parseFloat(getComputedStyle(e).opacity)<0.05 || (e.parentElement && parseFloat(getComputedStyle(e.parentElement).opacity)<0.05))).map(([,i])=>i));
+  for (const i of pending) { await p.evaluate((i)=>document.querySelectorAll("main h2, main h3, main p")[i]?.scrollIntoView({block:"center"}),i); await s(1500); }
   await s(9000);
   r.showcase = await p.evaluate(()=>[...document.querySelectorAll("figure canvas")].map(c=>{ const g=c.getContext("2d"); const dt=g.getImageData(0,0,c.width,c.height).data; const seen=new Set(); for(let i=0;i<dt.length;i+=4*503) seen.add((dt[i]>>4)+","+(dt[i+1]>>4)+","+(dt[i+2]>>4)); return seen.size; }));
   r.links = await p.evaluate(()=>({ app:[...document.querySelectorAll('a[href="/app/"]')].length, privacy:[...document.querySelectorAll('a[href="/privacy/"]')].length }));
