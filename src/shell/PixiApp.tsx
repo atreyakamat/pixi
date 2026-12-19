@@ -15,6 +15,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { I } from "@/ui/icons";
 import { Splash } from "@/ui/Splash";
 import { Onboarding } from "@/ui/Onboarding";
+import { EditPicker, Home, type HomeMode } from "@/ui/Home";
 import { Shutter } from "@/ui/Shutter";
 import { ModeDial } from "@/ui/ModeDial";
 import { CameraCarousel } from "@/ui/CameraCarousel";
@@ -168,8 +169,9 @@ export default function PixiApp() {
   const pinch = useRef<{ d0: number; z0: number } | null>(null);
   const cam = useCamera();
 
-  const [view, setView] = useState<View>("camera");
-  useBackButton(view === "camera", () => setView("camera"));
+  // Pixi opens on the home screen: four modes, the latest shots, and a way back into unfinished work.
+  const [view, setView] = useState<View>("home");
+  useBackButton(view === "home", () => setView("home"));
   const [myLooks, setMyLooks] = useState<SavedLook[]>([]);
   const [looksReady, setLooksReady] = useState(false);
   const [favs, setFavs] = useState<string[]>([]);
@@ -286,8 +288,6 @@ export default function PixiApp() {
       if (s.boothLayout) setBoothLayout(s.boothLayout);
     } catch { /* ignore */ }
     setLooksReady(true);
-    // Returning users already granted access: warm the camera up behind the splash.
-    try { if (localStorage.getItem("pixi:onboarded") === "1") void cam.start("environment"); } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -431,7 +431,7 @@ export default function PixiApp() {
     else if (proSheet) setProSheet(false);
     else if (shelf) setShelf(false);
     else if (tricks) setTricks(false);
-    else if (view !== "camera") { if (view === "builder") dr.open(null); setView("camera"); }
+    else if (view !== "home") { if (view === "builder") dr.open(null); setView("home"); }
     else void import("@capacitor/app").then(({ App }) => App.minimizeApp());
   }; });
   useEffect(() => {
@@ -448,7 +448,7 @@ export default function PixiApp() {
   }, []);
   const finishOnboard = () => {
     try { localStorage.setItem("pixi:onboarded", "1"); } catch { /* ignore */ }
-    setBoot("ready"); void cam.start("environment");
+    setBoot("ready");
   };
 
   interface AddOpts { roll?: string; develop?: boolean; autoSave?: boolean; quiet?: boolean; id?: string; orig?: Blob; meta?: { camera: string; look: string; film?: string } }
@@ -592,6 +592,22 @@ export default function PixiApp() {
     }
   };
   const startCamera = async (facing: "user" | "environment") => { const ok = await cam.start(facing); if (ok) { setError(""); setStill(false); } };
+
+  // The camera runs only while a screen shows it. Entering the camera starts it; going back home turns it off,
+  // so the phone's camera light isn't on while someone is choosing what to do.
+  const camWanted = boot === "ready" && (view === "camera" || view === "builder");
+  useEffect(() => {
+    if (camWanted) { if (!cam.live && !still) void startCamera(cam.facing); }
+    else if (view === "home" && cam.live) cam.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camWanted, view]);
+
+  const openMode = (m: HomeMode) => {
+    if (m === "camera") { if (mode === "booth") setMode("photo"); setView("camera"); }
+    else if (m === "booth") { setMode("booth"); setView("camera"); }
+    else if (m === "carousels") setView("build");
+    else setView("edit");
+  };
 
   const importFile = async (f: File | undefined) => {
     if (!f) return;
@@ -958,7 +974,7 @@ export default function PixiApp() {
       {view === "camera" && (
         // Full-screen camera: the picture takes everything between a slim top bar and the shutter.
         // What is switched on shows on the amber readout; every other setting is in the trick panel.
-        <CameraTopBar onLooks={() => { setTricks(false); setView("looks"); }} disabled={busyCam}
+        <CameraTopBar onHome={() => { setTricks(false); setView("home"); }} onLooks={() => { setTricks(false); setView("looks"); }} disabled={busyCam}
           flashOn={flashOn} onFlash={() => setFlashOn(!flashOn)}
           readout={readout} readoutLabel={readoutLabel} rec={recording} timerSec={timerSec}
           tricksOpen={tricks} onTricks={() => setTricks((v) => !v)} />
@@ -1158,9 +1174,16 @@ export default function PixiApp() {
 
       {view !== "camera" && (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <ErrorBoundary onReset={() => setView("camera")}>
+          <ErrorBoundary onReset={() => setView("home")}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={view} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="min-h-full h-full">
+              {view === "home" && (
+                <Home shots={shots} onPick={openMode} onOpenRoll={() => setView("roll")}
+                  onOpenShot={() => setView("roll")} onSettings={() => setView("settings")} onContinue={() => setView("build")} />
+              )}
+              {view === "edit" && (
+                <EditPicker shots={shots} onPick={setRestyleFor} onImport={importPhotos} onBack={() => setView("home")} />
+              )}
               {view === "looks" && (
                 <Gallery items={galleryItems} selectedId={camId} favs={favs} recentIds={recentIds}
                   onPick={(id) => { setCamId(id); setView("camera"); }}

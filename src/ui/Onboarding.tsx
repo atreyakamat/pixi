@@ -14,50 +14,58 @@ import { FILMS } from "@/presets/films";
 
 type Ask = "idle" | "asking" | "denied" | "done";
 
+/** Kept so the app does not have to know which platform offers a folder. */
+export const onboardingHasFolderStep = () => canPickFolder() && isNative();
+
 /**
- * Five screens: the promise, then one ask each for camera, microphone, location and where files go.
- * Every ask says what it is for before the system prompt appears, and every one can be skipped — a
- * refused permission costs one feature, never the app.
+ * Three screens (four on Android): the promise, the showcase, then every permission on one screen, and on
+ * Android where files go. "Allow all" asks camera, microphone and location one after another; each row can
+ * also be asked or skipped on its own. Every ask says what it is for, and a refused permission costs one
+ * feature, never the app.
  */
 // The browser version has opt-in Cloud backup; the Android app has no way to upload at all. Each says what is true for it.
 const CAMERA_NOTE = process.env.NEXT_PUBLIC_PIXI_TARGET === "web"
-  ? "For the viewfinder. Nothing it sees is uploaded unless you turn on Cloud backup later."
-  : "For the viewfinder. Nothing it sees is uploaded, and Pixi has no way to send it anywhere.";
+  ? "For the viewfinder. Nothing is uploaded unless you turn on Cloud backup."
+  : "For the viewfinder. Nothing it sees leaves the phone.";
+
+type PermKey = "cam" | "mic" | "loc";
+const PERMS: { key: PermKey; icon: "camera" | "mic" | "pin"; title: string; note: string; off: string }[] = [
+  { key: "cam", icon: "camera", title: "Camera", note: CAMERA_NOTE, off: "Blocked. Allow Camera in your phone's Settings, Apps, Pixi, Permissions." },
+  { key: "mic", icon: "mic", title: "Microphone", note: "Sound in videos, only while you record.", off: "Off. Videos record silent." },
+  { key: "loc", icon: "pin", title: "Location", note: "Tags each shot with roughly where it was taken. Never sent anywhere.", off: "Off. Shots won't carry a place." },
+];
+
+const MEDIA: Record<"cam" | "mic", MediaStreamConstraints> = { cam: { video: true }, mic: { audio: true } };
+
+async function askMedia(constraints: MediaStreamConstraints): Promise<boolean> {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia(constraints);
+    st.getTracks().forEach((t) => t.stop());
+    return true;
+  } catch { return false; }
+}
 
 export function Onboarding({ onFinish }: { onFinish: () => void }) {
   const [i, setI] = useState(0);
-  const [cam, setCam] = useState<Ask>("idle");
-  const [mic, setMic] = useState<Ask>("idle");
-  const [loc, setLoc] = useState<Ask>("idle");
+  const [perm, setPerm] = useState<Record<PermKey, Ask>>({ cam: "idle", mic: "idle", loc: "idle" });
+  const [asking, setAsking] = useState(false);
   const [folder, setFolder] = useState<Ask>("idle");
   const [folderName, setFolderName] = useState("");
 
   const next = () => { tap(); setI((n) => n + 1); };
+  const set = (k: PermKey, v: Ask) => setPerm((p) => ({ ...p, [k]: v }));
 
-  const allowCamera = async () => {
-    tap(); setCam("asking");
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: true });
-      s.getTracks().forEach((t) => t.stop());
-      setCam("done");
-      setI(3);
-    } catch { setCam("denied"); }
+  const askOne = async (k: PermKey) => {
+    set(k, "asking");
+    const ok = k === "loc" ? await requestLocation() : await askMedia(MEDIA[k]);
+    set(k, ok ? "done" : "denied");
+    return ok;
   };
 
-  const allowMic = async () => {
-    tap(); setMic("asking");
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-      s.getTracks().forEach((t) => t.stop());
-      setMic("done");
-    } catch { setMic("denied"); }
-    setI(4);
-  };
-
-  const allowLocation = async () => {
-    tap(); setLoc("asking");
-    setLoc((await requestLocation()) ? "done" : "denied");
-    setI(5);
+  const allowAll = async () => {
+    tap(); setAsking(true);
+    for (const p of PERMS) if (perm[p.key] !== "done") await askOne(p.key);
+    setAsking(false);
   };
 
   const choose = async () => {
@@ -70,8 +78,11 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
   };
 
   // The folder step is Android-only; elsewhere the gallery is the only destination there is.
-  const steps = canPickFolder() ? 6 : 5;
+  const hasFolder = onboardingHasFolderStep();
+  const steps = hasFolder ? 4 : 3;
   const done = () => { tap(); onFinish(); };
+  const answered = PERMS.every((p) => perm[p.key] === "done" || perm[p.key] === "denied");
+  const afterPerms = () => { tap(); if (hasFolder) setI(3); else onFinish(); };
 
   return (
     <motion.div className="fixed inset-0 z-[90] flex flex-col bg-black safe-t safe-b" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -81,7 +92,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
         ))}
       </div>
 
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden px-8">
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden px-6">
         <AnimatePresence mode="wait" initial={false}>
           {i === 0 && (
             <Screen key="promise">
@@ -95,44 +106,37 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             <Screen key="showcase">
               <h1 className="t-title1">One photo, many films</h1>
               <Showcase />
-              <p className="t-body mt-4 max-w-[18rem] text-white/50">Every look behaves like real film: grain, halation, faded blacks. Next, a few quick permissions so you can shoot.</p>
+              <p className="t-body mt-4 max-w-[18rem] text-white/50">Every look behaves like real film: grain, halation, faded blacks. Next, the permissions Pixi uses, all on one screen.</p>
             </Screen>
           )}
 
           {i === 2 && (
-            <Screen key="camera" icon="camera">
-              <h1 className="t-title1 mt-10">The camera</h1>
-              <p className="t-body mt-4 max-w-[18rem] text-white/50">
-                {cam === "denied"
-                  ? "The camera is blocked. Open your phone's Settings, then Apps, Pixi, Permissions, and allow Camera. Then tap Try again."
-                  : CAMERA_NOTE}
-              </p>
+            <Screen key="perms">
+              <h1 className="t-title1">What Pixi uses</h1>
+              <p className="t-body mt-2 max-w-[19rem] text-white/50">Allow them now so nothing interrupts you later. Skip any of them and only that feature is off.</p>
+              <ul className="mt-6 w-full max-w-sm space-y-2 text-left">
+                {PERMS.map((p, n) => {
+                  const st = perm[p.key];
+                  return (
+                    <motion.li key={p.key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: 0.05 * n }}>
+                      <button onClick={() => { tap(); if (st !== "done" && !asking) void askOne(p.key); }} disabled={asking || st === "asking"}
+                        aria-label={`${p.title}: ${STATE_WORD[st]}`}
+                        className="flex w-full items-center gap-3 rounded-2xl bg-[var(--hw-chip)] px-4 py-3.5 hw-edge">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.07]"><I n={p.icon} className="h-5 w-5" w={1.7} /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[0.9375rem] font-semibold">{p.title}</span>
+                          <span className="block text-[0.75rem] leading-snug text-white/50">{st === "denied" ? p.off : p.note}</span>
+                        </span>
+                        <StateDot st={st} />
+                      </button>
+                    </motion.li>
+                  );
+                })}
+              </ul>
             </Screen>
           )}
 
           {i === 3 && (
-            <Screen key="mic" icon="mic">
-              <h1 className="t-title1 mt-10">Sound in videos</h1>
-              <p className="t-body mt-4 max-w-[18rem] text-white/50">
-                {mic === "denied"
-                  ? "No microphone, so videos will record silent. You can allow it later in Settings."
-                  : "Only used while you hold the shutter to record. Skip it and videos record silent."}
-              </p>
-            </Screen>
-          )}
-
-          {i === 4 && (
-            <Screen key="loc" icon="pin">
-              <h1 className="t-title1 mt-10">Where it was taken</h1>
-              <p className="t-body mt-4 max-w-[18rem] text-white/50">
-                {loc === "denied"
-                  ? "No location, so shots won't carry where they were taken. You can allow it later in Settings."
-                  : "Tags each shot with roughly where it was taken, for your own Roll. Never a map, never sent anywhere."}
-              </p>
-            </Screen>
-          )}
-
-          {i === 5 && (
             <Screen key="save" icon="save">
               <h1 className="t-title1 mt-10">Where photos go</h1>
               <p className="t-body mt-4 max-w-[18rem] text-white/50">
@@ -140,7 +144,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                   ? `Saved to ${folderName}. You can change this any time in Settings.`
                   : folder === "denied"
                     ? "That folder couldn't be used. Pixi will save to your gallery instead."
-                    : "Pick a folder and Pixi saves there. Otherwise photos go to a Pixi album in your gallery."}
+                    : "Every shot is saved automatically. Pick a folder and Pixi saves there; otherwise photos go to a Pixi album in your gallery."}
               </p>
             </Screen>
           )}
@@ -151,27 +155,17 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
         {(i === 0 || i === 1) && <Primary onClick={next}>Continue</Primary>}
 
         {i === 2 && (
-          <>
-            <Primary onClick={allowCamera} disabled={cam === "asking"}>{cam === "denied" ? "Try again" : "Allow camera"}</Primary>
-            <Skip onClick={() => setI(3)}>Not now</Skip>
-          </>
+          answered
+            ? <Primary onClick={afterPerms}>Continue</Primary>
+            : (
+              <>
+                <Primary onClick={allowAll} disabled={asking}>{asking ? "Asking…" : "Allow all"}</Primary>
+                <Skip onClick={afterPerms}>Not now</Skip>
+              </>
+            )
         )}
 
         {i === 3 && (
-          <>
-            <Primary onClick={allowMic} disabled={mic === "asking"}>Allow microphone</Primary>
-            <Skip onClick={() => setI(4)}>Skip, silent videos</Skip>
-          </>
-        )}
-
-        {i === 4 && (
-          <>
-            <Primary onClick={allowLocation} disabled={loc === "asking"}>Allow location</Primary>
-            <Skip onClick={() => setI(5)}>Skip, no location tag</Skip>
-          </>
-        )}
-
-        {i === 5 && (
           <>
             {folder === "done"
               ? <Primary onClick={done}>Start shooting</Primary>
@@ -182,6 +176,15 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       </div>
     </motion.div>
   );
+}
+
+const STATE_WORD: Record<Ask, string> = { done: "allowed", denied: "off", asking: "asking", idle: "not asked yet" };
+
+/** The tick, the pulse or the cross at the end of a permission row. */
+function StateDot({ st }: { st: Ask }) {
+  if (st === "done") return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-black"><I n="check" className="h-4 w-4" w={2.4} /></span>;
+  if (st === "asking") return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10"><span className="h-2 w-2 animate-pulse rounded-full bg-white/70" /></span>;
+  return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hw-edge">{st === "denied" && <I n="close" className="h-3.5 w-3.5 text-white/40" w={2} />}</span>;
 }
 
 const SHOWCASE: { label: string; film: string | null }[] = [
@@ -245,6 +248,3 @@ function Primary({ children, onClick, disabled }: { children: React.ReactNode; o
 function Skip({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return <button onClick={() => { tap(); onClick(); }} className="t-subhead py-2 text-white/45">{children}</button>;
 }
-
-/** Kept so the app does not have to know which platform offers a folder. */
-export const onboardingHasFolderStep = () => canPickFolder() && isNative();

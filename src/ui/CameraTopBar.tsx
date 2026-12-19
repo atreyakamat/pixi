@@ -8,7 +8,9 @@ import { press, snappy, tap } from "./motion";
  * The camera's top bar: the way out to the looks, flash, an amber LCD readout of what the camera is doing,
  * and the trick panel. Everything is a solid button, so it reads over any picture without a blur.
  */
-export function CameraTopBar({ onLooks, flashOn, onFlash, readout, readoutLabel, rec, timerSec, tricksOpen, onTricks, disabled }: {
+export function CameraTopBar({ onHome, onLooks, flashOn, onFlash, readout, readoutLabel, rec, timerSec, tricksOpen, onTricks, disabled }: {
+  /** Back to the home screen's four modes. */
+  onHome?: () => void;
   onLooks: () => void;
   flashOn: boolean; onFlash: () => void;
   /** What the LCD shows, e.g. "PHOTO 3:4", "00:12", "2 OF 4". */
@@ -22,6 +24,12 @@ export function CameraTopBar({ onLooks, flashOn, onFlash, readout, readoutLabel,
     <header className="safe-t relative z-20 shrink-0">
       <div className="grid h-[56px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3">
         <div className="flex items-center gap-2">
+          {onHome && (
+            <motion.button whileTap={press} transition={snappy} disabled={disabled} onClick={() => { tap(); onHome(); }} aria-label="Home"
+              className={`${knob()} h-11 w-11 disabled:opacity-40`}>
+              <I n="home" className="h-5 w-5" />
+            </motion.button>
+          )}
           <motion.button whileTap={press} transition={snappy} disabled={disabled} onClick={() => { tap(); onLooks(); }} aria-label="All looks"
             className={`${knob()} h-11 w-11 disabled:opacity-40`}>
             <I n="looks" className="h-5 w-5" />

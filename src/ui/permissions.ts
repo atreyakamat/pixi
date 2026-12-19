@@ -43,7 +43,11 @@ export interface Fix { lat: number; lon: number }
 export async function requestLocation(): Promise<boolean> {
   if (typeof navigator === "undefined" || !navigator.geolocation) return false;
   return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(() => resolve(true), () => resolve(false), { enableHighAccuracy: false, timeout: 8000, maximumAge: 300_000 });
+    let done = false;
+    const finish = (ok: boolean) => { if (!done) { done = true; resolve(ok); } };
+    navigator.geolocation.getCurrentPosition(() => finish(true), () => finish(false), { enableHighAccuracy: false, timeout: 8000, maximumAge: 300_000 });
+    // Some WebViews never answer an unanswered prompt; onboarding must not hang on it.
+    setTimeout(() => finish(false), 20_000);
   });
 }
 
