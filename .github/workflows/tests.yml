@@ -1,0 +1,50 @@
+name: Tests
+# The three key end-to-end checks from AGENTS.md, in headless Chrome with a fake camera:
+#   e2e-polish.mjs   the main app flow (onboarding, shutter, develop, roll, build, settings)
+#   lens-check.mjs   no look may drag dark corners into a photo
+#   e2e-landing.mjs  the marketing site loads clean and the live demo renders
+# GitHub's Ubuntu runners ship Google Chrome at /usr/bin/google-chrome, which the scripts expect.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - name: Build the app and the website
+        run: |
+          PIXI_TARGET=app npx next build && mv out /tmp/out-app
+          PIXI_TARGET=web npx next build && mv out /tmp/out-web
+      - name: Serve both builds
+        run: |
+          (cd /tmp/out-app && python3 -m http.server 3111 >/tmp/serve-app.log 2>&1 &)
+          (cd /tmp/out-web && python3 -m http.server 3112 >/tmp/serve-web.log 2>&1 &)
+          for port in 3111 3112; do
+            for i in $(seq 1 30); do curl -fs "http://localhost:$port/" >/dev/null && break; sleep 1; done
+          done
+      - name: Lens check
+        run: node scripts/lens-check.mjs
+      - name: App flow
+        if: success() || failure()
+        run: node scripts/e2e-polish.mjs
+      - name: Landing page
+        if: success() || failure()
+        run: node scripts/e2e-landing.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: /tmp/*.png
+          if-no-files-found: ignore

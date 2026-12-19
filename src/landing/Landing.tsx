@@ -25,7 +25,7 @@ const STEPS: { n: string; title: string; body: string }[] = [
 const FACTS: { icon: IconName; title: string; body: string }[] = [
   { icon: "lock", title: "No account", body: "Nothing to sign up for. Open it and shoot." },
   { icon: "camera", title: "On your device", body: "Every look is rendered by your phone's graphics chip. Photos are stored in the app, on the phone." },
-  { icon: "close", title: "No uploads, no ads", body: "The app has no server to send anything to and makes no network requests. This website counts visits and downloads, anonymously, and nothing else." },
+  { icon: "close", title: "No ads, no app uploads", body: "The Android app has no server to send anything to and never uploads a photo. This website counts visits and downloads anonymously. The browser version backs up photos to the cloud only if you turn on Cloud backup." },
   { icon: "save", title: "Your backup, your call", body: "Export the whole roll as a zip whenever you like, and restore it on a new phone." },
 ];
 
@@ -79,7 +79,7 @@ export function Landing() {
               <span className="whitespace-nowrap">Free. On-device.</span><br /><span className="whitespace-nowrap">No account.</span>
             </motion.h1>
             <motion.p initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: 0.14 }} className="mt-6 max-w-[30rem] text-[1.1875rem] leading-[1.45] text-white/65">
-              Pixi turns your phone into a 2003 digicam and develops every shot like an instant print. In the app your photos never leave the phone.
+              Pixi turns your phone into a 2003 digicam and develops every shot like an instant print. In the Android app your photos never leave the phone.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: 0.22 }} className="mt-9 flex flex-wrap items-center gap-3">
               {android && APK ? <ApkButton className="rounded-full bg-white px-7 py-4 text-[1.0625rem] font-semibold text-black transition-transform active:scale-95">Get the Android app</ApkButton> : null}

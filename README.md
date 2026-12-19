@@ -1,8 +1,8 @@
 # Pixi
 
-**Free. On-device. No account. Your photos never leave the phone.**
+**Free. On-device. No account. In the Android app, your photos never leave the phone.**
 
-Pixi is a retro camera that renders every look on your phone's GPU. There is no server, no sign-in, no analytics and no upload. Shoot, pick a look, and pour a roll into photobooth strips, Instagram carousels, contact sheets, 4×6 and 8×10 prints or an A4 sticker sheet — all built on the device from your own photos.
+Pixi is a retro camera that renders every look on your phone's GPU. The Android app has no server, no sign-in, no analytics and no upload. The website keeps anonymous daily visit counts, and the browser version can back photos up to a cloud vault, but only if you turn that on (see the [privacy page](src/app/privacy/page.tsx)). Shoot, pick a look, and pour a roll into photobooth strips, Instagram carousels, contact sheets, 4×6 and 8×10 prints or an A4 sticker sheet — all built on the device from your own photos.
 
 ## What it does
 

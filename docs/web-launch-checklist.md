@@ -9,7 +9,7 @@ Set these, then redeploy. Without them the live counters, the APK button and clo
 | --- | --- |
 | `NEXT_PUBLIC_PIXI_STATS_URL` | `https://htgrkrlddcsikxvhyogg.supabase.co` |
 | `NEXT_PUBLIC_PIXI_STATS_KEY` | the project's **publishable** (anon) key, from Supabase → Project Settings → API |
-| `NEXT_PUBLIC_PIXI_APK` | `/downloads/pixi.apk` |
+| `NEXT_PUBLIC_PIXI_APK` | `/downloads/pixi.apk` (redirects to the newest GitHub Release, see `netlify.toml`) |
 
 Build command stays `PIXI_TARGET=web npm run build`. Only the **web** build reads the Supabase variables; the Android build ignores them.
 
@@ -22,7 +22,7 @@ Already applied: `supabase/pixi_site.sql` (counters) and `supabase/pixi_vault.sq
 
 ## 3. Android
 - Back up `android/keystore.properties` and `android/app/pixi-release.jks` somewhere safe. A new key can't update installed apps.
-- Install `public/downloads/pixi.apk` on the CMF Phone 2 Pro and check: flip, 144Hz smoothness, Wide/Tele, shutter sound.
+- Install the newest release's `pixi.apk` (GitHub → Releases) on the CMF Phone 2 Pro and check: flip, 144Hz smoothness, Wide/Tele, shutter sound.
 
 ## 4. Credits
 - Verify the Unsplash photographer names and IDs (they were inferred from filenames).
