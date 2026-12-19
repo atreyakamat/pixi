@@ -6,31 +6,43 @@ const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, devi
 const errs=[]; p.on("pageerror",e=>errs.push("PE "+e)); p.on("console",m=>{ if(m.type()==="error") errs.push("CE "+m.text()); });
 const s=ms=>new Promise(r=>setTimeout(r,ms));
 const has=(re)=>p.evaluate(x=>{const r=new RegExp(x,"i");return [...document.querySelectorAll("button")].some(b=>r.test(b.textContent.trim())||r.test(b.getAttribute("aria-label")||""));},re.source);
-const click=(re)=>p.evaluate(x=>{const r=new RegExp(x,"i");const el=[...document.querySelectorAll("button")].find(b=>r.test(b.textContent.trim())||r.test(b.getAttribute("aria-label")||""));el?.click();return !!el;},re.source);
+const clickNow=(re)=>p.evaluate(x=>{const r=new RegExp(x,"i");const el=[...document.querySelectorAll("button")].find(b=>r.test(b.textContent.trim())||r.test(b.getAttribute("aria-label")||""));el?.click();return !!el;},re.source);
 const text=()=>p.evaluate(()=>document.body.innerText);
+// CI runs software GL on a shared runner, so screens take a variable time to appear. Wait for things instead of
+// guessing a fixed delay: until() polls a check for up to 20 s, and click() waits up to 15 s for its button.
+const until=async(f,ms=20000)=>{ const t=Date.now(); while(Date.now()-t<ms){ if(await f()) return true; await s(250); } return false; };
+const click=async(re)=>{ let ok=false; await until(async()=>(ok=await clickNow(re)),15000); return ok; };
 const R={};
 
-// Fresh install: onboarding is two screens.
+// Fresh install: the promise, the showcase, then one screen per permission, then where photos go.
 await p.goto("http://localhost:3111",{waitUntil:"domcontentloaded"}); await s(4500);
-R.onboard1 = /Free\. On-device\./.test(await text());
+R.onboard1 = await until(async()=>/Free\. On-device\./.test(await text()));
 await p.screenshot({path:"/tmp/p-1-onboard.png"});
 await click(/^Continue$/); await s(900);
-R.onboard2 = /first photo/i.test(await text()) && await has(/^Allow camera$/);
+R.onboard2 = await until(async()=>/many films/i.test(await text()));
+await click(/^Continue$/); await s(900);
+R.onboardCamera = await until(()=>has(/^Allow camera$/));
 await p.screenshot({path:"/tmp/p-2-onboard.png"});
-await click(/^Allow camera$/); await s(5500);
-R.onboardDone = !(/first photo/i.test(await text()));
+await click(/^Allow camera$/);
+for (let i=0;i<40 && !(await has(/^Allow microphone$/));i++) await s(250);
+R.onboardMic = await has(/^Allow microphone$/);
+await click(/^Skip, silent videos$/); await s(900);
+await click(/^Skip, no location tag$/); await s(900);
+R.onboardSave = await until(()=>has(/^Use my gallery$/));
+await click(/^Use my gallery$/); await s(5500);
+R.onboardDone = !(/Where photos go/.test(await text())) && !(await has(/^Use my gallery$/));
 
 // Camera: controls hidden until asked for.
 R.controlsHidden = !(await has(/^Flash:/));
 await p.screenshot({path:"/tmp/p-3-camera.png"});
 await click(/Show camera controls/); await s(800);
-R.controlsShown = await has(/^Flash:/) && await has(/^Timer:/);
+R.controlsShown = await until(async()=>await has(/^Flash:/) && await has(/^Timer:/));
 await p.screenshot({path:"/tmp/p-4-controls.png"});
 await click(/Hide camera controls/); await s(600);
 
 // Empty roll: one sentence, one button.
 await click(/^Roll$/); await s(900);
-R.emptyRoll = /Your roll is empty/.test(await text()) && await has(/^Take a photo$/);
+R.emptyRoll = await until(async()=>/Your roll is empty/.test(await text()) && await has(/^Take a photo$/));
 await p.screenshot({path:"/tmp/p-5-empty.png"});
 await click(/^Take a photo$/); await s(1500);
 
@@ -53,10 +65,10 @@ R.builderHidden = !(await has(/^Edit /)) && !(await has(/Create a new look/));
 
 // Build opens already filled, with six featured frames and More.
 await click(/^Build$/); await s(2500);
-R.buildFilled = await p.evaluate(()=>/Save \d+ pages to roll|Save to roll/.test(document.body.innerText));
+R.buildFilled = await until(()=>p.evaluate(()=>/Save \d+ pages to roll|Save to roll/.test(document.body.innerText)));
 await click(/^Frame$/); await s(700);
 R.featuredFrames = await p.evaluate(()=>[...document.querySelectorAll("button")].filter(b=>b.querySelector("canvas")&&b.className.includes("w-[80px]")).length);
-R.hasMore = await has(/more frames/i);
+R.hasMore = await until(()=>has(/more frames/i));
 await p.screenshot({path:"/tmp/p-8-build.png"});
 await click(/more frames/i); await s(700);
 R.allFrames = await p.evaluate(()=>[...document.querySelectorAll("button")].filter(b=>b.querySelector("canvas")&&b.className.includes("w-[80px]")).length);
@@ -64,7 +76,7 @@ R.allFrames = await p.evaluate(()=>[...document.querySelectorAll("button")].filt
 // Roll viewer opens from its tile.
 await click(/^Roll$/); await s(1200);
 await p.evaluate(()=>document.querySelector('button[aria-label^="Open photo"]')?.click()); await s(1200);
-R.viewerOpen = await has(/^Close$/);
+R.viewerOpen = await until(()=>has(/^Close$/));
 await p.screenshot({path:"/tmp/p-9-viewer.png"});
 await click(/^Close$/); await s(800);
 
@@ -79,3 +91,13 @@ R.oneToast = await p.evaluate(()=>document.querySelectorAll('[role="status"]').l
 console.log(JSON.stringify(R,null,1));
 console.log("errors:", JSON.stringify(errs));
 await b.close();
+
+// Pass or fail, so CI can gate on it. Timings are informational: headless software GL is slow.
+const failed = Object.entries(R).filter(([k, v]) => {
+  if (k === "developAppearsMs") return false;
+  if (k === "featuredFrames") return !(v > 0);
+  if (k === "allFrames") return !(v > R.featuredFrames);
+  if (v && typeof v === "object") return Object.values(v).some((x) => x !== true);
+  return v !== true;
+}).map(([k]) => k);
+if (failed.length || errs.length) { console.error("FAILED:", failed.join(", ") || "page errors"); process.exit(1); }

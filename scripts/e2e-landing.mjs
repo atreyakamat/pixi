@@ -22,13 +22,19 @@ for (const [name,w,h] of [["phone",390,844],["desktop",1440,900]]) {
   await p.screenshot({path:`/tmp/l-${name}-hero.png`});
   await p.evaluate(()=>document.querySelector('button[aria-label="Take a photo in the demo"]').click()); await s(1500);
   r.printAppears = await p.evaluate(()=>!!document.querySelector('img[alt="The photo you just took, developing"]')?.src.startsWith("data:image/jpeg"));
-  // scroll through so the in-view animations and the showcase run
-  const H=await p.evaluate(()=>document.documentElement.scrollHeight);
-  for (let y=0;y<H;y+=Math.round(h*0.7)){ await p.evaluate((y)=>scrollTo(0,y),y); await s(700); }
+  // scroll through so the in-view animations and the showcase run. Half a screen at a time with a pause long enough
+  // for slow software GL (CI) to paint, and the height re-read each step since sections grow as they load.
+  for (let y=0;y<await p.evaluate(()=>document.documentElement.scrollHeight);y+=Math.round(h*0.5)){ await p.evaluate((y)=>scrollTo(0,y),y); await s(1200); }
+  // Then bring each section that is still unrevealed to the middle of the screen and give it time, so a slow CI
+  // runner can't scroll past a section before its in-view animation fires.
+  const pending = await p.evaluate(()=>[...document.querySelectorAll("main h2, main h3, main p")].map((e,i)=>[e,i]).filter(([e])=>e.getClientRects().length>0 && (parseFloat(getComputedStyle(e).opacity)<0.05 || (e.parentElement && parseFloat(getComputedStyle(e.parentElement).opacity)<0.05))).map(([,i])=>i));
+  for (const i of pending) { await p.evaluate((i)=>document.querySelectorAll("main h2, main h3, main p")[i]?.scrollIntoView({block:"center"}),i); await s(1500); }
   await s(9000);
   r.showcase = await p.evaluate(()=>[...document.querySelectorAll("figure canvas")].map(c=>{ const g=c.getContext("2d"); const dt=g.getImageData(0,0,c.width,c.height).data; const seen=new Set(); for(let i=0;i<dt.length;i+=4*503) seen.add((dt[i]>>4)+","+(dt[i+1]>>4)+","+(dt[i+2]>>4)); return seen.size; }));
   r.links = await p.evaluate(()=>({ app:[...document.querySelectorAll('a[href="/app/"]')].length, privacy:[...document.querySelectorAll('a[href="/privacy/"]')].length }));
-  r.stillHidden = await p.evaluate(()=>[...document.querySelectorAll("main h2, main h3, main p")].filter(e=>parseFloat(getComputedStyle(e).opacity)<0.05 || (e.parentElement && parseFloat(getComputedStyle(e.parentElement).opacity)<0.05)).length);
+  // Text an in-view animation never revealed. Elements not laid out at all (display: none at this width) don't count.
+  r.hiddenText = await p.evaluate(()=>[...document.querySelectorAll("main h2, main h3, main p")].filter(e=>e.getClientRects().length>0 && (parseFloat(getComputedStyle(e).opacity)<0.05 || (e.parentElement && parseFloat(getComputedStyle(e.parentElement).opacity)<0.05))).map(e=>e.textContent.trim().slice(0,40)));
+  r.stillHidden = r.hiddenText.length;
   r.external = external;
   await p.evaluate(()=>scrollTo(0,0)); await s(600);
   await p.screenshot({path:`/tmp/l-${name}-full.png`, fullPage:true});

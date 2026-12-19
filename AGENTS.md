@@ -17,7 +17,11 @@ codebase builds two different targets from one `PIXI_TARGET` env var:
   Netlify as `pixicam` (live at pixicam.netlify.app). Landing page source is `src/landing/`.
 
 Both targets are a Next.js **static export** (`out/`) — there is no server/API route anywhere, by
-design: no account, no uploads, nothing leaves the phone. Don't add one without discussing it first.
+design: no account. The Android app uploads nothing and nothing leaves the phone. The web build talks to
+one Supabase project through RPCs only: anonymous daily counters (`src/landing/track.ts`) and the opt-in
+cloud backup vault (`src/landing/vault.ts`), both off unless the `NEXT_PUBLIC_PIXI_STATS_*` env vars are set.
+Any wording about privacy must stay true for both targets (see `src/app/privacy/page.tsx`). Don't add a
+new network call without discussing it first.
 
 **Where things live:**
 - `src/engine/` — the WebGL2 render pipeline: shaders per "layer" (grain, chromatic aberration, vignette,
@@ -58,18 +62,23 @@ design: no account, no uploads, nothing leaves the phone. Don't add one without 
   keystore can't sign updates to an app already installed under the old one).
 - `cd android && ./gradlew assembleRelease -PpixiVersionCode=N -PpixiVersionName=X.Y.Z` after
   `PIXI_TARGET=app npm run build && npx cap sync android`.
+- Signed releases are built in GitHub Actions by `.github/workflows/release-apk.yml` (push a `v*` tag, or
+  run it by hand). It reads the keystore from four repo secrets: `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Only the user adds these;
+  never create, guess or commit a key. A tag push publishes a GitHub Release with `pixi-<version>.apk`
+  and a fixed-name copy `pixi.apk`.
 - The landing page's "Get the Android app" button is gated behind `NEXT_PUBLIC_PIXI_APK` (empty =
-  hidden). It's set on Netlify to `/downloads/pixi.apk`, and the signed APK is committed straight into
-  `public/downloads/pixi.apk` for the static export to serve — no separate release-hosting infra.
-  This is a ~4.5MB binary replaced wholesale each release; fine for now, revisit (Git LFS or an
-  external host) if releases get frequent.
+  hidden). It's set on Netlify to `/downloads/pixi.apk`. Until the first GitHub Release exists, the
+  last APK stays in `public/downloads/pixi.apk` and is served from there. `netlify.toml` has a
+  non-forced redirect to `github.com/atreyakamat/pixi/releases/latest/download/pixi.apk`, which takes
+  over once that file is deleted. Delete it only after a release with `pixi.apk` is published.
+  **Never commit a new APK to git.**
 - GitHub PR/release creation: `gh pr create` and `gh release create` can be blocked by this
   environment's auto-approval classifier (destructive/unwanted-action heuristic). The REST fallback
   (`gh api repos/OWNER/REPO/pulls -f title=... -f head=... -f base=... -f draft=true -f body=...`)
   works for PRs. The same classifier blocks release creation outright with no REST workaround found
-  yet — if you hit this, stop and tell the user rather than trying to route around it. Hosting a
-  release asset via the Netlify static export (above) sidesteps the need for a GitHub Release
-  entirely, which is how the APK got shipped.
+  yet — if you hit this, stop and tell the user rather than trying to route around it. Releases are
+  published by the Release APK workflow on a tag push instead, so an agent never needs to create one.
 - Netlify site id for `pixicam`: `fcdf35ef-5456-473c-bcab-bac54f7594f4` (useful for the Netlify MCP
   tools — env vars, deploy status — without re-searching for it).
 
