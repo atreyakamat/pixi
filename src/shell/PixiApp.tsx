@@ -17,6 +17,7 @@ import { Splash } from "@/ui/Splash";
 import { Onboarding } from "@/ui/Onboarding";
 import { EditPicker, Home, type HomeMode } from "@/ui/Home";
 import { Editor } from "@/ui/Editor";
+import { CarouselPicker } from "@/ui/CarouselPicker";
 import { Shutter } from "@/ui/Shutter";
 import { ModeDial } from "@/ui/ModeDial";
 import { CameraCarousel } from "@/ui/CameraCarousel";
@@ -202,6 +203,7 @@ export default function PixiApp() {
   const activeRoll = useActiveRoll();
   const [restyleFor, setRestyleFor] = useState<Shot | null>(null);
   const [editFor, setEditFor] = useState<Shot | null>(null);
+  const [buildStart, setBuildStart] = useState<{ tpl?: string; scroll?: boolean } | null>(null);
   /** The trick panel: flash, timer, aspect, grid, level, lenses, strength. Hidden until asked for. */
   const [tricks, setTricks] = useState(false);
   /** The viewfinder is showing a photo from the phone rather than the camera. */
@@ -607,7 +609,7 @@ export default function PixiApp() {
   const openMode = (m: HomeMode) => {
     if (m === "camera") { if (mode === "booth") setMode("photo"); setView("camera"); }
     else if (m === "booth") { setMode("booth"); setView("camera"); }
-    else if (m === "carousels") setView("build");
+    else if (m === "carousels") setView("carousels");
     else setView("edit");
   };
 
@@ -1183,6 +1185,11 @@ export default function PixiApp() {
                 <Home shots={shots} onPick={openMode} onOpenRoll={() => setView("roll")}
                   onOpenShot={() => setView("roll")} onSettings={() => setView("settings")} onContinue={() => setView("build")} onContinueEdit={setEditFor} />
               )}
+              {view === "carousels" && (
+                <CarouselPicker photo={shots.find((x) => x.kind === "photo")?.blob} onBack={() => setView("home")}
+                  onPick={(id) => { setBuildStart({ tpl: id }); setView("build"); }}
+                  onScroll={() => { setBuildStart({ scroll: true }); setView("build"); }} />
+              )}
               {view === "edit" && (
                 <EditPicker shots={shots} onPick={setEditFor} onImport={importPhotos} onBack={() => setView("home")} />
               )}
@@ -1212,7 +1219,7 @@ export default function PixiApp() {
                   setPair={(on: boolean) => setSettings({ ...settings, stripPair: on })} setSign={(on: boolean) => setSettings({ ...settings, sign: on })}
                   handle={profile.handle} onOpenProfile={() => setView("profile")} seed={stripSeed}
                   onOpenCamera={() => setView("camera")} onImportPhotos={importPhotos}
-                  onExport={exportPages} onShare={sharePages} />
+                  onExport={exportPages} onShare={sharePages} start={buildStart} onStarted={() => setBuildStart(null)} />
               )}
               {view === "learn" && (
                 <Learn onClose={() => setView("looks")} onGo={(d) => {

@@ -1,3 +1,4 @@
+import { SCRAPBOOK_STYLES, SEAMLESS_STYLES } from "./scrapbookStyles";
 import { CAROUSEL_STYLES } from "./carouselStyles";
 import type { Decor, Layout, Slot } from "./layouts";
 
@@ -539,6 +540,8 @@ export const LAYOUTS: Layout[] = [
   // carousels: the eight built in, then the twenty-two that live in carouselStyles.ts
   instant, glass, noir, editorial, dump, fullFrame, postcard, mounted,
   ...CAROUSEL_STYLES,
+  // scrapbook pages and seamless (SCRL-style) carousels
+  ...SCRAPBOOK_STYLES, ...SEAMLESS_STYLES,
   // sheets
   contact,
   // prints
