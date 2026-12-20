@@ -85,20 +85,8 @@ export function Editor({ shot, cameras, quality, onClose, onSave }: {
     cutCv.current = cut(ocv, crop.current, PREVIEW_SIDE, cutCv.current ?? undefined);
     paint(view.current, cutCv.current);
     preset.current = editPreset(edit, look);
-    kick();
-    // kick reads the refs set just above
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    kick({ preset, cut: cutCv, inflight, dirty, view });
   }, [src, edit, look]);
-
-  function kick() {
-    const p = preset.current, c = cutCv.current;
-    if (!p || !c) return;
-    if (inflight.current) { dirty.current = true; return; }
-    inflight.current = true;
-    void applyLookToCanvas(c, p, Math.max(c.width, c.height))
-      .then((b) => { if (b) { paint(view.current, b); b.close(); } })
-      .finally(() => { inflight.current = false; if (dirty.current) { dirty.current = false; kick(); } });
-  }
 
   // History: a slider drag or a pan is one step, recorded when it starts.
   const mark = () => { setPast((p) => [...p.slice(-49), edit]); setFuture([]); };
@@ -245,6 +233,23 @@ export function Editor({ shot, cameras, quality, onClose, onSave }: {
       </nav>
     </motion.div>
   );
+}
+
+type Refs<T> = { current: T };
+interface GpuJob {
+  preset: Refs<ReturnType<typeof editPreset>>; cut: Refs<HTMLCanvasElement | null>; view: Refs<HTMLCanvasElement | null>;
+  inflight: Refs<boolean>; dirty: Refs<boolean>;
+}
+
+/** Runs the tone and look on the GPU; a change that lands mid-render triggers exactly one more render. */
+function kick(j: GpuJob) {
+  const p = j.preset.current, c = j.cut.current;
+  if (!p || !c) return;
+  if (j.inflight.current) { j.dirty.current = true; return; }
+  j.inflight.current = true;
+  void applyLookToCanvas(c, p, Math.max(c.width, c.height))
+    .then((b) => { if (b) { paint(j.view.current, b); b.close(); } })
+    .finally(() => { j.inflight.current = false; if (j.dirty.current) { j.dirty.current = false; kick(j); } });
 }
 
 function paint(target: HTMLCanvasElement | null, img: HTMLCanvasElement | ImageBitmap) {

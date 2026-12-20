@@ -290,7 +290,6 @@ export default function PixiApp() {
       if (s.boothLayout) setBoothLayout(s.boothLayout);
     } catch { /* ignore */ }
     setLooksReady(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     try { localStorage.setItem("pixi:v2", JSON.stringify({ camId, aspectId, gridId, timerSec, wmId, wmText, stamp, filmId, frameId, boothLayout })); } catch { /* ignore */ }
