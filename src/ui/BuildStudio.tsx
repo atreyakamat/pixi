@@ -44,6 +44,10 @@ interface Props {
   /** Saves the finished pages into the roll, and to the phone when the person has asked for that. */
   onExport: (blobs: Blob[], extension: string) => Promise<void>;
   onShare: (blobs: Blob[], extension: string) => Promise<void>;
+  /** Opened from the carousel design picker: start with this design, or straight in the scroll canvas. */
+  start?: { tpl?: string; scroll?: boolean } | null;
+  /** Called once `start` has been applied, so it isn't applied again next time Build opens. */
+  onStarted?: () => void;
 }
 
 type Tab = "frame" | "photos" | "look" | "text";
@@ -93,7 +97,7 @@ function loadDraft(have: Set<string>): { doc: Doc; skipped: string[] } | null {
   } catch { return null; }
 }
 
-export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, setSign, handle, onOpenProfile, seed, onOpenCamera, onImportPhotos, onExport, onShare }: Props) {
+export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, setSign, handle, onOpenProfile, seed, onOpenCamera, onImportPhotos, onExport, onShare, start, onStarted }: Props) {
   // History and position move together as one value. Kept apart, two edits in the same tick leave
   // the position pointing past the end of the list, and the screen has nothing to render.
   const [past, setPast] = useState<{ docs: Doc[]; at: number }>(() => {
@@ -235,6 +239,31 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
     });
     setSlot(0);
   };
+
+  // From the design picker: that design, filled with the newest photos if nothing is in it yet.
+  // Applied once, then cleared by onStarted, so setting state here can't loop.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!start) return;
+    if (start.scroll) setScroll(true);
+    if (start.tpl) {
+      const id = start.tpl;
+      const next = layoutById(id);
+      const newest = photos.slice(0, isCarousel(next) ? 6 : next.slots.length).map((p) => p.id);
+      edit((d) => {
+        const keep = (d.srcs.filter(Boolean) as string[]);
+        const take = keep.length ? keep : newest;
+        if (isCarousel(next)) return { tplId: id, srcs: take.slice(0, next.slides?.max ?? 10), looks: take.map((_, i) => d.looks[i] ?? null), caps: take.map((_, i) => d.caps[i] ?? ""), values: {} };
+        const n = next.slots.length;
+        return { tplId: id, srcs: Array.from({ length: n }, (_, i) => take[i] ?? null), looks: Array.from({ length: n }, () => null), caps: Array.from({ length: n }, () => ""), values: {} };
+      });
+      setSlot(0);
+      setTab("photos");
+    }
+    onStarted?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   /**
    * Carousel: a tap adds the photo as a page, or takes it out again. Strip: it fills the chosen

@@ -111,6 +111,15 @@ R.boothCamera = await until(async()=>!!(await p.evaluate(()=>!document.querySele
 await click(/^Home$/); await s(900);
 R.backHome = await until(async()=>/What are we making\?/.test(await text()));
 
+// Carousels from home: a design picker, then Build with that design and the newest photos in it.
+await click(/^Open Carousels$/);
+R.carouselPicker = await until(async()=>/Pick a carousel design/.test(await text()) && await has(/^Use Scrapbook$/) && await has(/^Use Seamless Tape$/));
+await s(1500); await p.screenshot({path:"/tmp/p-9d-carousels.png"});
+await click(/^Use Scrapbook$/);
+R.designPicked = await until(async()=>/\d+ pages? · /.test(await text()) && await has(/^Frame$/));
+await s(1200); await p.screenshot({path:"/tmp/p-9e-scrapbook.png"});
+await click(/^Home$/); await s(900);
+
 // Settings: performance numbers exist after shooting.
 await click(/^Looks$/); await s(900); await click(/^Settings$/);
 await until(()=>p.evaluate(()=>!!document.querySelector('button[aria-label="Look builder"]')));

@@ -27,7 +27,7 @@ export interface Slot {
 
 export type Decor =
   | { k: "rect"; x: number; y: number; w: number; h: number; r?: number; fill?: Paint; stroke?: string; lw?: number; dash?: number[] }
-  | { k: "text"; x: number; y: number; t: string; size: number; color: string; font?: "serif" | "sans" | "mono" | "slab"; weight?: string; align?: "left" | "center" | "right"; track?: number; caps?: boolean; italic?: boolean; wrap?: number; lh?: number; up?: boolean }
+  | { k: "text"; x: number; y: number; t: string; size: number; color: string; font?: "serif" | "sans" | "mono" | "slab" | "hand"; weight?: string; align?: "left" | "center" | "right"; track?: number; caps?: boolean; italic?: boolean; wrap?: number; lh?: number; up?: boolean }
   | { k: "line"; x1: number; y1: number; x2: number; y2: number; color: string; lw?: number; dash?: number[] }
   | { k: "stars"; x: number; y: number; n: number; size: number; gap: number; color: string; align?: "left" | "center" }
   | { k: "barcode"; x: number; y: number; w: number; h: number; color: string; seed?: number }
@@ -48,7 +48,15 @@ export type Decor =
   | { k: "backdrop"; dim?: number; tint?: string }
   /** A dot screen over a rectangle, the way newsprint reproduces a photograph. */
   | { k: "halftone"; x: number; y: number; w: number; h: number; cell?: number; color?: string; amount?: number }
-  | { k: "pill"; x: number; y: number; t: string; size: number; fg: string; bg: string; pad?: number; align?: "left" | "center" | "right" };
+  | { k: "pill"; x: number; y: number; t: string; size: number; fg: string; bg: string; pad?: number; align?: "left" | "center" | "right" }
+  /** A strip of masking or washi tape, centred on x, y, with torn zigzag ends. `stripe` adds the washi pattern. */
+  | { k: "tape"; x: number; y: number; w: number; h: number; rot?: number; color: string; alpha?: number; stripe?: string }
+  /** A small hand-drawn mark, for scrapbook pages. */
+  | { k: "doodle"; shape: "heart" | "star" | "arrow" | "squiggle" | "circle"; x: number; y: number; size: number; color: string; rot?: number; lw?: number }
+  /** Paper torn across the page: everything above (top) or below (bottom) a ragged line at y is filled. */
+  | { k: "torn"; edge: "top" | "bottom"; y: number; depth: number; color: string; seed?: number }
+  /** Ruled notebook lines, with an optional margin line. */
+  | { k: "ruled"; x: number; y: number; w: number; h: number; gap: number; color: string; margin?: { x: number; color: string } };
 
 export interface LayoutField { key: string; label: string; def: string; max: number }
 
@@ -90,6 +98,8 @@ const FONTS = {
   sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
   mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
   slab: '"Courier New", ui-monospace, monospace',
+  // Phones ship a script face under "cursive" (Dancing Script on Android); desktops have one of the first two.
+  hand: '"Segoe Print", "Bradley Hand", "Dancing Script", cursive',
 };
 
 export const isCarousel = (l: Layout) => l.kind === "carousel";
@@ -123,6 +133,52 @@ function star(g: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
 }
 
 /** Deterministic pseudo-random, so a barcode or a grain field looks the same every time it is drawn. */
+function drawTape(g: CanvasRenderingContext2D, d: Extract<Decor, { k: "tape" }>) {
+  const hw = d.w / 2, hh = d.h / 2, z = Math.min(10, d.h / 4), teeth = Math.max(3, Math.round(d.h / 12));
+  g.save();
+  g.translate(d.x, d.y); g.rotate(((d.rot ?? 0) * Math.PI) / 180);
+  g.globalAlpha = d.alpha ?? 0.82;
+  g.beginPath(); g.moveTo(-hw, -hh); g.lineTo(hw, -hh);
+  for (let i = 1; i <= teeth; i++) g.lineTo(hw - (i % 2 ? z : 0), -hh + (d.h * i) / teeth);
+  g.lineTo(-hw, hh);
+  for (let i = teeth - 1; i >= 0; i--) g.lineTo(-hw + (i % 2 ? z : 0), -hh + (d.h * i) / teeth);
+  g.closePath();
+  g.shadowColor = "rgba(0,0,0,.12)"; g.shadowBlur = 6; g.shadowOffsetY = 2;
+  g.fillStyle = d.color; g.fill();
+  if (d.stripe) {
+    g.clip(); g.shadowColor = "transparent"; g.fillStyle = d.stripe;
+    for (let x = -hw - d.h; x < hw + d.h; x += 22) { g.beginPath(); g.moveTo(x, -hh); g.lineTo(x + 10, -hh); g.lineTo(x + 10 + d.h, hh); g.lineTo(x + d.h, hh); g.closePath(); g.fill(); }
+  }
+  g.restore();
+}
+
+function drawDoodle(g: CanvasRenderingContext2D, d: Extract<Decor, { k: "doodle" }>) {
+  const s = d.size;
+  g.save();
+  g.translate(d.x, d.y); g.rotate(((d.rot ?? 0) * Math.PI) / 180);
+  g.strokeStyle = d.color; g.fillStyle = d.color; g.lineWidth = d.lw ?? Math.max(3, s / 10); g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath();
+  if (d.shape === "heart") {
+    g.moveTo(0, s * 0.35);
+    g.bezierCurveTo(-s * 0.9, -s * 0.2, -s * 0.45, -s * 0.85, 0, -s * 0.35);
+    g.bezierCurveTo(s * 0.45, -s * 0.85, s * 0.9, -s * 0.2, 0, s * 0.35);
+    g.stroke();
+  } else if (d.shape === "star") {
+    star(g, 0, 0, s / 2); g.stroke();
+  } else if (d.shape === "circle") {
+    g.ellipse(0, 0, s * 0.62, s * 0.42, -0.1, 0.15, Math.PI * 2.05); g.stroke();
+  } else if (d.shape === "arrow") {
+    g.moveTo(-s / 2, s * 0.1); g.quadraticCurveTo(0, -s * 0.25, s / 2, 0);
+    g.moveTo(s / 2 - s * 0.2, -s * 0.16); g.lineTo(s / 2, 0); g.lineTo(s / 2 - s * 0.16, s * 0.18);
+    g.stroke();
+  } else {
+    g.moveTo(-s / 2, 0);
+    for (let i = 1; i <= 6; i++) g.quadraticCurveTo(-s / 2 + (s / 6) * (i - 0.5), i % 2 ? -s * 0.18 : s * 0.18, -s / 2 + (s / 6) * i, 0);
+    g.stroke();
+  }
+  g.restore();
+}
+
 const rnd = (s: number) => { let x = s * 9301 + 49297; return () => ((x = (x * 9301 + 49297) % 233280) / 233280); };
 
 /**
@@ -317,6 +373,26 @@ function drawDecor(g: CanvasRenderingContext2D, d: Decor, t: Layout, vals: Recor
       g.globalAlpha = Math.max(0, Math.min(1, d.alpha));
       g.fillStyle = d.color;
       g.fillRect(0, 0, t.w, t.h);
+      g.restore();
+      break;
+    }
+    case "tape": drawTape(g, d); break;
+    case "doodle": drawDoodle(g, d); break;
+    case "torn": {
+      const r = rnd(d.seed ?? 5);
+      g.save(); g.fillStyle = d.color; g.beginPath();
+      const end = d.edge === "top" ? 0 : t.h;
+      g.moveTo(0, end); g.lineTo(0, d.y);
+      for (let x = 0; x <= t.w; x += 18) g.lineTo(x, d.y + (r() - 0.5) * d.depth);
+      g.lineTo(t.w, d.y); g.lineTo(t.w, end); g.closePath();
+      g.shadowColor = "rgba(0,0,0,.22)"; g.shadowBlur = 14; g.shadowOffsetY = d.edge === "top" ? 4 : -4;
+      g.fill(); g.restore();
+      break;
+    }
+    case "ruled": {
+      g.save(); g.strokeStyle = d.color; g.lineWidth = 2;
+      for (let y = d.y; y <= d.y + d.h; y += d.gap) { g.beginPath(); g.moveTo(d.x, y); g.lineTo(d.x + d.w, y); g.stroke(); }
+      if (d.margin) { g.strokeStyle = d.margin.color; g.beginPath(); g.moveTo(d.margin.x, d.y - d.gap); g.lineTo(d.margin.x, d.y + d.h); g.stroke(); }
       g.restore();
       break;
     }
