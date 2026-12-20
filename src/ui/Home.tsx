@@ -5,12 +5,13 @@ import { I, type IconName } from "./icons";
 import { PixiMark } from "./Logo";
 import { reveal, snappy, tap } from "./motion";
 import type { RollShot } from "./Roll";
+import { editDraftShot } from "./editState";
 
 export type HomeMode = "camera" | "edit" | "carousels" | "booth";
 
 const MODES: { id: HomeMode; title: string; hint: string; icon: IconName }[] = [
   { id: "camera", title: "Camera", hint: "Shoot through any look", icon: "camera" },
-  { id: "edit", title: "Edit", hint: "Restyle a photo you have", icon: "sliders" },
+  { id: "edit", title: "Edit", hint: "Crop, adjust, add a look", icon: "sliders" },
   { id: "carousels", title: "Carousels", hint: "Strips, scrolls and slides", icon: "carousel" },
   { id: "booth", title: "Photo booth", hint: "Four shots, one strip", icon: "booth" },
 ];
@@ -27,17 +28,21 @@ const hasBuildDraft = () => {
 };
 const onStorage = (cb: () => void) => { window.addEventListener("storage", cb); return () => window.removeEventListener("storage", cb); };
 
-export function Home({ shots, onPick, onOpenRoll, onOpenShot, onSettings, onContinue }: {
+export function Home({ shots, onPick, onOpenRoll, onOpenShot, onSettings, onContinue, onContinueEdit }: {
   shots: RollShot[];
   onPick: (m: HomeMode) => void;
   onOpenRoll: () => void;
   onOpenShot: (s: RollShot) => void;
   onSettings: () => void;
   onContinue: () => void;
+  /** Reopens a photo whose edit was left unfinished. */
+  onContinueEdit: (s: RollShot) => void;
 }) {
   const still = useReducedMotion();
   // Read on the phone only; the prerendered page never shows the card, so the first paint matches.
   const draft = useSyncExternalStore(onStorage, hasBuildDraft, () => false);
+  const editId = useSyncExternalStore(onStorage, editDraftShot, () => null);
+  const editing = editId ? shots.find((s) => s.id === editId) : undefined;
   const recent = shots.filter((s) => s.kind === "photo").slice(0, 10);
   const rise = (n: number) => (still ? {} : { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { ...reveal, delay: 0.04 * n } });
 
@@ -77,6 +82,18 @@ export function Home({ shots, onPick, onOpenRoll, onOpenShot, onSettings, onCont
           <span className="min-w-0 flex-1">
             <span className="block text-[0.9375rem] font-semibold">Continue your carousel</span>
             <span className="block text-[0.75rem] text-white/50">Saved as you left it</span>
+          </span>
+          <I n="chevR" className="h-4 w-4 text-white/40" />
+        </motion.button>
+      )}
+
+      {editing && (
+        <motion.button {...rise(5)} onClick={() => { tap(); onContinueEdit(editing); }}
+          className="mt-3 flex items-center gap-3 rounded-2xl bg-[var(--hw-chip)] px-3 py-2.5 text-left hw-edge">
+          <img src={editing.url} alt="" className="h-11 w-9 rounded-md object-cover" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.9375rem] font-semibold">Continue editing</span>
+            <span className="block text-[0.75rem] text-white/50">Your changes are kept until you save</span>
           </span>
           <I n="chevR" className="h-4 w-4 text-white/40" />
         </motion.button>

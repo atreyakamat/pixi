@@ -93,6 +93,16 @@ R.homeLatest = await until(()=>has(/^Open this photo$/));
 await click(/^Open Edit$/); await s(900);
 R.editPicker = await until(async()=>/Edit a photo/.test(await text()) && await has(/^Edit this photo$/) && await has(/^From your phone$/));
 await p.screenshot({path:"/tmp/p-9b-edit.png"});
+
+// The editor: crop to a square and save a copy. The original stays in the roll.
+await click(/^Edit this photo$/);
+R.editorOpen = await until(()=>has(/^Save copy$/));
+await click(/^Crop$/); await s(500);
+await click(/^Square$/); await s(1500);
+await p.screenshot({path:"/tmp/p-9c-editor.png"});
+R.editorSquare = await p.evaluate(()=>{ const c=document.querySelector('canvas[aria-label="Edited photo"]'); return !!c && c.width>0 && Math.abs(c.width-c.height)<=1; });
+await click(/^Save copy$/);
+R.editorSaved = await until(async()=>/Saved as a new photo/.test(await text()));
 await click(/^Back to home$/); await s(700);
 
 // Photo booth from home lands on the camera in booth mode; the camera's Home button goes back.

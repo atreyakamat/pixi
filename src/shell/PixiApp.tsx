@@ -16,6 +16,7 @@ import { I } from "@/ui/icons";
 import { Splash } from "@/ui/Splash";
 import { Onboarding } from "@/ui/Onboarding";
 import { EditPicker, Home, type HomeMode } from "@/ui/Home";
+import { Editor } from "@/ui/Editor";
 import { Shutter } from "@/ui/Shutter";
 import { ModeDial } from "@/ui/ModeDial";
 import { CameraCarousel } from "@/ui/CameraCarousel";
@@ -200,6 +201,7 @@ export default function PixiApp() {
   const videoSideRef = useRef(0);
   const activeRoll = useActiveRoll();
   const [restyleFor, setRestyleFor] = useState<Shot | null>(null);
+  const [editFor, setEditFor] = useState<Shot | null>(null);
   /** The trick panel: flash, timer, aspect, grid, level, lenses, strength. Hidden until asked for. */
   const [tricks, setTricks] = useState(false);
   /** The viewfinder is showing a photo from the phone rather than the camera. */
@@ -265,7 +267,7 @@ export default function PixiApp() {
   const optsRef = useRef<{ preset: typeof preset; intensity: number; mirror: boolean; lcd: LcdMode; aspect: number; zoom: number; lens: LayerSpec[]; mix?: { layers: LayerSpec[]; t: number } }>({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
-    viewRef.current = view; bootRef.current = boot; sheetRef.current = proSheet || vproSheet || !!restyleFor;
+    viewRef.current = view; bootRef.current = boot; sheetRef.current = proSheet || vproSheet || !!restyleFor || !!editFor;
     optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers, mix: mixCam && mixAmt > 0 ? { layers: mixCam.preset.layers, t: mixAmt } : undefined };
   });
 
@@ -427,6 +429,7 @@ export default function PixiApp() {
   const backRef = useRef<() => void>(() => {});
   useLayoutEffect(() => { backRef.current = () => {
     if (vproSheet) setVproSheet(false);
+    else if (editFor) setEditFor(null);
     else if (restyleFor) setRestyleFor(null);
     else if (proSheet) setProSheet(false);
     else if (shelf) setShelf(false);
@@ -1179,10 +1182,10 @@ export default function PixiApp() {
             <motion.div key={view} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="min-h-full h-full">
               {view === "home" && (
                 <Home shots={shots} onPick={openMode} onOpenRoll={() => setView("roll")}
-                  onOpenShot={() => setView("roll")} onSettings={() => setView("settings")} onContinue={() => setView("build")} />
+                  onOpenShot={() => setView("roll")} onSettings={() => setView("settings")} onContinue={() => setView("build")} onContinueEdit={setEditFor} />
               )}
               {view === "edit" && (
-                <EditPicker shots={shots} onPick={setRestyleFor} onImport={importPhotos} onBack={() => setView("home")} />
+                <EditPicker shots={shots} onPick={setEditFor} onImport={importPhotos} onBack={() => setView("home")} />
               )}
               {view === "looks" && (
                 <Gallery items={galleryItems} selectedId={camId} favs={favs} recentIds={recentIds}
@@ -1203,7 +1206,7 @@ export default function PixiApp() {
                   onRestore={restoreShot}
                   onDrop={async (id) => { await trashDrop(id); setTrash(await trashAll()); }}
                   onEmptyBin={async () => { await trashEmpty(); setTrash([]); say("Bin emptied"); }}
-                  onClip={clipOk ? clipShot : undefined} onRestyle={setRestyleFor} onBlend={blendShots} sealed={sealed} rollCount={activeRoll ? { n: activeRoll.n, size: ROLL_SIZE } : null} onDevelop={developNow} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
+                  onClip={clipOk ? clipShot : undefined} onRestyle={setRestyleFor} onEdit={setEditFor} onBlend={blendShots} sealed={sealed} rollCount={activeRoll ? { n: activeRoll.n, size: ROLL_SIZE } : null} onDevelop={developNow} onLike={likeShot} onExportPages={exportPages} onSharePages={sharePages} />
               )}
               {view === "build" && (
                 <BuildStudio roll={shots} looks={galleryItems} recentLookIds={recentIds} settings={settings}
@@ -1394,6 +1397,12 @@ export default function PixiApp() {
       <Sheet open={vproSheet} onClose={() => setVproSheet(false)} title="Video pro">
         <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} onAspect={setAspectId} bars={effects.has("scope239")} onBars={(on) => setEffects((prev) => { const n = new Set(prev); if (on) n.add("scope239"); else n.delete("scope239"); return n; })} />
       </Sheet>
+      <AnimatePresence>
+        {editFor && (
+          <Editor key={editFor.id} shot={editFor} cameras={allCams} quality={settings.quality} onClose={() => setEditFor(null)}
+            onSave={async (b) => { await addShot(b, "photo", "jpg", { develop: false, meta: { camera: editFor.camera ?? "Pixi", look: editFor.look ? `${editFor.look}, edited` : "Edited", film: editFor.film } }); setEditFor(null); say("Saved as a new photo"); }} />
+        )}
+      </AnimatePresence>
       <Restyle shot={restyleFor} cameras={allCams} quality={settings.quality} onClose={() => setRestyleFor(null)}
         onSave={async (r: RestyleResult) => { await addShot(r.blob, "photo", "jpg", { develop: false, orig: r.orig, meta: { camera: r.camera, look: r.look, film: r.film } }); setRestyleFor(null); say("Saved as a new photo"); }} />
 

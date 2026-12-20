@@ -20,7 +20,7 @@ function draw(c: HTMLCanvasElement | null, bmp: ImageBitmap) {
 }
 
 /** One look as a small picture. Renders only once it scrolls into view, so opening the sheet stays instant. */
-function Tile({ src, preset, label, on, onPick }: { src: Blob; preset: Preset; label: string; on: boolean; onPick: () => void }) {
+export function LookTile({ src, preset, label, on, onPick }: { src: Blob; preset: Preset; label: string; on: boolean; onPick: () => void }) {
   const box = useRef<HTMLButtonElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -104,8 +104,8 @@ export function Restyle({ shot, cameras, quality, onClose, onSave }: { shot: Rol
         {ready && preset && (
           <div className="flex gap-3 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
             {tab === "looks"
-              ? cameras.map((c, i) => <Tile key={c.preset.id} src={src.blob} preset={withFilm(c.preset, film)} label={c.preset.name} on={i === camIdx} onPick={() => setCamIdx(i)} />)
-              : FILMS.map((f) => <Tile key={f.id} src={src.blob} preset={withFilm(cam.preset, f)} label={f.name} on={f.id === filmId} onPick={() => setFilmId(f.id)} />)}
+              ? cameras.map((c, i) => <LookTile key={c.preset.id} src={src.blob} preset={withFilm(c.preset, film)} label={c.preset.name} on={i === camIdx} onPick={() => setCamIdx(i)} />)
+              : FILMS.map((f) => <LookTile key={f.id} src={src.blob} preset={withFilm(cam.preset, f)} label={f.name} on={f.id === filmId} onPick={() => setFilmId(f.id)} />)}
           </div>
         )}
         <button disabled={!ready || busy} onClick={() => void save()} className="w-full rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-40">{busy ? "Saving…" : "Save as new photo"}</button>
