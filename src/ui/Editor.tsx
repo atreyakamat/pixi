@@ -1,0 +1,287 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { I } from "./icons";
+import { chip } from "./hw";
+import { fade, press, snappy, tap } from "./motion";
+import { useBack } from "./back";
+import { applyLookToCanvas } from "./applyLook";
+import { LookTile } from "./Restyle";
+import type { CameraDef } from "./cameras";
+import type { RollShot } from "./Roll";
+import {
+  ADJUSTMENTS, NEW_EDIT, RATIOS, clearEditDraft, cropFor, cut, editPreset, isUntouched, loadEditDraft, orient, saveEditDraft,
+  type AdjKey, type Crop, type Edit,
+} from "./editState";
+
+type Tab = "crop" | "adjust" | "looks";
+type Src = { id: string; bmp: ImageBitmap };
+type Orient = { key: string; src: ImageBitmap; cv: HTMLCanvasElement };
+
+const PREVIEW_SIDE = 1080;
+const SAVE_SIDE = 4000;
+
+/**
+ * The photo editor: crop, turn, flip and straighten; tone sliders; a camera look on top.
+ * The photo you start from is never changed. Saving makes a new photo, and the edit in progress is kept
+ * on the phone until then, so leaving halfway loses nothing.
+ */
+export function Editor({ shot, cameras, quality, onClose, onSave }: {
+  shot: RollShot;
+  cameras: CameraDef[];
+  quality: number;
+  onClose: () => void;
+  onSave: (blob: Blob) => Promise<void>;
+}) {
+  const [edit, setEdit] = useState<Edit>(() => loadEditDraft(shot.id) ?? NEW_EDIT);
+  const [resumed] = useState(() => !!loadEditDraft(shot.id));
+  const [past, setPast] = useState<Edit[]>([]);
+  const [future, setFuture] = useState<Edit[]>([]);
+  const [tab, setTab] = useState<Tab>("adjust");
+  const [adj, setAdj] = useState<AdjKey>("brightness");
+  const [src, setSrc] = useState<Src | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const view = useRef<HTMLCanvasElement>(null);
+  const cutCv = useRef<HTMLCanvasElement | null>(null);
+  const oriented = useRef<Orient | null>(null);
+  const crop = useRef<Crop | null>(null);
+  const preset = useRef<ReturnType<typeof editPreset>>(null);
+  const inflight = useRef(false);
+  const dirty = useRef(false);
+  const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+
+  useBack(true, onClose);
+
+  // Decode once, the right way up.
+  useEffect(() => {
+    let dead = false;
+    void createImageBitmap(shot.blob, { imageOrientation: "from-image" })
+      .then((bmp) => { if (dead) bmp.close(); else setSrc({ id: shot.id, bmp }); })
+      .catch(() => {});
+    return () => { dead = true; };
+  }, [shot.id, shot.blob]);
+  useEffect(() => () => src?.bmp.close(), [src]);
+
+  // Keep the edit on the phone as it changes.
+  useEffect(() => {
+    const t = setTimeout(() => saveEditDraft(shot.id, edit), 300);
+    return () => clearTimeout(t);
+  }, [edit, shot.id]);
+
+  const look = useMemo(() => cameras.find((c) => c.preset.id === edit.look)?.preset ?? null, [cameras, edit.look]);
+
+  // Preview: the crop is drawn at once with the 2D canvas; tone and look follow from the GPU. Slider moves
+  // that arrive while the GPU is busy are folded into one more render, so a fast drag never queues up.
+  useEffect(() => {
+    if (!src) return;
+    const key = `${edit.rot}|${edit.flip}`;
+    if (oriented.current?.key !== key || oriented.current.src !== src.bmp) {
+      oriented.current = { key, src: src.bmp, cv: orient(src.bmp, edit.rot, edit.flip, 1600) };
+    }
+    const ocv = oriented.current.cv;
+    crop.current = cropFor(edit, ocv.width, ocv.height);
+    cutCv.current = cut(ocv, crop.current, PREVIEW_SIDE, cutCv.current ?? undefined);
+    paint(view.current, cutCv.current);
+    preset.current = editPreset(edit, look);
+    kick({ preset, cut: cutCv, inflight, dirty, view });
+  }, [src, edit, look]);
+
+  // History: a slider drag or a pan is one step, recorded when it starts.
+  const mark = () => { setPast((p) => [...p.slice(-49), edit]); setFuture([]); };
+  const change = (next: Edit, record = true) => { if (record) mark(); setEdit(next); };
+  const undo = () => {
+    const prev = past[past.length - 1];
+    if (!prev) return;
+    tap(); setFuture((f) => [edit, ...f]); setPast((p) => p.slice(0, -1)); setEdit(prev);
+  };
+  const redo = () => {
+    const next = future[0];
+    if (!next) return;
+    tap(); setPast((p) => [...p, edit]); setFuture((f) => f.slice(1)); setEdit(next);
+  };
+
+  const onDown = (e: React.PointerEvent) => {
+    if (tab !== "crop") return;
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    mark();
+    drag.current = { x: e.clientX, y: e.clientY, panX: edit.panX, panY: edit.panY };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current, c = crop.current, el = view.current;
+    if (!d || !c || !el) return;
+    const k = c.w / el.getBoundingClientRect().width;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    const cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+    // Dragging moves the picture with the finger, so the crop moves the other way.
+    const ix = -(dx * cos - dy * sin) * k, iy = -(dx * sin + dy * cos) * k;
+    const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
+    change({ ...edit, panX: c.roomX > 0.5 ? clamp1(d.panX + ix / c.roomX) : edit.panX, panY: c.roomY > 0.5 ? clamp1(d.panY + iy / c.roomY) : edit.panY }, false);
+  };
+  const onUp = () => { drag.current = null; };
+
+  const save = async () => {
+    if (!src || busy) return;
+    tap(); setBusy(true);
+    try {
+      const full = orient(src.bmp, edit.rot, edit.flip, SAVE_SIDE);
+      const c = cropFor(edit, full.width, full.height);
+      const out = cut(full, c, Math.min(SAVE_SIDE, Math.max(c.w, c.h)));
+      const p = editPreset(edit, look);
+      const b = p ? await applyLookToCanvas(out, p, Math.max(out.width, out.height)) : null;
+      if (b) { paint(out, b); b.close(); }
+      const blob = await new Promise<Blob | null>((r) => out.toBlob(r, "image/jpeg", quality));
+      if (!blob) throw new Error("encode");
+      clearEditDraft();
+      await onSave(blob);
+    } finally { setBusy(false); }
+  };
+
+  const a = ADJUSTMENTS.find((x) => x.key === adj)!;
+  const untouched = isUntouched(edit);
+
+  return (
+    <motion.div className="fixed inset-0 z-[80] mx-auto flex max-w-md flex-col bg-black text-white safe-t safe-b"
+      initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={fade}>
+      <header className="flex h-[56px] shrink-0 items-center gap-2 px-3">
+        <button onClick={() => { tap(); onClose(); }} aria-label="Close the editor" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge">
+          <I n="close" className="h-5 w-5" />
+        </button>
+        <button onClick={undo} disabled={!past.length} aria-label="Undo" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-35"><I n="undo" className="h-5 w-5" /></button>
+        <button onClick={redo} disabled={!future.length} aria-label="Redo" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-35"><I n="redo" className="h-5 w-5" /></button>
+        <span className="flex-1" />
+        <button onPointerDown={() => setComparing(true)} onPointerUp={() => setComparing(false)} onPointerLeave={() => setComparing(false)} onPointerCancel={() => setComparing(false)}
+          aria-label="Hold to see the original" disabled={untouched}
+          className="h-10 rounded-full bg-[var(--hw-chip)] px-3.5 text-[0.8125rem] font-medium hw-edge disabled:opacity-35">Original</button>
+        <motion.button whileTap={press} transition={snappy} onClick={() => { void save(); }} disabled={!src || busy || untouched}
+          className="h-10 rounded-full bg-[var(--accent)] px-4 text-[0.875rem] font-semibold text-black disabled:opacity-40">{busy ? "Saving…" : "Save copy"}</motion.button>
+      </header>
+
+      <div className="relative flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden px-3"
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <div className="relative max-h-full max-w-full">
+          <canvas ref={view} role="img" aria-label="Edited photo" className="block max-h-[calc(100dvh-300px)] max-w-full object-contain" />
+          {tab === "crop" && <Thirds />}
+          {comparing && <img src={shot.url} alt="Original photo" className="absolute inset-0 h-full w-full bg-black object-contain" />}
+        </div>
+        {!src && <span className="hw-lcd absolute text-[0.75rem]">LOADING</span>}
+        <AnimatePresence>
+          {resumed && !past.length && !untouched && (
+            <motion.span key="resumed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="pointer-events-none absolute top-2 rounded-full bg-[var(--hw-veil)] px-3 py-1 text-[0.75rem] hw-edge">Picked up where you left off</motion.span>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <div className="shrink-0 px-3 pb-2 pt-3" style={{ minHeight: 150 }}>
+        {tab === "adjust" && (
+          <div>
+            <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-3 [scrollbar-width:none]">
+              {ADJUSTMENTS.map((x) => (
+                <button key={x.key} onClick={() => { tap(); setAdj(x.key); }} aria-pressed={adj === x.key} className={chip(adj === x.key)}>
+                  {x.label}{edit.adj[x.key] !== 0 && adj !== x.key ? " •" : ""}
+                </button>
+              ))}
+            </div>
+            <Slider label={a.label} min={a.min} max={a.max} value={edit.adj[a.key]} onStart={mark}
+              onChange={(v) => change({ ...edit, adj: { ...edit.adj, [a.key]: v } }, false)}
+              onReset={() => change({ ...edit, adj: { ...edit.adj, [a.key]: 0 } })} />
+          </div>
+        )}
+
+        {tab === "crop" && (
+          <div className="space-y-3">
+            <div className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none]">
+              <button onClick={() => { tap(); change({ ...edit, rot: (edit.rot + 1) % 4, panX: 0, panY: 0 }); }} className={chip(false)} aria-label="Turn a quarter right">
+                <span className="flex items-center gap-1.5"><I n="flip" className="h-4 w-4" />Turn</span>
+              </button>
+              <button onClick={() => { tap(); change({ ...edit, flip: !edit.flip }); }} aria-pressed={edit.flip} className={chip(edit.flip)}>Mirror</button>
+              {RATIOS.map((r) => (
+                <button key={r.id} onClick={() => { tap(); change({ ...edit, ratio: r.id, panX: 0, panY: 0 }); }} aria-pressed={edit.ratio === r.id} className={chip(edit.ratio === r.id)}>{r.label}</button>
+              ))}
+            </div>
+            <Slider label="Straighten" min={-15} max={15} step={0.1} unit="°" value={edit.angle} onStart={mark}
+              onChange={(v) => change({ ...edit, angle: v }, false)} onReset={() => change({ ...edit, angle: 0 })} />
+            <Slider label="Zoom" min={1} max={3} step={0.01} unit="×" rest={1} value={edit.zoom} onStart={mark}
+              onChange={(v) => change({ ...edit, zoom: v }, false)} onReset={() => change({ ...edit, zoom: 1, panX: 0, panY: 0 })} />
+            <p className="text-[0.6875rem] text-white/40">Drag the photo to move the crop.</p>
+          </div>
+        )}
+
+        {tab === "looks" && (
+          <div className="-mx-3 flex gap-2.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+            <button onClick={() => { tap(); change({ ...edit, look: null }); }} aria-pressed={!edit.look} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
+              <span className={`flex h-[88px] w-[68px] items-center justify-center rounded-xl bg-white/[0.07] ring-2 ${edit.look ? "ring-transparent" : "ring-white"}`}><I n="close" className="h-5 w-5 text-white/50" /></span>
+              <span className="text-[0.6875rem] text-white/60">No look</span>
+            </button>
+            {cameras.map((c) => (
+              <LookTile key={c.preset.id} src={shot.blob} preset={c.preset} label={c.preset.name} on={edit.look === c.preset.id}
+                onPick={() => { tap(); change({ ...edit, look: c.preset.id }); }} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <nav aria-label="Editor tools" className="flex shrink-0 justify-center gap-1 border-t border-[var(--hw-line)] px-3 pt-1.5">
+        {([["crop", "Crop", "ratio"], ["adjust", "Adjust", "sliders"], ["looks", "Looks", "looks"]] as const).map(([k, label, icon]) => (
+          <button key={k} onClick={() => { tap(); setTab(k); }} aria-current={tab === k ? "page" : undefined} className="flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-1">
+            <I n={icon} className={`h-[22px] w-[22px] ${tab === k ? "text-[var(--accent)]" : "text-white/45"}`} w={1.7} />
+            <span className={`text-[0.6875rem] font-medium ${tab === k ? "text-[var(--accent)]" : "text-white/45"}`}>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </motion.div>
+  );
+}
+
+type Refs<T> = { current: T };
+interface GpuJob {
+  preset: Refs<ReturnType<typeof editPreset>>; cut: Refs<HTMLCanvasElement | null>; view: Refs<HTMLCanvasElement | null>;
+  inflight: Refs<boolean>; dirty: Refs<boolean>;
+}
+
+/** Runs the tone and look on the GPU; a change that lands mid-render triggers exactly one more render. */
+function kick(j: GpuJob) {
+  const p = j.preset.current, c = j.cut.current;
+  if (!p || !c) return;
+  if (j.inflight.current) { j.dirty.current = true; return; }
+  j.inflight.current = true;
+  void applyLookToCanvas(c, p, Math.max(c.width, c.height))
+    .then((b) => { if (b) { paint(j.view.current, b); b.close(); } })
+    .finally(() => { j.inflight.current = false; if (j.dirty.current) { j.dirty.current = false; kick(j); } });
+}
+
+function paint(target: HTMLCanvasElement | null, img: HTMLCanvasElement | ImageBitmap) {
+  if (!target || target === img) return;
+  if (target.width !== img.width || target.height !== img.height) { target.width = img.width; target.height = img.height; }
+  target.getContext("2d")!.drawImage(img, 0, 0);
+}
+
+function Thirds() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 outline outline-1 outline-white/60">
+      <span className="absolute inset-y-0 left-1/3 w-px bg-white/35" /><span className="absolute inset-y-0 left-2/3 w-px bg-white/35" />
+      <span className="absolute inset-x-0 top-1/3 h-px bg-white/35" /><span className="absolute inset-x-0 top-2/3 h-px bg-white/35" />
+    </div>
+  );
+}
+
+function Slider({ label, min, max, step = 0.01, unit, rest = 0, value, onStart, onChange, onReset }: {
+  label: string; min: number; max: number; step?: number; unit?: string; rest?: number; value: number;
+  onStart: () => void; onChange: (v: number) => void; onReset: () => void;
+}) {
+  const shown = unit ? `${value.toFixed(unit === "°" ? 1 : 2)}${unit}` : `${value > 0 ? "+" : ""}${Math.round(value * 100)}`;
+  return (
+    <div>
+      <div className="flex items-center justify-between pb-1">
+        <span className="text-[0.8125rem] text-white/70">{label}</span>
+        <button onClick={() => { tap(); onReset(); }} disabled={value === rest} aria-label={`Reset ${label}`}
+          className="hw-lcd rounded-full bg-[var(--hw-chip)] px-2.5 py-0.5 text-[0.75rem] hw-edge disabled:opacity-60">{shown}</button>
+      </div>
+      <input aria-label={label} type="range" min={min} max={max} step={step} value={value}
+        onPointerDown={onStart} onKeyDown={onStart} onChange={(e) => onChange(+e.target.value)}
+        className="w-full accent-[var(--accent)]" />
+    </div>
+  );
+}
