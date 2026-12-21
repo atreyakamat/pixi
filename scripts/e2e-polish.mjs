@@ -16,6 +16,10 @@ const text=()=>p.evaluate(()=>document.body.innerText);
 const until=async(f,ms=20000)=>{ const t=Date.now(); while(Date.now()-t<ms){ if(await f()) return true; await s(250); } return false; };
 const click=async(re)=>{ let ok=false; await until(async()=>(ok=await clickNow(re)),15000); return ok; };
 const R={};
+// Accessibility: every visible button a screen reader can reach must have a name it can say (its text, aria-label or title).
+// Buttons hidden from screen readers on purpose (aria-hidden, like the drag handle) are skipped.
+const named={};
+const checkNames=async(screen)=>{ const bad=await p.evaluate(()=>[...document.querySelectorAll("button")].filter(b=>{ const r=b.getBoundingClientRect(); if(!r.width||!r.height||b.closest('[aria-hidden="true"]')) return false; const n=(b.getAttribute("aria-label")||b.getAttribute("title")||b.textContent||"").trim(); return !n && !b.querySelector("img[alt]:not([alt=''])"); }).map(b=>b.outerHTML.slice(0,140))); named[screen]=bad.length===0; if(bad.length) console.log("unnamed buttons on", screen, JSON.stringify(bad)); };
 
 // Fresh install: the promise, the showcase, then every permission on one screen. Then home.
 await p.goto("http://localhost:3111",{waitUntil:"domcontentloaded"}); await s(4500);
@@ -35,6 +39,7 @@ R.onboardDone = await until(async()=>!/What Pixi uses/.test(await text()));
 R.home = await until(async()=>/What are we making\?/.test(await text()));
 R.fourModes = (await Promise.all([/^Open Camera$/,/^Open Edit$/,/^Open Carousels$/,/^Open Photo booth$/].map(has))).every(Boolean);
 await p.screenshot({path:"/tmp/p-2b-home.png"});
+await checkNames("home");
 await click(/^Open Camera$/); await s(2500);
 
 // Camera: controls hidden until asked for.
@@ -44,6 +49,7 @@ R.fullScreen = await p.evaluate(()=>!document.querySelector('nav[aria-label="Mai
 await click(/Show camera controls/); await s(800);
 R.controlsShown = await until(async()=>await has(/^Flash:/) && await has(/^Timer:/));
 await p.screenshot({path:"/tmp/p-4-controls.png"});
+await checkNames("camera");
 await click(/Hide camera controls/); await s(600);
 
 // Empty roll: one sentence, one button. The camera is full screen, so the tab bar is one tap away (All looks).
@@ -82,9 +88,12 @@ R.allFrames = await p.evaluate(()=>[...document.querySelectorAll("button")].filt
 
 // Roll viewer opens from its tile.
 await click(/^Roll$/); await s(1200);
-await p.evaluate(()=>document.querySelector('button[aria-label^="Open photo"]')?.click()); await s(1200);
+// Wait for the grid instead of a fixed delay: on a busy runner the roll can take a moment to list.
+await until(()=>p.evaluate(()=>{ const b=document.querySelector('button[aria-label^="Open photo"]'); b?.click(); return !!b; }));
+await s(1200);
 R.viewerOpen = await until(()=>has(/^Close$/));
 await p.screenshot({path:"/tmp/p-9-viewer.png"});
+await checkNames("viewer");
 await click(/^Close$/); await s(800);
 
 // Edit from home: pick a photo from the roll or the phone.
@@ -100,6 +109,7 @@ R.editorOpen = await until(()=>has(/^Save copy$/));
 await click(/^Crop$/); await s(500);
 await click(/^Square$/); await s(1500);
 await p.screenshot({path:"/tmp/p-9c-editor.png"});
+await checkNames("editor");
 R.editorSquare = await p.evaluate(()=>{ const c=document.querySelector('canvas[aria-label="Edited photo"]'); return !!c && c.width>0 && Math.abs(c.width-c.height)<=1; });
 await click(/^Save copy$/);
 R.editorSaved = await until(async()=>/Saved as a new photo/.test(await text()));
@@ -113,6 +123,7 @@ await s(1500);
 await click(/^Take photo$/);
 R.boothPrinted = await until(()=>has(/^Keep the strip$/), 40000);
 await s(2000); await p.screenshot({path:"/tmp/p-9f-booth.png"});
+await checkNames("booth");
 await click(/^Photo 2$/); await s(300);
 await click(/^Retake 2$/);
 // The print screen steps aside for the countdown, then comes back with the new photo.
@@ -131,12 +142,15 @@ await s(1500); await p.screenshot({path:"/tmp/p-9d-carousels.png"});
 await click(/^Use Scrapbook$/);
 R.designPicked = await until(async()=>/\d+ pages? · /.test(await text()) && await has(/^Frame$/));
 await s(1200); await p.screenshot({path:"/tmp/p-9e-scrapbook.png"});
+await checkNames("build");
 await click(/^Home$/); await s(900);
 
 // Settings: performance numbers exist after shooting.
 await click(/^Looks$/); await s(900); await click(/^Settings$/);
 await until(()=>p.evaluate(()=>!!document.querySelector('button[aria-label="Look builder"]')));
 await p.screenshot({path:"/tmp/p-10-settings.png"});
+await checkNames("settings");
+R.namedButtons = named;
 R.perf = await p.evaluate(()=>{ const t=document.body.innerText; return { viewfinder: /fps · median/.test(t), shutter: /On screen in \d+ ms/.test(t) }; });
 R.toggles = await p.evaluate(()=>["Shutter sound","Look builder","Frame meter","Haptics"].every(l=>document.querySelector(`button[aria-label="${l}"]`)));
 

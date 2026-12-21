@@ -67,7 +67,7 @@ export function Learn({ onClose, onGo }: { onClose: () => void; onGo: (d: LearnD
       <header className="safe-t flex items-center justify-between px-4 pb-4 pt-3">
         <h1 className="text-[1.75rem] font-bold tracking-[-0.02em]">Learn</h1>
         <motion.button whileTap={press} transition={snappy} aria-label="Close" onClick={onClose}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[18px] w-[18px]" /></motion.button>
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[18px] w-[18px]" /></motion.button>
       </header>
 
       <div className="mx-4 mb-4 flex rounded-xl bg-white/[0.07] p-[3px]">

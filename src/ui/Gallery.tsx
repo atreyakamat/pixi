@@ -105,12 +105,12 @@ export function Gallery({ items, selectedId, favs, recentIds, onPick, onFav, onE
       <header className="safe-t flex items-center justify-between px-4 pb-2 pt-3">
         <h1 className="text-[1.75rem] font-bold tracking-[-0.02em]">Studio</h1>
         <div className="flex gap-2">
-          <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); onProfile(); }} aria-label="Your profile" className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-white/[0.09]">
+          <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); onProfile(); }} aria-label="Your profile" className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[var(--hw-chip)] hw-edge">
             {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <I n="user" className="h-[18px] w-[18px]" />}
           </motion.button>
-          <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); onLearn(); }} aria-label="Learn what Pixi can do" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="search" className="h-[18px] w-[18px]" /></motion.button>
-          <motion.button whileTap={press} transition={snappy} onClick={onSettings} aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="gear" className="h-[18px] w-[18px]" /></motion.button>
-          <motion.button whileTap={press} transition={snappy} onClick={onShare} aria-label="Share and receive looks" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="share" className="h-[18px] w-[18px]" /></motion.button>
+          <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); onLearn(); }} aria-label="Learn what Pixi can do" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="search" className="h-[18px] w-[18px]" /></motion.button>
+          <motion.button whileTap={press} transition={snappy} onClick={onSettings} aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="gear" className="h-[18px] w-[18px]" /></motion.button>
+          <motion.button whileTap={press} transition={snappy} onClick={onShare} aria-label="Share and receive looks" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="share" className="h-[18px] w-[18px]" /></motion.button>
           {onNew && <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); onNew(); }} aria-label="Create a new look" className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black"><I n="plus" className="h-[18px] w-[18px]" w={2.2} /></motion.button>}
         </div>
       </header>

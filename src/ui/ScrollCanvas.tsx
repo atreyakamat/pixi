@@ -287,8 +287,8 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
           <p className="mt-1 truncate text-[0.75rem] text-white/40">{doc.pages} pages · {RATIOS[doc.ratio].w}×{RATIOS[doc.ratio].h} each · pictures run across the seams</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <button onClick={() => { tap(); undo(); }} disabled={!canUndo} aria-label="Undo" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09] disabled:opacity-30"><I n="undo" className="h-[18px] w-[18px]" /></button>
-          <button onClick={() => { tap(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[18px] w-[18px]" w={2.2} /></button>
+          <button onClick={() => { tap(); undo(); }} disabled={!canUndo} aria-label="Undo" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-30"><I n="undo" className="h-[18px] w-[18px]" /></button>
+          <button onClick={() => { tap(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[18px] w-[18px]" w={2.2} /></button>
         </div>
       </header>
 
@@ -427,7 +427,7 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
         )}
 
         <div className="flex gap-2 px-4">
-          <button onClick={() => void save("share")} disabled={!!busy} aria-label="Share pages" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="share" className="h-5 w-5" /></button>
+          <button onClick={() => void save("share")} disabled={!!busy} aria-label="Share pages" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge disabled:opacity-40"><I n="share" className="h-5 w-5" /></button>
           <button onClick={() => void save("export")} disabled={!!busy} className="flex-1 rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-35">
             {download ? `Download ${doc.pages} pages` : `Save ${doc.pages} pages${settings.saveMode === "auto" ? " to roll and phone" : " to roll"}`}
           </button>

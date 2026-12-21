@@ -271,7 +271,7 @@ function MetaGroup({ roll, say }: { roll: RollShot[]; say: (m: string) => void }
       <Row label="Most used camera" sub={fav(st.topCamera)} />
       <Row label="Roll span" sub={`${day(st.first)} to ${day(st.last)}`} />
       <Row label="Copy summary" sub="Copies these numbers as text">
-        <button onClick={async () => { tap(); say((await copyText(JSON.stringify(st, null, 2))) ? "Summary copied" : "Couldn't copy"); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium">Copy</button>
+        <button onClick={async () => { tap(); say((await copyText(JSON.stringify(st, null, 2))) ? "Summary copied" : "Couldn't copy"); }} className="rounded-full bg-[var(--hw-chip)] hw-edge px-3.5 py-1.5 text-[0.8125rem] font-medium">Copy</button>
       </Row>
     </Group>
   );
@@ -371,14 +371,14 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
               const c = await readVaultQr(f);
               if (c) { setEntry(prettyCode(c)); say("Code read from the picture. Tap Use."); } else say("No Pixi vault QR found in that picture. Try a clearer screenshot.");
             }} />
-            <button aria-label="Read the code from a QR picture" onClick={() => { tap(); qrRef.current?.click(); }} className="rounded-full bg-white/[0.09] px-3 py-2 text-[0.8125rem] font-medium">Scan QR</button>
+            <button aria-label="Read the code from a QR picture" onClick={() => { tap(); qrRef.current?.click(); }} className="rounded-full bg-[var(--hw-chip)] hw-edge px-3 py-2 text-[0.8125rem] font-medium">Scan QR</button>
             <button disabled={normalizeCode(entry).length < 20} onClick={async () => {
               tap(); const code = normalizeCode(entry);
               const l = await vaultList(code);
               if (l === null) { say(ERR.offline); return; }
               if (!l.length) { say("No vault with that code. Check it and try again."); return; }
               apply({ code, auto: true }); setEntry(""); say(`Vault found: ${l.length} ${l.length === 1 ? "photo" : "photos"}`);
-            }} className="rounded-full bg-white/[0.09] px-3.5 py-2 text-[0.8125rem] font-medium disabled:opacity-35">Use</button>
+            }} className="rounded-full bg-[var(--hw-chip)] hw-edge px-3.5 py-2 text-[0.8125rem] font-medium disabled:opacity-35">Use</button>
           </div>
         </>
       )}
@@ -388,7 +388,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
           <p data-pixi="vault-code" className="lcd select-all rounded-xl bg-white/[0.07] px-3 py-3 text-center text-[1rem] tracking-[0.12em]">{prettyCode(fresh)}</p>
           <VaultQr code={fresh} />
           <div className="flex gap-2">
-            <button onClick={async () => { tap(); say((await copyText(prettyCode(fresh))) ? "Code copied" : "Couldn't copy"); }} className="flex-1 rounded-full bg-white/[0.09] py-2.5 text-[0.875rem] font-medium">Copy code</button>
+            <button onClick={async () => { tap(); say((await copyText(prettyCode(fresh))) ? "Code copied" : "Couldn't copy"); }} className="flex-1 rounded-full bg-[var(--hw-chip)] hw-edge py-2.5 text-[0.875rem] font-medium">Copy code</button>
             <button onClick={() => { tap(); apply({ code: fresh, auto: true }); setFresh(null); setShown(false); }} className="flex-1 rounded-full bg-white py-2.5 text-[0.875rem] font-semibold text-black">I&apos;ve saved it</button>
           </div>
         </div>
@@ -396,17 +396,17 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
       {v && !fresh && (
         <>
           <Row label="Your vault" sub={count === null ? "Checking…" : `${count} ${count === 1 ? "photo" : "photos"} in the cloud`}>
-            <button onClick={() => { tap(); setShown((x) => !x); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium">{shown ? "Hide code" : "Show code"}</button>
+            <button onClick={() => { tap(); setShown((x) => !x); }} className="rounded-full bg-[var(--hw-chip)] hw-edge px-3.5 py-1.5 text-[0.8125rem] font-medium">{shown ? "Hide code" : "Show code"}</button>
           </Row>
           {shown && <div className="space-y-3 px-4 pb-3"><p data-pixi="vault-code" className="lcd select-all text-center text-[0.9375rem] tracking-[0.12em]">{prettyCode(v.code)}</p><VaultQr code={v.code} /></div>}
           <Row label="Back up new photos automatically" sub="Each shot is copied to the vault as you take it">
             <Toggle on={v.auto} onChange={(x) => apply({ ...v, auto: x })} label="Back up new photos automatically" />
           </Row>
           <Row label="Back up my roll now" sub={busy || "Copies photos not yet in the vault"}>
-            <button disabled={!!busy} onClick={() => { tap(); void backUpAll(); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-40">Back up</button>
+            <button disabled={!!busy} onClick={() => { tap(); void backUpAll(); }} className="rounded-full bg-[var(--hw-chip)] hw-edge px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-40">Back up</button>
           </Row>
           <Row label="Restore from the vault" sub="Brings back photos that are not on this device">
-            <button disabled={!!busy} onClick={() => { tap(); void restoreAll(); }} className="rounded-full bg-white/[0.09] px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-40">Restore</button>
+            <button disabled={!!busy} onClick={() => { tap(); void restoreAll(); }} className="rounded-full bg-[var(--hw-chip)] hw-edge px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-40">Restore</button>
           </Row>
           <button disabled={!!busy} onClick={() => { tap(); void turnOff(); }} className="w-full px-4 py-3 text-left text-[0.9375rem] text-[#ff453a]">Delete the vault and turn off…</button>
         </>
@@ -454,7 +454,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
     <section className="pb-10">
       <header className="safe-t flex items-center justify-between px-4 pb-4 pt-3">
         <h1 className="text-[1.75rem] font-bold tracking-[-0.02em]">Settings</h1>
-        <motion.button whileTap={press} transition={snappy} aria-label="Close settings" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[18px] w-[18px]" /></motion.button>
+        <motion.button whileTap={press} transition={snappy} aria-label="Close settings" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[18px] w-[18px]" /></motion.button>
       </header>
 
       <div className="space-y-6">
