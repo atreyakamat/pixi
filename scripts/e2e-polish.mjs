@@ -108,6 +108,19 @@ await click(/^Back to home$/); await s(700);
 // Photo booth from home lands on the camera in booth mode; the camera's Home button goes back.
 await click(/^Open Photo booth$/); await s(2500);
 R.boothCamera = await until(async()=>!!(await p.evaluate(()=>!document.querySelector('nav[aria-label="Main"]'))) && await has(/^Home$/));
+// Four shots with countdowns, then the print screen; retake one, then keep the strip.
+await s(1500);
+await click(/^Take photo$/);
+R.boothPrinted = await until(()=>has(/^Keep the strip$/), 40000);
+await s(2000); await p.screenshot({path:"/tmp/p-9f-booth.png"});
+await click(/^Photo 2$/); await s(300);
+await click(/^Retake 2$/);
+// The print screen steps aside for the countdown, then comes back with the new photo.
+await until(async()=>!(await has(/^Keep the strip$/)), 10000);
+R.boothRetook = await until(()=>has(/^Keep the strip$/), 20000);
+await s(1000);
+await click(/^Keep the strip$/);
+R.boothKept = await until(async()=>!(await has(/^Keep the strip$/)), 20000);
 await click(/^Home$/); await s(900);
 R.backHome = await until(async()=>/What are we making\?/.test(await text()));
 

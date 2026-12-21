@@ -18,6 +18,8 @@ import { Onboarding } from "@/ui/Onboarding";
 import { EditPicker, Home, type HomeMode } from "@/ui/Home";
 import { Editor } from "@/ui/Editor";
 import { CarouselPicker } from "@/ui/CarouselPicker";
+import { BoothResult } from "@/ui/BoothResult";
+import { cancelLabReturn, notifyIfAway, scheduleLabReturn } from "@/ui/notify";
 import { Shutter } from "@/ui/Shutter";
 import { ModeDial } from "@/ui/ModeDial";
 import { CameraCarousel } from "@/ui/CameraCarousel";
@@ -212,6 +214,11 @@ export default function PixiApp() {
   const [frameId, setFrameId] = useState<"auto" | "none" | "polaroid" | "thin" | "rounded" | "film">("auto");
   const [boothLayout, setBoothLayout] = useState("st-classic");
   const [boothStep, setBoothStep] = useState(0);
+  /** The four booth photos, waiting on the print screen to be kept, retaken or thrown away. */
+  const [boothShots, setBoothShots] = useState<ImageBitmap[] | null>(null);
+  const [boothBusy, setBoothBusy] = useState(false);
+  /** Back on the print screen keeps the strip; set once keepBoothStrip exists, further down. */
+  const boothKeepRef = useRef<() => void>(() => {});
   const [snap, setSnap] = useState(0);
   const [boot, setBoot] = useState<"splash" | "onboard" | "ready">("splash");
   const [stripSeed, setStripSeed] = useState<string[]>([]);
@@ -269,7 +276,7 @@ export default function PixiApp() {
   const optsRef = useRef<{ preset: typeof preset; intensity: number; mirror: boolean; lcd: LcdMode; aspect: number; zoom: number; lens: LayerSpec[]; mix?: { layers: LayerSpec[]; t: number } }>({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
-    viewRef.current = view; bootRef.current = boot; sheetRef.current = proSheet || vproSheet || !!restyleFor || !!editFor;
+    viewRef.current = view; bootRef.current = boot; sheetRef.current = proSheet || vproSheet || !!restyleFor || !!editFor || !!boothShots;
     optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers, mix: mixCam && mixAmt > 0 ? { layers: mixCam.preset.layers, t: mixAmt } : undefined };
   });
 
@@ -430,6 +437,7 @@ export default function PixiApp() {
   const backRef = useRef<() => void>(() => {});
   useLayoutEffect(() => { backRef.current = () => {
     if (vproSheet) setVproSheet(false);
+    else if (boothShots) boothKeepRef.current();
     else if (editFor) setEditFor(null);
     else if (restyleFor) setRestyleFor(null);
     else if (proSheet) setProSheet(false);
@@ -600,15 +608,19 @@ export default function PixiApp() {
   // The camera runs only while a screen shows it. Entering the camera starts it; going back home turns it off,
   // so the phone's camera light isn't on while someone is choosing what to do.
   const camWanted = boot === "ready" && (view === "camera" || view === "builder");
+  /** Photo booth from home opens on the front camera; everything else keeps the camera last used. */
+  const facingNext = useRef<"user" | "environment" | null>(null);
   useEffect(() => {
-    if (camWanted) { if (!cam.live && !still) void startCamera(cam.facing); }
+    const want = facingNext.current;
+    if (camWanted && want) { facingNext.current = null; if (!(cam.live && cam.facing === want)) void startCamera(want); }
+    else if (camWanted) { if (!cam.live && !still) void startCamera(cam.facing); }
     else if (view === "home" && cam.live) cam.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camWanted, view]);
 
   const openMode = (m: HomeMode) => {
     if (m === "camera") { if (mode === "booth") setMode("photo"); setView("camera"); }
-    else if (m === "booth") { setMode("booth"); setView("camera"); }
+    else if (m === "booth") { setMode("booth"); facingNext.current = "user"; setView("camera"); }
     else if (m === "carousels") setView("carousels");
     else setView("edit");
   };
@@ -676,7 +688,7 @@ export default function PixiApp() {
       let orig: Blob | undefined;
       if (settings.keepOriginals) { try { orig = await rendererRef.current!.capture({ ...optsRef.current, preset: null, maxSide: 2048, date: new Date() }, performance.now() / 1000); } catch { /* the photo matters more than its original */ } }
       const rollId = settings.filmRoll ? currentRollId() : undefined;
-      if (rollId) exposeFrame();
+      if (rollId) { const r = exposeFrame(); if (r && rollFull(r)) void scheduleLabReturn(); }
       const p = addShot(blob, "photo", "jpg", { id, develop: !quick, orig, roll: rollId });
       void p.then(() => shutterTimings(performance.now() - t0, performance.now() - t0));
     } finally {
@@ -748,28 +760,71 @@ export default function PixiApp() {
     return true;
   };
 
-  /** Four shots straight into the chosen frame. What comes out is the same object Build makes. */
+  /** Four shots, then the print screen: keep the strip, retake one, or keep it as a looping clip. */
   const runBooth = async () => {
     const frames: ImageBitmap[] = [];
     const tpl = layoutById(boothLayout);
     const n = Math.min(tpl.slots.length, 4);
+    let handed = false;
     try {
       for (let i = 0; i < n; i++) {
         setBoothStep(i + 1);
         if (!(await runCountdown(i === 0 ? 3 : 2))) return;
-        setSnap((n2) => n2 + 1);
-        setFlash(true); await sleep(120); setFlash(false);
-        frames.push(await createImageBitmap(canvasRef.current!));
+        frames.push(await boothFrame());
         await sleep(260);
       }
-      setBusy("Making your strip…");
+      setBoothShots(frames); handed = true;
+    } finally { if (!handed) frames.forEach((f) => f.close()); setBoothStep(0); }
+  };
+  const boothFrame = async () => {
+    setSnap((n2) => n2 + 1);
+    setFlash(true); await sleep(120); setFlash(false);
+    return createImageBitmap(canvasRef.current!);
+  };
+  const retakeBooth = async (i: number) => {
+    const shots0 = boothShots;
+    if (!shots0) return;
+    setBoothShots(null); // back to the live picture for the countdown
+    setBoothStep(i + 1);
+    try {
+      if (await runCountdown(3)) {
+        const f = await boothFrame();
+        shots0[i]?.close();
+        shots0[i] = f;
+      }
+    } finally { setBoothStep(0); setBoothShots([...shots0]); }
+  };
+  const endBooth = () => { boothShots?.forEach((f) => f.close()); setBoothShots(null); };
+  const keepBoothStrip = async () => {
+    if (!boothShots || boothBusy) return;
+    const tpl = layoutById(boothLayout);
+    setBoothBusy(true);
+    try {
       const c = document.createElement("canvas");
-      renderLayout(c, {
-        template: tpl, scale: tpl.exportScale ?? 2, pair: settings.stripPair,
-        photos: frames.map((f) => ({ src: f, w: f.width, h: f.height })),
-      });
+      renderLayout(c, { template: tpl, scale: tpl.exportScale ?? 2, pair: settings.stripPair, photos: boothShots.map((f) => ({ src: f, w: f.width, h: f.height })) });
       await addShot(await layoutToBlob(c, mimeOf(settings), settings.quality), "photo", extOf(settings), { develop: false });
-    } finally { frames.forEach((f) => f.close()); setBoothStep(0); setBusy(""); }
+      endBooth();
+    } catch { say("Pixi couldn't make that strip. Try again."); } finally { setBoothBusy(false); }
+  };
+  useLayoutEffect(() => { boothKeepRef.current = () => { void keepBoothStrip(); }; });
+  /** The four photos as a short boomerang loop: 1 2 3 4 3 2, three times over. */
+  const keepBoothClip = async () => {
+    if (!boothShots || boothBusy) return;
+    setBoothBusy(true);
+    try {
+      const w = 1080, h = Math.round((1080 * boothShots[0].height) / boothShots[0].width);
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d")!;
+      const blobs: Blob[] = [];
+      for (const f of boothShots) { g.drawImage(f, 0, 0, w, h); blobs.push(await new Promise<Blob>((r, x) => c.toBlob((b) => (b ? r(b) : x(new Error("encode"))), "image/jpeg", 0.9))); }
+      const order = [0, 1, 2, 3, 2, 1].filter((k) => k < blobs.length);
+      const seq = Array.from({ length: 3 }, () => order.map((k) => blobs[k])).flat();
+      const clip = await encodeTimelapse(seq, w, h, 5);
+      if (!clip) { say("This phone can't record a clip inside Pixi. Keep the strip instead."); return; }
+      await addShot(clip.blob, "video", clip.ext, { develop: false });
+      void notifyIfAway("Your booth clip is ready", "It's in your Pixi roll.");
+      endBooth();
+    } catch { say("The clip didn't finish. Try again."); } finally { setBoothBusy(false); }
   };
 
   const onShutter = async () => {
@@ -819,11 +874,12 @@ export default function PixiApp() {
     }
     for (const b of blobs) await addShot(b, "photo", extension, { develop: false, quiet: blobs.length > 1 });
     if (blobs.length > 1) say(`${blobs.length} pages in your roll`);
+    void notifyIfAway("Saved in Pixi", blobs.length > 1 ? `${blobs.length} pages are in your roll.` : "Your page is in your roll.");
     setView("roll");
   };
 
   const sealed = useMemo(() => new Set(activeRoll ? shots.filter((s) => s.roll === activeRoll.id).map((s) => s.id) : []), [activeRoll, shots]);
-  const developNow = () => { developRoll(); setBusy(""); say("Roll developed"); };
+  const developNow = () => { developRoll(); void cancelLabReturn(); setBusy(""); say("Roll developed"); };
 
   const blendShots = async (a: Shot, b: Shot) => {
     setBusy("Blending…");
@@ -848,7 +904,7 @@ export default function PixiApp() {
       if (total > 1) setBusy(`Saving ${done} of ${total}…`);
     });
     setBusy("");
-    if (r.ok) say(saveMessage(r));
+    if (r.ok) { say(saveMessage(r)); void notifyIfAway("Saved to your phone", `${blobs.length} ${blobs.length === 1 ? "file is" : "files are"} in your gallery.`); }
     else if (!wasCancelled(r)) say(r.reason, { label: "Share", run: () => { void sharePages(blobs, extension); } });
   };
 
@@ -1403,6 +1459,12 @@ export default function PixiApp() {
       <Sheet open={vproSheet} onClose={() => setVproSheet(false)} title="Video pro">
         <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} onAspect={setAspectId} bars={effects.has("scope239")} onBars={(on) => setEffects((prev) => { const n = new Set(prev); if (on) n.add("scope239"); else n.delete("scope239"); return n; })} />
       </Sheet>
+      <AnimatePresence>
+        {boothShots && (
+          <BoothResult key="booth" frames={boothShots} layout={layoutById(boothLayout)} canClip={clipOk} busy={boothBusy}
+            onRetake={(i) => { void retakeBooth(i); }} onKeep={() => { void keepBoothStrip(); }} onClip={() => { void keepBoothClip(); }} onDiscard={endBooth} />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {editFor && (
           <Editor key={editFor.id} shot={editFor} cameras={allCams} quality={settings.quality} onClose={() => setEditFor(null)}

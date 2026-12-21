@@ -21,6 +21,7 @@ import type { RollShot } from "./Roll";
 import { bytesLabel, copyText, rollStats } from "./meta";
 import { askMotion } from "./Level";
 import { useBack } from "./back";
+import { backupReminderOn, canSchedule, setBackupReminder } from "./notify";
 import { readVaultQr, vaultQrUrl } from "./vaultQr";
 import { ERR, forgetBackups, loadVault, markBackedUp, normalizeCode, newCode, prettyCode, saveVault, vaultAvailable, vaultDestroy, vaultGet, vaultList, vaultPut } from "@/landing/vault";
 import { rollImportMany } from "./roll";
@@ -221,6 +222,16 @@ export function Row({ label, sub, children }: { label: string; sub?: string; chi
       </div>
       {children}
     </div>
+  );
+}
+
+/** The monthly nudge to back up, as a local notification on the first of each month. Off unless turned on. */
+function BackupReminder() {
+  const [on, setOn] = useState(backupReminderOn);
+  return (
+    <Row label="Monthly backup reminder" sub={on ? "On the 1st of each month" : "Off"}>
+      <Toggle on={on} label="Monthly backup reminder" onChange={(v) => { setOn(v); void setBackupReminder(v).then(setOn); }} />
+    </Row>
   );
 }
 
@@ -546,6 +557,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           <button onClick={backup} disabled={!!busy} className="w-full px-4 py-3 text-left text-[0.9375rem] text-[var(--accent)] disabled:opacity-50">{busy || "Back up the roll (zip)…"}</button>
           <button onClick={() => { tap(); restoreRef.current?.click(); }} disabled={!!busy} className="w-full px-4 py-3 text-left text-[0.9375rem] text-[var(--accent)] disabled:opacity-50">Restore from a backup…</button>
           <input ref={restoreRef} type="file" accept=".zip,application/zip" className="hidden" aria-label="Choose a Pixi backup" onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ""; }} />
+          {canSchedule() && <BackupReminder />}
         </Group>
 
         <Group title="About">
