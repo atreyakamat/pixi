@@ -88,7 +88,9 @@ R.allFrames = await p.evaluate(()=>[...document.querySelectorAll("button")].filt
 
 // Roll viewer opens from its tile.
 await click(/^Roll$/); await s(1200);
-await p.evaluate(()=>document.querySelector('button[aria-label^="Open photo"]')?.click()); await s(1200);
+// Wait for the grid instead of a fixed delay: on a busy runner the roll can take a moment to list.
+await until(()=>p.evaluate(()=>{ const b=document.querySelector('button[aria-label^="Open photo"]'); b?.click(); return !!b; }));
+await s(1200);
 R.viewerOpen = await until(()=>has(/^Close$/));
 await p.screenshot({path:"/tmp/p-9-viewer.png"});
 await checkNames("viewer");
