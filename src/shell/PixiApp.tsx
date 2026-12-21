@@ -19,7 +19,6 @@ import { EditPicker, Home, type HomeMode } from "@/ui/Home";
 import { Editor } from "@/ui/Editor";
 import { CarouselPicker } from "@/ui/CarouselPicker";
 import { BoothResult } from "@/ui/BoothResult";
-import { encodeTimelapse } from "@/ui/timelapse";
 import { cancelLabReturn, notifyIfAway, scheduleLabReturn } from "@/ui/notify";
 import { Shutter } from "@/ui/Shutter";
 import { ModeDial } from "@/ui/ModeDial";
