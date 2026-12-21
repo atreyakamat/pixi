@@ -16,9 +16,10 @@ const text=()=>p.evaluate(()=>document.body.innerText);
 const until=async(f,ms=20000)=>{ const t=Date.now(); while(Date.now()-t<ms){ if(await f()) return true; await s(250); } return false; };
 const click=async(re)=>{ let ok=false; await until(async()=>(ok=await clickNow(re)),15000); return ok; };
 const R={};
-// Accessibility: every visible button must have a name a screen reader can say (its text, aria-label or title).
+// Accessibility: every visible button a screen reader can reach must have a name it can say (its text, aria-label or title).
+// Buttons hidden from screen readers on purpose (aria-hidden, like the drag handle) are skipped.
 const named={};
-const checkNames=async(screen)=>{ const bad=await p.evaluate(()=>[...document.querySelectorAll("button")].filter(b=>{ const r=b.getBoundingClientRect(); if(!r.width||!r.height) return false; const n=(b.getAttribute("aria-label")||b.getAttribute("title")||b.textContent||"").trim(); return !n && !b.querySelector("img[alt]:not([alt=''])"); }).map(b=>b.outerHTML.slice(0,140))); named[screen]=bad.length===0; if(bad.length) console.log("unnamed buttons on", screen, JSON.stringify(bad)); };
+const checkNames=async(screen)=>{ const bad=await p.evaluate(()=>[...document.querySelectorAll("button")].filter(b=>{ const r=b.getBoundingClientRect(); if(!r.width||!r.height||b.closest('[aria-hidden="true"]')) return false; const n=(b.getAttribute("aria-label")||b.getAttribute("title")||b.textContent||"").trim(); return !n && !b.querySelector("img[alt]:not([alt=''])"); }).map(b=>b.outerHTML.slice(0,140))); named[screen]=bad.length===0; if(bad.length) console.log("unnamed buttons on", screen, JSON.stringify(bad)); };
 
 // Fresh install: the promise, the showcase, then every permission on one screen. Then home.
 await p.goto("http://localhost:3111",{waitUntil:"domcontentloaded"}); await s(4500);
