@@ -115,7 +115,10 @@ R.boothPrinted = await until(()=>has(/^Keep the strip$/), 40000);
 await s(2000); await p.screenshot({path:"/tmp/p-9f-booth.png"});
 await click(/^Photo 2$/); await s(300);
 await click(/^Retake 2$/);
+// The print screen steps aside for the countdown, then comes back with the new photo.
+await until(async()=>!(await has(/^Keep the strip$/)), 10000);
 R.boothRetook = await until(()=>has(/^Keep the strip$/), 20000);
+await s(1000);
 await click(/^Keep the strip$/);
 R.boothKept = await until(async()=>!(await has(/^Keep the strip$/)), 20000);
 await click(/^Home$/); await s(900);
