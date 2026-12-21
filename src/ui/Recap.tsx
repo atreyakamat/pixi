@@ -75,7 +75,7 @@ export function Recap({ shots, onClose, onExport, onShare }: {
     <div className="fixed inset-0 z-40 flex flex-col bg-black" role="dialog" aria-label="Roll recap">
       <header className="safe-t flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
         <h2 className="text-[1.5rem] font-bold tracking-[-0.02em]">Recap</h2>
-        <button onClick={() => { tap(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[18px] w-[18px]" w={2.2} /></button>
+        <button onClick={() => { tap(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[18px] w-[18px]" w={2.2} /></button>
       </header>
       <div className="flex min-h-0 flex-1 items-center justify-center px-6 py-2">
         <canvas ref={cv} data-pixi="recap-card" className="max-h-full max-w-full rounded-2xl" style={{ aspectRatio: `${W} / ${H}` }} />
@@ -88,7 +88,7 @@ export function Recap({ shots, onClose, onExport, onShare }: {
           ))}
         </div>
         <div className="flex gap-2">
-          <motion.button whileTap={press} transition={snappy} onClick={() => run("share")} disabled={busy} aria-label="Share recap" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="share" className="h-5 w-5" /></motion.button>
+          <motion.button whileTap={press} transition={snappy} onClick={() => run("share")} disabled={busy} aria-label="Share recap" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge disabled:opacity-40"><I n="share" className="h-5 w-5" /></motion.button>
           <motion.button whileTap={press} transition={snappy} onClick={() => run("save")} disabled={busy} className="flex-1 rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-40">Save card</motion.button>
         </div>
       </div>

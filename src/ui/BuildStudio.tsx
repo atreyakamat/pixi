@@ -430,19 +430,19 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <button onClick={() => { tap(); undo(); }} disabled={!canUndo} aria-label="Undo"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09] disabled:opacity-30"><I n="undo" className="h-[18px] w-[18px]" /></button>
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-30"><I n="undo" className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { tap(); redo(); }} disabled={!canRedo} aria-label="Redo"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09] disabled:opacity-30"><I n="redo" className="h-[18px] w-[18px]" /></button>
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-30"><I n="redo" className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { tap(); setPano(true); }} aria-label="Split a panorama into slices"
-            className="h-9 whitespace-nowrap rounded-full bg-white/[0.09] px-3 text-[0.75rem] font-medium">Pano</button>
+            className="h-9 whitespace-nowrap rounded-full bg-[var(--hw-chip)] hw-edge px-3 text-[0.75rem] font-medium">Pano</button>
           <button onClick={() => { tap(); setScroll(true); }} aria-label="Scroll canvas: one long canvas cut into carousel pages"
-            className="h-9 whitespace-nowrap rounded-full bg-white/[0.09] px-3 text-[0.75rem] font-medium">Scroll</button>
+            className="h-9 whitespace-nowrap rounded-full bg-[var(--hw-chip)] hw-edge px-3 text-[0.75rem] font-medium">Scroll</button>
           {!carousel && !print && (
             <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); setPair(!settings.stripPair); }} aria-pressed={settings.stripPair}
               className={`rounded-full px-3 py-2 text-[0.75rem] font-medium ${settings.stripPair ? "bg-[var(--accent)] text-black" : "bg-white/[0.08] text-white/80"}`}>Pair</motion.button>
           )}
           <motion.button whileTap={press} transition={snappy} onClick={() => run("share")} disabled={!ready || !!busy} aria-label="Share"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09] disabled:opacity-40"><I n="share" className="h-[18px] w-[18px]" /></motion.button>
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-40"><I n="share" className="h-[18px] w-[18px]" /></motion.button>
         </div>
       </header>
 

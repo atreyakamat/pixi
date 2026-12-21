@@ -116,7 +116,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare, downlo
           <h2 className="text-[1.5rem] font-bold leading-none tracking-[-0.02em]">Split a panorama</h2>
           <p className="mt-1 truncate text-[0.75rem] text-white/40">{n} slices · {r.w}×{r.h} each · swipes as one picture</p>
         </div>
-        <button onClick={() => { tap(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[18px] w-[18px]" w={2.2} /></button>
+        <button onClick={() => { tap(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[18px] w-[18px]" w={2.2} /></button>
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col justify-center gap-3 px-4 py-2">
@@ -167,7 +167,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare, downlo
 
         <div className="flex gap-2 px-4">
           <motion.button whileTap={press} transition={snappy} onClick={() => run("share")} disabled={!bmp || !!busy} aria-label="Share slices"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="share" className="h-5 w-5" /></motion.button>
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge disabled:opacity-40"><I n="share" className="h-5 w-5" /></motion.button>
           <motion.button whileTap={press} transition={snappy} onClick={() => run("export")} disabled={!bmp || !!busy}
             className="flex-1 rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-35">
             {download ? `Download ${n} slices` : `Save ${n} slices${settings.saveMode === "auto" ? " to roll and phone" : " to roll"}`}

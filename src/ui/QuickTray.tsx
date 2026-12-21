@@ -119,7 +119,7 @@ export function QuickTray({ open, onClose, cams, camId, onCam, baseCam, filmId, 
 export function QuickToggle({ onOpen }: { onOpen: () => void }) {
   return (
     <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); onOpen(); }} aria-label="Quick looks"
-      className="flex h-9 items-center gap-1.5 rounded-full bg-white/[0.09] px-3 text-[0.8125rem] font-semibold">
+      className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--hw-chip)] hw-edge px-3 text-[0.8125rem] font-semibold">
       <I n="looks" className="h-[17px] w-[17px]" />Looks
     </motion.button>
   );

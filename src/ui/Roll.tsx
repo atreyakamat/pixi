@@ -179,11 +179,11 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
         </div>
         <div className="flex items-center gap-2 pb-1">
           {!picking && shots.length >= 3 && (
-            <button onClick={() => { tap(); setRecap(true); }} aria-label="Roll recap" className="h-9 rounded-full bg-white/[0.09] px-3 text-[0.8125rem] font-medium">Recap</button>
+            <button onClick={() => { tap(); setRecap(true); }} aria-label="Roll recap" className="h-9 rounded-full bg-[var(--hw-chip)] hw-edge px-3 text-[0.8125rem] font-medium">Recap</button>
           )}
           {!picking && (
             <button onClick={() => { tap(); fileRef.current?.click(); }} aria-label="Add photos or videos from your phone"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="plus" className="h-[18px] w-[18px]" /></button>
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="plus" className="h-[18px] w-[18px]" /></button>
           )}
           <button onClick={() => { tap(); if (picking) stopPicking(); else setPicking(true); }} className="text-[0.9375rem] font-medium text-[var(--accent)]">{picking ? "Cancel" : "Select"}</button>
         </div>
@@ -323,10 +323,10 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
         {cur && (
           <motion.div key="viewer" className="fixed inset-0 z-[60] flex flex-col bg-black" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
             <div className="safe-t flex items-center justify-between px-3 pt-2">
-              <motion.button whileTap={press} transition={snappy} aria-label="Close" onClick={() => setOpen(null)} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[19px] w-[19px]" /></motion.button>
+              <motion.button whileTap={press} transition={snappy} aria-label="Close" onClick={() => setOpen(null)} className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[19px] w-[19px]" /></motion.button>
               <span className="text-[0.8125rem] tabular-nums text-white/45">{idx + 1} of {list.length}</span>
               <motion.button whileTap={press} transition={snappy} onClick={() => likeNow(cur)} aria-label={cur.liked ? "Unlike" : "Like"} aria-pressed={!!cur.liked}
-                className={`flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.09] ${cur.liked ? "text-[#ff453a]" : ""}`}>
+                className={`flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge ${cur.liked ? "text-[#ff453a]" : ""}`}>
                 <I n="heart" filled={!!cur.liked} className="h-[19px] w-[19px]" />
               </motion.button>
             </div>
@@ -336,7 +336,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
               onDragEnd={(_, i) => { if (Math.abs(i.offset.y) > 18) toggleInfo(); }}
               onClick={toggleInfo} aria-expanded={info} aria-label="Shot details"
               className="flex cursor-grab touch-none justify-center py-1.5 active:cursor-grabbing">
-              <span className="flex items-center gap-1 rounded-full bg-white/[0.09] px-3 py-1">
+              <span className="flex items-center gap-1 rounded-full bg-[var(--hw-chip)] hw-edge px-3 py-1">
                 <I n="chevD" className={`h-3 w-3 text-white/50 transition-transform ${info ? "rotate-180" : ""}`} w={2.4} />
                 <span className="text-[0.6875rem] font-medium text-white/50">Details</span>
               </span>
@@ -388,17 +388,17 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                 <I n={cur.exported ? "check" : "save"} className="h-[18px] w-[18px] shrink-0" /> <span className="truncate">{cur.exported ? "Saved" : "Save"}</span>
               </motion.button>
               {onEdit && cur.kind === "photo" && (
-                <motion.button whileTap={press} transition={snappy} aria-label="Edit this photo" title="Edit" onClick={() => onEdit(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="sliders" className="h-[19px] w-[19px]" /></motion.button>
+                <motion.button whileTap={press} transition={snappy} aria-label="Edit this photo" title="Edit" onClick={() => onEdit(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="sliders" className="h-[19px] w-[19px]" /></motion.button>
               )}
               {onRestyle && cur.kind === "photo" && (
-                <motion.button whileTap={press} transition={snappy} aria-label="Restyle this photo" title="Restyle" onClick={() => onRestyle(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="wand" className="h-[19px] w-[19px]" /></motion.button>
+                <motion.button whileTap={press} transition={snappy} aria-label="Change the look of this photo" title="Change the look" onClick={() => onRestyle(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="wand" className="h-[19px] w-[19px]" /></motion.button>
               )}
               {onClip && cur.kind === "photo" && (
-                <motion.button whileTap={press} transition={snappy} aria-label="Make a develop clip" title="Develop clip" onClick={() => onClip(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="film" className="h-[19px] w-[19px]" /></motion.button>
+                <motion.button whileTap={press} transition={snappy} aria-label="Make a develop clip" title="Develop clip" onClick={() => onClip(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="film" className="h-[19px] w-[19px]" /></motion.button>
               )}
-              <motion.button whileTap={press} transition={snappy} aria-label="Share" onClick={() => onShare(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09]"><I n="share" className="h-[19px] w-[19px]" /></motion.button>
+              <motion.button whileTap={press} transition={snappy} aria-label="Share" onClick={() => onShare(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="share" className="h-[19px] w-[19px]" /></motion.button>
               <motion.button whileTap={press} transition={snappy} aria-label="Delete" onClick={() => { const next = list[idx + 1] ?? list[idx - 1]; onDelete(cur); setOpen(next?.id ?? null); }}
-                className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] text-[#ff453a]"><I n="trash" className="h-[19px] w-[19px]" /></motion.button>
+                className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge text-[#ff453a]"><I n="trash" className="h-[19px] w-[19px]" /></motion.button>
             </div>
           </motion.div>
         )}

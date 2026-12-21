@@ -160,7 +160,7 @@ export function ProfileScreen({ profile, setProfile, shots, looks, myLooks, isBu
     <section className="pb-10">
       <header className="safe-t flex items-center justify-between px-4 pb-2 pt-3">
         <h1 className="text-[1.75rem] font-bold tracking-[-0.02em]">Profile</h1>
-        <motion.button whileTap={press} transition={snappy} onClick={onClose} aria-label="Close profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.09]"><I n="close" className="h-[18px] w-[18px]" /></motion.button>
+        <motion.button whileTap={press} transition={snappy} onClick={onClose} aria-label="Close profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[18px] w-[18px]" /></motion.button>
       </header>
 
       <motion.div initial={{ opacity: 0, y: 18, rotate: -1.5 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={reveal} className="mx-auto mt-1 w-[min(72%,17rem)]">
@@ -171,9 +171,9 @@ export function ProfileScreen({ profile, setProfile, shots, looks, myLooks, isBu
         <motion.button whileTap={press} transition={snappy} disabled={!started || busy} onClick={() => act("share")} className="flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-40">
           <I n="share" className="h-[18px] w-[18px] shrink-0" /> Share card
         </motion.button>
-        <motion.button whileTap={press} transition={snappy} disabled={!started || busy} onClick={() => act("keep")} aria-label="Keep the card in your roll" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="save" className="h-[19px] w-[19px]" /></motion.button>
-        <motion.button whileTap={press} transition={snappy} disabled={!code} onClick={sendLink} aria-label={link ? "Share your profile link" : "Share your profile code"} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="tag" className="h-[19px] w-[19px]" /></motion.button>
-        <motion.button whileTap={press} transition={snappy} disabled={!qr} onClick={() => { tap(); setShowQr(true); }} aria-label="Show your profile QR code" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-white/[0.09] disabled:opacity-40"><I n="grid" className="h-[19px] w-[19px]" /></motion.button>
+        <motion.button whileTap={press} transition={snappy} disabled={!started || busy} onClick={() => act("keep")} aria-label="Keep the card in your roll" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge disabled:opacity-40"><I n="save" className="h-[19px] w-[19px]" /></motion.button>
+        <motion.button whileTap={press} transition={snappy} disabled={!code} onClick={sendLink} aria-label={link ? "Share your profile link" : "Share your profile code"} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge disabled:opacity-40"><I n="tag" className="h-[19px] w-[19px]" /></motion.button>
+        <motion.button whileTap={press} transition={snappy} disabled={!qr} onClick={() => { tap(); setShowQr(true); }} aria-label="Show your profile QR code" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge disabled:opacity-40"><I n="grid" className="h-[19px] w-[19px]" /></motion.button>
       </div>
       <p className="mx-5 mt-2.5 text-[0.75rem] leading-snug text-white/40">
         {started ? "Your profile stays on this phone. The link and QR carry only your name, handle, bio and looks. Photos travel only on the card image." : "Add a name or a handle to make your card."}
