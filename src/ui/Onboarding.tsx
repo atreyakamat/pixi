@@ -7,6 +7,7 @@ import { press, reveal, snappy, tap } from "./motion";
 import { canPickFolder, pickFolder } from "./saveTarget";
 import { isNative } from "./native";
 import { requestLocation } from "./permissions";
+import { askNotify, canSchedule } from "./notify";
 import { applyLook } from "./applyLook";
 import { samplePhoto } from "./samplePhoto";
 import { withFilm } from "./cameras";
@@ -28,14 +29,21 @@ const CAMERA_NOTE = process.env.NEXT_PUBLIC_PIXI_TARGET === "web"
   ? "For the viewfinder. Nothing is uploaded unless you turn on Cloud backup."
   : "For the viewfinder. Nothing it sees leaves the phone.";
 
-type PermKey = "cam" | "mic" | "loc";
-const PERMS: { key: PermKey; icon: "camera" | "mic" | "pin"; title: string; note: string; off: string }[] = [
+type PermKey = "cam" | "mic" | "loc" | "notif";
+const PERMS: { key: PermKey; icon: "camera" | "mic" | "pin" | "bell"; title: string; note: string; off: string }[] = [
   { key: "cam", icon: "camera", title: "Camera", note: CAMERA_NOTE, off: "Blocked. Allow Camera in your phone's Settings, Apps, Pixi, Permissions." },
   { key: "mic", icon: "mic", title: "Microphone", note: "Sound in videos, only while you record.", off: "Off. Videos record silent." },
   { key: "loc", icon: "pin", title: "Location", note: "Tags each shot with roughly where it was taken. Never sent anywhere.", off: "Off. Shots won't carry a place." },
+  { key: "notif", icon: "bell", title: "Notifications", note: "When a film roll is back from the lab, or a long save finishes.", off: "Off. Pixi won't send any." },
 ];
+/** Notifications are only asked for where Pixi can schedule them: the Android app. */
+const permsHere = () => PERMS.filter((p) => p.key !== "notif" || canSchedule());
 
 const MEDIA: Record<"cam" | "mic", MediaStreamConstraints> = { cam: { video: true }, mic: { audio: true } };
+
+const ASK: Record<PermKey, () => Promise<boolean>> = {
+  cam: () => askMedia(MEDIA.cam), mic: () => askMedia(MEDIA.mic), loc: requestLocation, notif: askNotify,
+};
 
 async function askMedia(constraints: MediaStreamConstraints): Promise<boolean> {
   try {
@@ -47,7 +55,8 @@ async function askMedia(constraints: MediaStreamConstraints): Promise<boolean> {
 
 export function Onboarding({ onFinish }: { onFinish: () => void }) {
   const [i, setI] = useState(0);
-  const [perm, setPerm] = useState<Record<PermKey, Ask>>({ cam: "idle", mic: "idle", loc: "idle" });
+  const [perm, setPerm] = useState<Record<PermKey, Ask>>({ cam: "idle", mic: "idle", loc: "idle", notif: "idle" });
+  const [rows] = useState(permsHere);
   const [asking, setAsking] = useState(false);
   const [folder, setFolder] = useState<Ask>("idle");
   const [folderName, setFolderName] = useState("");
@@ -57,14 +66,14 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
 
   const askOne = async (k: PermKey) => {
     set(k, "asking");
-    const ok = k === "loc" ? await requestLocation() : await askMedia(MEDIA[k]);
+    const ok = await ASK[k]();
     set(k, ok ? "done" : "denied");
     return ok;
   };
 
   const allowAll = async () => {
     tap(); setAsking(true);
-    for (const p of PERMS) if (perm[p.key] !== "done") await askOne(p.key);
+    for (const p of rows) if (perm[p.key] !== "done") await askOne(p.key);
     setAsking(false);
   };
 
@@ -81,7 +90,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
   const hasFolder = onboardingHasFolderStep();
   const steps = hasFolder ? 4 : 3;
   const done = () => { tap(); onFinish(); };
-  const answered = PERMS.every((p) => perm[p.key] === "done" || perm[p.key] === "denied");
+  const answered = rows.every((p) => perm[p.key] === "done" || perm[p.key] === "denied");
   const afterPerms = () => { tap(); if (hasFolder) setI(3); else onFinish(); };
 
   return (
@@ -115,7 +124,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
               <h1 className="t-title1">What Pixi uses</h1>
               <p className="t-body mt-2 max-w-[19rem] text-white/50">Allow them now so nothing interrupts you later. Skip any of them and only that feature is off.</p>
               <ul className="mt-6 w-full max-w-sm space-y-2 text-left">
-                {PERMS.map((p, n) => {
+                {rows.map((p, n) => {
                   const st = perm[p.key];
                   return (
                     <motion.li key={p.key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: 0.05 * n }}>
