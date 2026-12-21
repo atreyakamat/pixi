@@ -75,3 +75,5 @@ node scripts/launch-kit.mjs ~/photos # store screenshots + 15 s promo film → d
 ```
 
 On a phone: Settings → Performance → Frame meter. See `docs/PERFORMANCE.md`, `docs/LAUNCH.md` and `docs/RELEASE.md` (signing and Google Play).
+
+Where things stand and what is left: `docs/STATUS.md`.
