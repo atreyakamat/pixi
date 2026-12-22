@@ -87,6 +87,11 @@ export class RetroRenderer {
   private vao!: WebGLVertexArrayObject;
   /** True when intermediate targets are half-float, so shadows don't band and highlights keep headroom. */
   private floatTargets = false;
+  private builtLite = false;
+  /** Use 8-bit render buffers (half the memory). Set by the device tier; rebuilt on the next frame. */
+  lite = false;
+  /** Largest side a saved photo is rendered at. */
+  captureCap = 4096;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -185,7 +190,8 @@ export class RetroRenderer {
   }
 
   private ensureTargets(w: number, h: number, need = 3) {
-    if (this.w === w && this.h === h && this.targets.length >= need) return;
+    if (this.w === w && this.h === h && this.targets.length >= need && this.builtLite === this.lite) return;
+    this.builtLite = this.lite;
     const gl = this.gl;
     for (const t of this.targets) {
       gl.deleteTexture(t.tex);
@@ -193,7 +199,7 @@ export class RetroRenderer {
     }
     this.targets = [];
     // Half-float targets when the device can render to them; 8-bit otherwise. Probed once per context.
-    const wantFloat = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+    const wantFloat = !this.lite && !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
     const make = (float: boolean): boolean => {
       for (const t of this.targets) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
       this.targets = [];
@@ -378,7 +384,7 @@ export class RetroRenderer {
 
   /** Render at full quality and return an encoded image. */
   async capture(opts: RenderOptions, time: number, type = "image/jpeg", quality = 0.92): Promise<Blob> {
-    this.render({ ...opts, maxSide: opts.preset?.captureSide ?? Math.max(opts.maxSide, 2048) }, time);
+    this.render({ ...opts, maxSide: Math.min(this.captureCap, opts.preset?.captureSide ?? Math.max(opts.maxSide, 2048)) }, time);
     return new Promise((resolve, reject) =>
       this.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Capture failed"))), type, quality),
     );

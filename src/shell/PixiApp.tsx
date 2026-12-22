@@ -48,6 +48,7 @@ const Learn = dynamic(() => import("@/ui/Learn").then((m) => m.Learn), { ssr: fa
 import { LENSES, type LensId, lensById, loadLens, saveLens } from "@/ui/lenses";
 import type { LayerSpec } from "@/engine/types";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
+import { profileFor, detectTier, rememberLow, type PerfProfile } from "@/ui/tier";
 import { ext as extOf, mime as mimeOf, useSettings } from "@/ui/settings";
 import { noteUse, topUsed } from "@/ui/recent";
 import { fade, morph, press, smooth, snappy, tap } from "@/ui/motion";
@@ -223,6 +224,12 @@ export default function PixiApp() {
   const [boot, setBoot] = useState<"splash" | "onboard" | "ready">("splash");
   const [stripSeed, setStripSeed] = useState<string[]>([]);
   const { settings, setSettings } = useSettings();
+  const profileRef = useRef<PerfProfile>(profileFor("auto", "mid"));
+  useEffect(() => {
+    profileRef.current = profileFor(settings.perf, detectTier());
+    const r = rendererRef.current;
+    if (r) { r.lite = profileRef.current.lite; r.captureCap = profileRef.current.capture; }
+  }, [settings.perf]);
   const [lcd, setLcd] = useState<LcdMode>("off");
   const [intensity, setIntensity] = useState(1);
   const [mode, setMode] = useState<ModeId>("photo");
@@ -330,6 +337,7 @@ export default function PixiApp() {
   useEffect(() => {
     const r = new RetroRenderer(canvasRef.current!);
     rendererRef.current = r;
+    r.lite = profileRef.current.lite; r.captureCap = profileRef.current.capture;
     const s = sampleScene();
     srcRef.current = { el: s, w: s.width, h: s.height };
     r.setSource(s, s.width, s.height);
@@ -352,8 +360,7 @@ export default function PixiApp() {
     // screen the loop could judder instead of smoothly tracking it. Instead, estimate the true budget
     // from the shortest recent frame-to-frame gap (a dropped frame only ever makes a gap longer, a
     // multiple of the real interval, never shorter), and scale the slow/fast cutoffs off that.
-    const MAX = 1100;
-    let raf = 0, side = MAX, slow = 0, fast = 0;
+    let raf = 0, side = profileRef.current.maxSide, slow = 0, fast = 0, floorSlow = 0, lastDraw = 0, capped = false;
     const t0 = performance.now();
     let lastT = 0;
     const INTERVAL_WINDOW = 30;
@@ -372,6 +379,11 @@ export default function PixiApp() {
           if (intervals.length >= 6) budgetMs = Math.max(4, Math.min(...intervals));
         }
       }
+      // Frame-rate cap on cheaper phones: half the GPU work, and steadier than a stutter around 40.
+      const pr = profileRef.current;
+      const cap = pr.fps || (capped ? 30 : 0);
+      if (cap && lastDraw && t - lastDraw < 1000 / cap - 3) { raf = requestAnimationFrame(loop); return; }
+      lastDraw = t;
       lastT = t;
       const v = cam.videoRef.current, src = srcRef.current, ov = overrideRef.current;
       if (ov) r.setSource(ov.el, ov.w, ov.h);
@@ -382,8 +394,14 @@ export default function PixiApp() {
       const cost = performance.now() - a;
       perfFrame(cost);
       const slowAt = budgetMs * 0.8, fastAt = budgetMs * 0.35;
-      if (cost > slowAt) { fast = 0; if (++slow > 8 && side > 420) { side = Math.round(side * 0.82); slow = 0; } }
-      else if (cost < fastAt) { slow = 0; if (++fast > 90 && side < MAX) { side = Math.min(MAX, Math.round(side * 1.12)); fast = 0; } }
+      const MAX = pr.maxSide, MIN = pr.minSide;
+      if (side > MAX) side = MAX;
+      if (cost > slowAt) {
+        fast = 0;
+        if (++slow > 8 && side > MIN) { side = Math.max(MIN, Math.round(side * 0.82)); slow = 0; }
+        // Still too slow at the smallest size: cap to 30 fps, and remember this phone for next launch.
+        if (side <= MIN * 1.05 && ++floorSlow > 60 && !cap) { capped = true; rememberLow(); }
+      } else if (cost < fastAt) { slow = 0; floorSlow = 0; if (++fast > 90 && side < MAX) { side = Math.min(MAX, Math.round(side * 1.12)); fast = 0; } }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
