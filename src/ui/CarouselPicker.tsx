@@ -9,6 +9,8 @@ import { samplePhoto } from "./samplePhoto";
 
 /** Carousel designs grouped the way people look for them. Ids that don't exist are skipped. */
 const GROUPS: { title: string; note: string; ids: string[] }[] = [
+  { title: "Cards and lists", note: "Recipes, days, ranks, receipts and more.", ids: ["ca-recipe", "ca-daylog", "ca-rank", "ca-receipt", "ca-lookbook", "ca-yearbook"] },
+  { title: "Screens and sleeves", note: "Neon signs, old desktops, tapes, comics and broadcast bars.", ids: ["ca-neon", "ca-retrowin", "ca-vhs", "ca-comic", "ca-album", "ca-lowerthird"] },
   { title: "Seamless scroll", note: "One photo runs across every page as you swipe.", ids: ["sc-tape", "sc-print", "sc-doodle", "ca-pano", "ca-filmroll"] },
   { title: "Scrapbook", note: "Paper, tape, doodles and handwriting.", ids: ["sb-scrapbook", "sb-journal", "sb-washi", "sb-torn", "sb-cork", "ca-stack", "ca-travel", "ca-stickers", "ca-ticket"] },
   { title: "Film and cameras", note: "Prints, slides and old camera screens.", ids: ["ca-instant", "ca-slide", "ca-digicam", "ca-camcorder", "ca-contact6", "ca-grainbw"] },
