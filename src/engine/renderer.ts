@@ -1,4 +1,4 @@
-import { LAYER_DEFS, buildFragment } from "./layerDefs";
+import { LAYER_DEFS, buildFragment, buildFusedFragment, isPointwise } from "./layerDefs";
 import { drawOverlays } from "./overlays";
 import type { GpuLayerKind, LayerSpec, OverlaySpec, Preset } from "./types";
 
@@ -90,6 +90,9 @@ export class RetroRenderer {
   private builtLite = false;
   /** Use 8-bit render buffers (half the memory). Set by the device tier; rebuilt on the next frame. */
   lite = false;
+  /** Merge neighbouring colour-only layers into one shader pass. */
+  fuse = true;
+  private fusedKey(kinds: GpuLayerKind[]) { return this.program(`fused:${kinds.join(",")}`, buildFusedFragment(kinds)); }
   /** Largest side a saved photo is rendered at. */
   captureCap = 4096;
 
@@ -315,16 +318,28 @@ export class RetroRenderer {
     const run = (stack: LayerSpec[], ping: [number, number]): Target => {
       let cur = this.targets[0];
       let next = ping[0];
+      // Group runs of colour-only layers (up to 5) so each group is a single pass.
+      const groups: LayerSpec[][] = [];
       for (const layer of stack) {
         if (layer.enabled === false) continue;
-        const prog = this.layerProgram(layer.kind);
+        const last = groups[groups.length - 1];
+        if (this.fuse && last && last.length < 5 && isPointwise(layer.kind) && isPointwise(last[0].kind)) last.push(layer);
+        else groups.push([layer]);
+      }
+      for (const g of groups) {
+        const prog = g.length > 1 ? this.fusedKey(g.map((l) => l.kind)) : this.layerProgram(g[0].kind);
         gl.useProgram(prog.program);
         this.bindTex(0, cur.tex);
         gl.uniform1i(this.u(prog, "u_tex"), 0);
         gl.uniform2f(this.u(prog, "u_res"), w, h);
         gl.uniform1f(this.u(prog, "u_time"), time);
         gl.uniform1f(this.u(prog, "u_scale"), scale);
-        gl.uniform4fv(this.u(prog, "u_p"), this.packParams(layer));
+        if (g.length === 1) gl.uniform4fv(this.u(prog, "u_p"), this.packParams(g[0]));
+        else {
+          const buf = new Float32Array(16 * g.length);
+          g.forEach((l, n) => buf.set(this.packParams(l), n * 16));
+          gl.uniform4fv(this.u(prog, "u_p"), buf);
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets[next].fbo);
         this.draw();
         cur = this.targets[next];
