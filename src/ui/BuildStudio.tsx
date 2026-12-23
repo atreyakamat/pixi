@@ -371,6 +371,19 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
     return out;
   };
 
+  /** A carousel as one short video: pages hold, then cross-fade. Saved to the roll like the pages. */
+  const runVideo = async () => {
+    setBusy("Making your video…");
+    try {
+      const blobs = await build();
+      if (blobs.length < 2) return;
+      const { pagesToVideo } = await import("./slideshow");
+      const v = await pagesToVideo(blobs, 1.6, 0.4, (f) => setBusy(`Making your video… ${Math.round(f * 100)}%`));
+      await onExport([v.blob], v.ext);
+    } catch { /* the busy note clears below; the pages can still be saved as photos */ }
+    finally { setBusy(""); }
+  };
+
   const run = async (what: "export" | "share") => {
     setBusy(carousel ? "Making your carousel…" : print ? "Making your print at 300 DPI…" : "Making your strip…");
     try {
@@ -653,6 +666,10 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
               : carousel ? `Save ${keepCount === pages ? keepCount : `${keepCount} of ${pages}`} ${pages === 1 ? "page" : "pages"}${settings.saveMode === "auto" ? " to roll and phone" : " to roll"}`
                 : settings.saveMode === "auto" ? "Save to roll and phone" : "Save to roll"}
           </motion.button>
+          {carousel && keepCount > 1 && (
+            <button onClick={() => { void runVideo(); }} disabled={!ready || !!busy}
+              className="mt-2 w-full rounded-2xl bg-white/[0.08] py-3 text-[0.875rem] font-semibold hw-edge disabled:opacity-35">Save as a video</button>
+          )}
         </div>
       </div>
       {scroll && <ScrollCanvas photos={photos} looks={looks.map((l) => ({ id: l.preset.id, name: l.preset.name, preset: l.preset }))} settings={settings} onClose={() => setScroll(false)} onExport={async (b, e) => { await onExport(b, e); setScroll(false); }} onShare={onShare} />}
