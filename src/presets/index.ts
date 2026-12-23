@@ -8,8 +8,10 @@ import { extra } from "./extra";
 import { crtTv, disposable, fisheye, security, super8, webcam, y2k } from "./more";
 
 import { modernise } from "./modern";
+import { LOOK_ORDER, byRank } from "./rank";
 
-export const PRESETS: Preset[] = ([
+// Best-rated first (see rank.ts). The first entry is the camera's default look.
+export const PRESETS: Preset[] = byRank(([
   ...goldenHour,
   ...dateStamp,
   ...blownOut,
@@ -32,7 +34,7 @@ export const PRESETS: Preset[] = ([
   ...creative,
   ...lowRes,
   ...extra,
-] as Preset[]).map(modernise);
+] as Preset[]).map(modernise), LOOK_ORDER, (p) => p.id);
 
 export const FAMILIES = Array.from(new Set(PRESETS.map((p) => p.family)));
 

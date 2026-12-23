@@ -159,14 +159,19 @@ export const LAYER_DEFS: Record<GpuLayerKind, LayerDef> = {
       p("balance", 0, -1, 1, 0.01, "Balance"),
     ],
     body: /* glsl */ `
+      // Shadows and highlights each get their own tint, and the mid-tones stay mostly clean: film
+      // and real grades tint the ends of the curve, not the whole picture. Each tint keeps the pixel's
+      // brightness (normalised by luma), so a teal shadow tint can't turn white shirts or blue sky green.
       float l = luma(c);
       float b = smoothstep(0.0, 1.0, l + p_balance*0.3);
+      float ws = (1.0-b)*(1.0-b);
+      float wh = b*b;
       vec3 sc = hsv2rgb(vec3(p_shadowHue/360.0, 0.6, 1.0));
       vec3 hc = hsv2rgb(vec3(p_highHue/360.0, 0.6, 1.0));
-      sc /= dot(sc, vec3(0.3333));
-      hc /= dot(hc, vec3(0.3333));
-      c = mix(c, c*sc, p_shadowAmt*(1.0-b));
-      c = mix(c, c*hc, p_highAmt*b);
+      sc /= max(luma(sc), 0.001);
+      hc /= max(luma(hc), 0.001);
+      c = mix(c, c*sc, p_shadowAmt*ws);
+      c = mix(c, c*hc, p_highAmt*wh*0.8);
     `,
   },
   // Film loaded backwards: light reaches the red layer first, so brightness decides the colour.
