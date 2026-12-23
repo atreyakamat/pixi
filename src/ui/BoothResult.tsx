@@ -38,7 +38,7 @@ export function BoothResult({ frames, layout, canClip, busy, onRetake, onKeep, o
         <span className="hw-lcd rounded-full bg-[var(--hw-chip)] px-3 py-1.5 text-[0.75rem] hw-edge">PRINTED</span>
         <span className="flex-1" />
         <button onClick={() => { tap(); if (sure) onDiscard(); else setSure(true); }} disabled={busy}
-          className={`h-10 rounded-full px-3.5 text-[0.8125rem] font-medium hw-edge disabled:opacity-40 ${sure ? "bg-[#ff453a] text-white" : "bg-[var(--hw-chip)]"}`}>{sure ? "Tap again to throw away" : "Start over"}</button>
+          className={`h-10 rounded-full px-3.5 text-[0.8125rem] font-medium hw-edge disabled:opacity-40 ${sure ? "bg-[var(--hw-red)] text-white" : "bg-[var(--hw-chip)]"}`}>{sure ? "Tap again to throw away" : "Start over"}</button>
       </header>
 
       {/* The print slot: a dark bar the strip slides down out of. */}

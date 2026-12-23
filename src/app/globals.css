@@ -1,24 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  --background: #07070a; --foreground: #f4f1ea; --accent: #ffc247;
-  /* Quiet hardware (src/ui/hw.ts): solid surfaces, a hairline edge, amber for "on". No live blur. */
-  --hw-base: #07070a;   /* behind everything */
-  --hw-chip: #17171b;   /* buttons, chips */
-  --hw-veil: rgba(12, 12, 14, .86); /* a pill laid over the picture */
-  --hw-sheet: #121215;  /* sheets and panels */
-  --hw-line: rgba(255, 255, 255, .10);
-  --hw-lcd: #ffc247;    /* the readout */
+  /* Film Lab: espresso ground, film-box yellow for whatever is on, cherry red for record, hearts and delete. */
+  --background: #1e1916; --foreground: #f4ece0; --accent: #f2b544;
+  /* Quiet hardware (src/ui/hw.ts): solid surfaces, a hairline edge, yellow for "on". No live blur. */
+  --hw-base: #1e1916;   /* behind everything */
+  --hw-chip: #2e2723;   /* buttons, chips */
+  --hw-veil: rgba(30, 25, 22, .86); /* a pill laid over the picture */
+  --hw-sheet: #26201c;  /* sheets and panels */
+  --hw-line: rgba(244, 236, 224, .11);
+  --hw-lcd: #f2b544;    /* the readout */
+  --hw-red: #d4574a;    /* cherry: record, hearts, delete */
 }
+
+/* Inside the app, "white" is warm ivory and "black" is espresso, so every white/black utility picks up Film Lab. */
+.pixi-app { --color-white: #f4ece0; --color-black: #1e1916; }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Code", monospace;
+  /* One easing for every CSS transition: quick start, soft landing. */
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(.22, 1, .36, 1);
 }
 
-html, body { background: #000; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+html, body { background: #1e1916; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 body { color: var(--foreground); font-family: var(--font-sans); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 input, textarea { -webkit-user-select: text; user-select: text; }
 ::-webkit-scrollbar { display: none; }
@@ -29,7 +37,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .lcd { font-family: var(--font-mono); letter-spacing: .08em; }
 .hw-edge { box-shadow: inset 0 0 0 1px var(--hw-line); }
 /* The amber readout: monospace, lit digits, a faint glow like a backlit LCD segment. */
-.hw-lcd { font-family: var(--font-mono); letter-spacing: .08em; color: var(--hw-lcd); text-shadow: 0 0 6px rgba(255, 194, 71, .35); }
+.hw-lcd { font-family: var(--font-mono); letter-spacing: .08em; color: var(--hw-lcd); text-shadow: 0 0 6px rgba(242, 181, 68, .35); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
 /* Touch targets: any button smaller than 44px in a direction accepts taps out to 44px in that direction, without changing how it looks. Bigger ones are left alone. */

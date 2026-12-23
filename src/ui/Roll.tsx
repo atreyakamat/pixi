@@ -164,7 +164,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
         <h2 className="t-title2">Your roll is empty</h2>
         <p className="t-body max-w-[17rem] text-white/50">Everything you shoot lands here and stays on this phone.</p>
         <motion.button whileTap={press} transition={snappy} onClick={() => { tap(); onCamera(); }} className="t-headline mt-2 rounded-full bg-white px-7 py-3.5 text-black">Take a photo</motion.button>
-        <button onClick={() => fileRef.current?.click()} className="t-subhead mt-1 py-2 text-white/45 underline-offset-4 active:underline">or add from your phone</button>
+        <button onClick={() => fileRef.current?.click()} className="t-subhead mt-1 py-2 text-white/65 underline-offset-4 active:underline">or add from your phone</button>
         <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { onImport(e.target.files); e.target.value = ""; }} />
       </div>
     );
@@ -175,7 +175,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
       <header className="safe-t flex items-end justify-between px-4 pb-3 pt-3">
         <div>
           <h1 className="text-[1.75rem] font-bold tracking-[-0.02em]">Roll</h1>
-          <p className="text-[0.8125rem] text-white/40">{picking ? `${chosen.length} selected` : filtering ? `${view.length} of ${shots.length}` : `${shots.length} ${shots.length === 1 ? "shot" : "shots"}`}</p>
+          <p className="text-[0.8125rem] text-white/60">{picking ? `${chosen.length} selected` : filtering ? `${view.length} of ${shots.length}` : `${shots.length} ${shots.length === 1 ? "shot" : "shots"}`}</p>
         </div>
         <div className="flex items-center gap-2 pb-1">
           {!picking && shots.length >= 3 && (
@@ -193,10 +193,10 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
       {shots.length >= 6 && !picking && (
         <div className="px-4 pb-3">
           <label className="flex h-10 items-center gap-2 rounded-xl bg-white/[0.07] px-3">
-            <I n="search" className="h-[16px] w-[16px] shrink-0 text-white/40" />
+            <I n="search" className="h-[16px] w-[16px] shrink-0 text-white/60" />
             <input aria-label="Search your roll" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks, cameras, dates" enterKeyHint="search"
-              className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-white/35" />
-            {q && <button onClick={() => setQ("")} aria-label="Clear search" className="text-white/45"><I n="close" className="h-[14px] w-[14px]" w={2.4} /></button>}
+              className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-white/55" />
+            {q && <button onClick={() => setQ("")} aria-label="Clear search" className="text-white/65"><I n="close" className="h-[14px] w-[14px]" w={2.4} /></button>}
           </label>
           <div className="mt-2 flex items-center gap-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }} role="group" aria-label="Filter your roll">
             {([["all", "All"], ["liked", "Hearted"], ["photo", "Photos"], ["video", "Videos"], ...topLooks.map((l) => [`look:${l}`, l] as const)] as const).map(([v, label]) => (
@@ -210,7 +210,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
         <section className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.07] p-3" aria-label="Film roll">
           <div className="min-w-0">
             <p className="text-[0.875rem] font-semibold">Film roll · {rollCount.n} of {rollCount.size} exposed</p>
-            <p className="text-[0.75rem] text-white/45">{rollCount.n >= rollCount.size ? "The roll is finished. Develop it to see your shots." : "Shots stay sealed until you develop the roll."}</p>
+            <p className="text-[0.75rem] text-white/65">{rollCount.n >= rollCount.size ? "The roll is finished. Develop it to see your shots." : "Shots stay sealed until you develop the roll."}</p>
           </div>
           {onDevelop && rollCount.n > 0 && <button onClick={() => { tap(); onDevelop(); }} className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[0.8125rem] font-semibold text-black">Develop</button>}
         </section>
@@ -227,7 +227,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                     <button key={s.id} onClick={() => { tap(); setOpen(s.id); }} aria-label={`Open photo from ${m.year}`} className="h-[84px] w-[64px] overflow-hidden rounded-xl bg-white/[0.07]"><img src={s.url} alt="" className="h-full w-full object-cover" /></button>
                   ))}
                 </div>
-                <p className="pt-1 text-[0.6875rem] text-white/45">{new Date().getFullYear() - m.year} {new Date().getFullYear() - m.year === 1 ? "year" : "years"} ago</p>
+                <p className="pt-1 text-[0.6875rem] text-white/65">{new Date().getFullYear() - m.year} {new Date().getFullYear() - m.year === 1 ? "year" : "years"} ago</p>
               </div>
             ))}
           </div>
@@ -249,13 +249,13 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                 onClick={() => (picking ? toggle(s.id) : sealed?.has(s.id) ? tap() : (tap(), setOpen(s.id)))} aria-label={picking ? `Select ${s.kind}` : `Open ${s.kind} from ${g.day}`} aria-pressed={picking ? chosen.includes(s.id) : undefined}
                 className="relative aspect-square overflow-hidden bg-white/[0.04]">
                 {sealed?.has(s.id)
-                  ? <span aria-label="Sealed on the film roll" className="flex h-full w-full items-center justify-center bg-[#16120d] text-[0.6875rem] font-semibold uppercase tracking-wide text-white/35">Sealed</span>
+                  ? <span aria-label="Sealed on the film roll" className="flex h-full w-full items-center justify-center bg-[#16120d] text-[0.6875rem] font-semibold uppercase tracking-wide text-white/55">Sealed</span>
                   : s.kind === "photo"
                   ? <img src={s.url} alt="" className="h-full w-full object-cover" loading="lazy" />
                   : <video src={s.url} muted playsInline className="h-full w-full object-cover" />}
                 {s.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[0.6875rem] font-semibold drop-shadow">VIDEO</span>}
                 {!picking && backupTick !== undefined && backedUp?.(s.id) && <span title="Backed up" aria-label="Backed up" className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><I n="check" className="h-2.5 w-2.5" w={3.2} /></span>}
-                {s.liked && !picking && <I n="heart" filled className="absolute bottom-1 left-1.5 h-3.5 w-3.5 text-[#ff453a] drop-shadow" />}
+                {s.liked && !picking && <I n="heart" filled className="absolute bottom-1 left-1.5 h-3.5 w-3.5 text-[var(--hw-red)] drop-shadow" />}
                 {picking && (
                   <span className={`absolute inset-0 transition-colors ${chosen.includes(s.id) ? "bg-black/35" : ""}`}>
                     <span className={`absolute bottom-1.5 right-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] ${chosen.includes(s.id) ? "border-[var(--accent)] bg-[var(--accent)] text-black" : "border-white/80 bg-black/25"}`}>
@@ -274,9 +274,9 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           <button onClick={() => { tap(); setBin((b) => !b); }} aria-expanded={bin} className="flex w-full items-center justify-between rounded-xl bg-white/[0.05] px-4 py-3 text-left">
             <span>
               <span className="block text-[0.9375rem] font-medium">Recently deleted</span>
-              <span className="block text-[0.75rem] text-white/40">{trash.length} {trash.length === 1 ? "shot" : "shots"} · kept for 30 days</span>
+              <span className="block text-[0.75rem] text-white/60">{trash.length} {trash.length === 1 ? "shot" : "shots"} · kept for 30 days</span>
             </span>
-            <I n="chevR" className={`h-[18px] w-[18px] text-white/35 transition-transform ${bin ? "rotate-90" : ""}`} />
+            <I n="chevR" className={`h-[18px] w-[18px] text-white/55 transition-transform ${bin ? "rotate-90" : ""}`} />
           </button>
           <AnimatePresence initial={false}>
             {bin && (
@@ -287,12 +287,12 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                       <img src={binUrls[t.id]} alt="" className="h-full w-full object-cover opacity-55" />
                       <div className="absolute inset-x-0 bottom-0 flex">
                         <button onClick={() => { tap(); onRestore(t.id); }} className="flex-1 bg-black/70 py-1.5 text-[0.6875rem] font-semibold">Put back</button>
-                        <button onClick={() => { tap(); onDrop(t.id); }} aria-label="Delete for good" className="bg-black/70 px-2 py-1.5 text-[0.6875rem] font-semibold text-[#ff453a]">✕</button>
+                        <button onClick={() => { tap(); onDrop(t.id); }} aria-label="Delete for good" className="bg-black/70 px-2 py-1.5 text-[0.6875rem] font-semibold text-[var(--hw-red)]">✕</button>
                       </div>
                     </div>
                   ))}
                 </div>
-                <button onClick={() => { tap(); onEmptyBin(); setBin(false); }} className="mt-2 w-full rounded-xl bg-white/[0.05] py-2.5 text-[0.8125rem] font-medium text-[#ff453a]">Empty the bin</button>
+                <button onClick={() => { tap(); onEmptyBin(); setBin(false); }} className="mt-2 w-full rounded-xl bg-white/[0.05] py-2.5 text-[0.8125rem] font-medium text-[var(--hw-red)]">Empty the bin</button>
               </motion.div>
             )}
           </AnimatePresence>
@@ -314,7 +314,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
               Build with {chosen.length}
             </button>
             <button aria-label="Delete selected" onClick={() => { chosen.forEach((id) => { const s2 = shots.find((x) => x.id === id); if (s2) onDelete(s2); }); stopPicking(); }}
-              className="flex h-[50px] w-[50px] items-center justify-center rounded-2xl bg-[var(--hw-chip)] text-[#ff453a] hw-edge"><I n="trash" className="h-[19px] w-[19px]" /></button>
+              className="flex h-[50px] w-[50px] items-center justify-center rounded-2xl bg-[var(--hw-chip)] text-[var(--hw-red)] hw-edge"><I n="trash" className="h-[19px] w-[19px]" /></button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -324,9 +324,9 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           <motion.div key="viewer" className="fixed inset-0 z-[60] flex flex-col bg-black" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
             <div className="safe-t flex items-center justify-between px-3 pt-2">
               <motion.button whileTap={press} transition={snappy} aria-label="Close" onClick={() => setOpen(null)} className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[19px] w-[19px]" /></motion.button>
-              <span className="text-[0.8125rem] tabular-nums text-white/45">{idx + 1} of {list.length}</span>
+              <span className="text-[0.8125rem] tabular-nums text-white/65">{idx + 1} of {list.length}</span>
               <motion.button whileTap={press} transition={snappy} onClick={() => likeNow(cur)} aria-label={cur.liked ? "Unlike" : "Like"} aria-pressed={!!cur.liked}
-                className={`flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge ${cur.liked ? "text-[#ff453a]" : ""}`}>
+                className={`flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge ${cur.liked ? "text-[var(--hw-red)]" : ""}`}>
                 <I n="heart" filled={!!cur.liked} className="h-[19px] w-[19px]" />
               </motion.button>
             </div>
@@ -398,7 +398,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
               )}
               <motion.button whileTap={press} transition={snappy} aria-label="Share" onClick={() => onShare(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="share" className="h-[19px] w-[19px]" /></motion.button>
               <motion.button whileTap={press} transition={snappy} aria-label="Delete" onClick={() => { const next = list[idx + 1] ?? list[idx - 1]; onDelete(cur); setOpen(next?.id ?? null); }}
-                className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge text-[#ff453a]"><I n="trash" className="h-[19px] w-[19px]" /></motion.button>
+                className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge text-[var(--hw-red)]"><I n="trash" className="h-[19px] w-[19px]" /></motion.button>
             </div>
           </motion.div>
         )}
@@ -434,7 +434,7 @@ function InfoRow({ icon, label, value }: { icon: "looks" | "film" | "camera" | "
     <div className="flex items-center gap-2 min-w-0">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08]"><I n={icon} className="h-[15px] w-[15px] text-white/55" /></span>
       <span className="min-w-0">
-        <span className="block text-[0.6875rem] text-white/40">{label}</span>
+        <span className="block text-[0.6875rem] text-white/60">{label}</span>
         <span className="block truncate text-[0.8125rem] font-medium">{value}</span>
       </span>
     </div>

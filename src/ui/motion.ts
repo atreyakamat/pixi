@@ -8,7 +8,7 @@ export const smooth: Transition = { type: "spring", stiffness: 300, damping: 30 
 /** Sheets and full-screen covers: the slow-in, fast-out curve used on iOS. */
 export const sheet: Transition = { duration: 0.44, ease: [0.32, 0.72, 0, 1] };
 /** Cross-fades between screens. */
-export const fade: Transition = { duration: 0.2, ease: [0.4, 0, 0.2, 1] };
+export const fade: Transition = { duration: 0.22, ease: [0.22, 1, 0.36, 1] };
 
 /**
  * The develop: the card arrives with weight (a little mass, a little overshoot) the way a print

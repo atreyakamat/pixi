@@ -98,16 +98,16 @@ export function NearbyPanel({ shots, camLive, startCamera, getFrame, onReceiveFi
           </AnimatePresence>
           {role === "send" && qr && (
             <>
-              <ol className="space-y-1 text-[0.8125rem] leading-relaxed text-white/45">
+              <ol className="space-y-1 text-[0.8125rem] leading-relaxed text-white/65">
                 <li>1. On the other phone, tap Receive and scan this code.</li>
                 <li>2. Then scan the code it shows back.</li>
               </ol>
               <motion.button whileTap={press} transition={snappy} className={pri} onClick={() => { if (!camLive) startCamera(); setScanning(!scanning); }}>{scanning ? "Stop scanning" : "Scan their code"}</motion.button>
             </>
           )}
-          {role === "recv" && !qr && <p className="text-[0.8125rem] text-white/45">{scanning ? "Point the camera at the sender's code." : "Starting the scanner…"}</p>}
+          {role === "recv" && !qr && <p className="text-[0.8125rem] text-white/65">{scanning ? "Point the camera at the sender's code." : "Starting the scanner…"}</p>}
           <div className="flex items-center justify-between">
-            <span className="text-[0.8125rem] capitalize text-white/35">{state}</span>
+            <span className="text-[0.8125rem] capitalize text-white/55">{state}</span>
             <button className={ghost} onClick={reset}>Cancel</button>
           </div>
         </>
@@ -116,7 +116,7 @@ export function NearbyPanel({ shots, camLive, startCamera, getFrame, onReceiveFi
       {open && (
         <>
           <p className="flex items-center gap-2 text-[0.9375rem] font-medium text-[#30d158]"><span className="h-2 w-2 rounded-full bg-[var(--accent)]" />Connected</p>
-          {role === "send" && (shots.length === 0 ? <p className="text-[0.8125rem] text-white/45">Take a photo first, then tap it here to send.</p> : (
+          {role === "send" && (shots.length === 0 ? <p className="text-[0.8125rem] text-white/65">Take a photo first, then tap it here to send.</p> : (
             <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
               {shots.map((s) => (
                 <motion.button key={s.url} whileTap={press} transition={snappy} onClick={() => sendShot(s)} aria-label="Send this shot" className="h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-white/[0.07]">
@@ -125,7 +125,7 @@ export function NearbyPanel({ shots, camLive, startCamera, getFrame, onReceiveFi
               ))}
             </div>
           ))}
-          {role === "recv" && <p className="text-[0.8125rem] text-white/45">Waiting for photos…</p>}
+          {role === "recv" && <p className="text-[0.8125rem] text-white/65">Waiting for photos…</p>}
           {prog && <div className="h-1 overflow-hidden rounded-full bg-white/10"><motion.div className="h-full rounded-full bg-[var(--accent)]" animate={{ width: `${(prog[0] / prog[1]) * 100}%` }} transition={{ duration: 0.2 }} /></div>}
           <button className={ghost} onClick={reset}>Disconnect</button>
         </>

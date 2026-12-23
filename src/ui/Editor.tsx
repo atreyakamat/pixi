@@ -258,7 +258,7 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
               onChange={(v) => change({ ...edit, angle: v }, false)} onReset={() => change({ ...edit, angle: 0 })} />
             <Slider label="Zoom" min={1} max={3} step={0.01} unit="×" rest={1} value={edit.zoom} onStart={mark}
               onChange={(v) => change({ ...edit, zoom: v }, false)} onReset={() => change({ ...edit, zoom: 1, panX: 0, panY: 0 })} />
-            <p className="text-[0.6875rem] text-white/40">Drag the photo to move the crop.</p>
+            <p className="text-[0.6875rem] text-white/60">Drag the photo to move the crop.</p>
           </div>
         )}
 
@@ -279,8 +279,8 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
       <nav aria-label="Editor tools" className="flex shrink-0 justify-center gap-1 border-t border-[var(--hw-line)] px-3 pt-1.5">
         {([["crop", "Crop", "ratio"], ["adjust", "Adjust", "sliders"], ["curve", "Curve", "level"], ["colour", "Colour", "image"], ["looks", "Looks", "looks"]] as const).map(([k, label, icon]) => (
           <button key={k} onClick={() => { tap(); setTab(k); }} aria-current={tab === k ? "page" : undefined} className="flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-1">
-            <I n={icon} className={`h-[22px] w-[22px] ${tab === k ? "text-[var(--accent)]" : "text-white/45"}`} w={1.7} />
-            <span className={`text-[0.6875rem] font-medium ${tab === k ? "text-[var(--accent)]" : "text-white/45"}`}>{label}</span>
+            <I n={icon} className={`h-[22px] w-[22px] ${tab === k ? "text-[var(--accent)]" : "text-white/65"}`} w={1.7} />
+            <span className={`text-[0.6875rem] font-medium ${tab === k ? "text-[var(--accent)]" : "text-white/65"}`}>{label}</span>
           </button>
         ))}
       </nav>

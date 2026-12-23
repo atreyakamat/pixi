@@ -437,7 +437,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
       <header className="safe-t flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
         <div className="min-w-0">
           <h1 className="text-[1.75rem] font-bold leading-none tracking-[-0.02em]">Build</h1>
-          <p className="mt-1 truncate text-[0.75rem] text-white/40">
+          <p className="mt-1 truncate text-[0.75rem] text-white/60">
             {carousel ? `${pages} ${pages === 1 ? "page" : "pages"} · ${pages > IG_PER_POST ? `${Math.ceil(pages / IG_PER_POST)} Instagram posts of ${IG_PER_POST}` : "1080×1350"}` : `${tpl.name} · ${tpl.slots.length} photo${tpl.slots.length > 1 ? "s" : ""}`}
           </p>
         </div>
@@ -509,14 +509,14 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
               {filtering && <button onClick={() => { tap(); setFf({}); }} className="shrink-0 px-2 text-[0.75rem] text-white/50">Clear</button>}
             </div>
             <div className="flex gap-3 overflow-x-auto px-4 pb-2" style={{ scrollbarWidth: "none" }}>
-              {filtering && frames.length === 0 && <p className="py-8 text-[0.8125rem] text-white/45">No frame matches all of those. Clear one.</p>}
+              {filtering && frames.length === 0 && <p className="py-8 text-[0.8125rem] text-white/65">No frame matches all of those. Clear one.</p>}
               {frames.map((t) => (
                 <button key={t.id} onClick={() => { tap(); pickFrame(t.id); }} className="w-[80px] shrink-0 text-center">
                   <div className={`flex h-[116px] items-center justify-center rounded-xl bg-white/[0.06] p-1.5 ${t.id === doc.tplId ? "shadow-[inset_0_0_0_2px_var(--accent)]" : ""}`}>
                     <FramePreview id={t.id} />
                   </div>
                   <div className="mt-1 truncate text-[0.6875rem] font-medium">{t.name}</div>
-                  <div className="truncate text-[0.6875rem] text-white/35">{t.kind === "carousel" ? "Carousel" : t.kind === "sheet" ? "12 photos" : t.kind === "print" ? `${t.paper} · ${t.slots.length} photo${t.slots.length > 1 ? "s" : ""}` : `${t.slots.length} photo${t.slots.length > 1 ? "s" : ""}`}</div>
+                  <div className="truncate text-[0.6875rem] text-white/55">{t.kind === "carousel" ? "Carousel" : t.kind === "sheet" ? "12 photos" : t.kind === "print" ? `${t.paper} · ${t.slots.length} photo${t.slots.length > 1 ? "s" : ""}` : `${t.slots.length} photo${t.slots.length > 1 ? "s" : ""}`}</div>
                 </button>
               ))}
               {!filtering && <button onClick={() => { tap(); setAllFrames((a) => !a); }} aria-expanded={allFrames} className="w-[80px] shrink-0 text-center">
@@ -557,7 +557,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
                   {Array.from({ length: cap }, (_, i) => (
                     <button key={i} onClick={() => { tap(); setSlot(i); }} aria-label={`${carousel ? "Page" : "Window"} ${i + 1}`}
                       className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-white/[0.07] text-[0.8125rem] font-semibold ${i === slot ? "shadow-[inset_0_0_0_2px_var(--accent)]" : ""} ${carousel && doc.srcs[i] && skippedSet.has(doc.srcs[i]!) ? "opacity-35" : ""}`}>
-                      {doc.srcs[i] ? <img src={roll.find((r) => r.id === doc.srcs[i])?.url} alt="" className="h-full w-full object-cover" /> : <span className="text-white/40">{i + 1}</span>}
+                      {doc.srcs[i] ? <img src={roll.find((r) => r.id === doc.srcs[i])?.url} alt="" className="h-full w-full object-cover" /> : <span className="text-white/60">{i + 1}</span>}
                     </button>
                   ))}
                 </div>
@@ -565,7 +565,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
 
               {photos.length === 0 ? (
                 <div className="px-4 pt-2 text-center">
-                  <p className="text-[0.8125rem] leading-relaxed text-white/45">Your roll is empty. Shoot something, or bring photos in from your phone.</p>
+                  <p className="text-[0.8125rem] leading-relaxed text-white/65">Your roll is empty. Shoot something, or bring photos in from your phone.</p>
                   <div className="mt-2.5 flex justify-center gap-2">
                     <button onClick={onOpenCamera} className="rounded-full bg-white px-5 py-2.5 text-[0.8125rem] font-semibold text-black">Open the camera</button>
                     <button onClick={() => fileRef.current?.click()} className="rounded-full bg-white/[0.1] px-5 py-2.5 text-[0.8125rem] font-semibold">From phone</button>
@@ -632,7 +632,7 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
               <div className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.07] px-3.5 py-2.5">
                 <div className="min-w-0">
                   <div className="text-[0.9375rem]">Sign it{handle ? ` @${handle}` : ""}</div>
-                  <div className="text-[0.75rem] text-white/45">{handle ? "A small credit in the corner of the photo" : "Add a handle to your profile first"}</div>
+                  <div className="text-[0.75rem] text-white/65">{handle ? "A small credit in the corner of the photo" : "Add a handle to your profile first"}</div>
                 </div>
                 {handle
                   ? <button role="switch" aria-checked={settings.sign} aria-label="Sign with your handle" onClick={() => { tap(); setSign(!settings.sign); }} className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${settings.sign ? "bg-[var(--accent)]" : "bg-white/15"}`}><span className={`absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-transform ${settings.sign ? "translate-x-[22px]" : "translate-x-[2px]"}`} /></button>
@@ -640,16 +640,16 @@ export function BuildStudio({ roll, looks, recentLookIds, settings, setPair, set
               </div>
               {carousel && (
                 <label className="block">
-                  <span className="mb-1 block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Caption · page {slot + 1}</span>
+                  <span className="mb-1 block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">Caption · page {slot + 1}</span>
                   <input value={doc.caps[slot] ?? ""} maxLength={60} placeholder="Say something about this one"
                     onChange={(e) => edit((d) => { const a = [...d.caps]; a[slot] = e.target.value; return { ...d, caps: a }; })}
-                    className="w-full rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-[0.9375rem] outline-none placeholder:text-white/25 focus:ring-2 focus:ring-[var(--accent)]" />
+                    className="w-full rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-[0.9375rem] outline-none placeholder:text-white/45 focus:ring-2 focus:ring-[var(--accent)]" />
                 </label>
               )}
-              {fieldList.length === 0 && !carousel && <p className="text-[0.8125rem] text-white/45">This frame has no text to change.</p>}
+              {fieldList.length === 0 && !carousel && <p className="text-[0.8125rem] text-white/65">This frame has no text to change.</p>}
               {fieldList.map((fd) => (
                 <label key={fd.key} className="block">
-                  <span className="mb-1 block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{fd.label}</span>
+                  <span className="mb-1 block text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">{fd.label}</span>
                   <input value={doc.values[fd.key] ?? fd.def} maxLength={fd.max}
                     onChange={(e) => edit((d) => ({ ...d, values: { ...d.values, [fd.key]: e.target.value } }))}
                     className="w-full rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-[0.9375rem] outline-none focus:ring-2 focus:ring-[var(--accent)]" />

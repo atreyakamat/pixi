@@ -193,7 +193,7 @@ const STATE_WORD: Record<Ask, string> = { done: "allowed", denied: "off", asking
 function StateDot({ st }: { st: Ask }) {
   if (st === "done") return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-black"><I n="check" className="h-4 w-4" w={2.4} /></span>;
   if (st === "asking") return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10"><span className="h-2 w-2 animate-pulse rounded-full bg-white/70" /></span>;
-  return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hw-edge">{st === "denied" && <I n="close" className="h-3.5 w-3.5 text-white/40" w={2} />}</span>;
+  return <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hw-edge">{st === "denied" && <I n="close" className="h-3.5 w-3.5 text-white/60" w={2} />}</span>;
 }
 
 const SHOWCASE: { label: string; film: string | null }[] = [
@@ -255,5 +255,5 @@ function Primary({ children, onClick, disabled }: { children: React.ReactNode; o
 }
 
 function Skip({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
-  return <button onClick={() => { tap(); onClick(); }} className="t-subhead py-2 text-white/45">{children}</button>;
+  return <button onClick={() => { tap(); onClick(); }} className="t-subhead py-2 text-white/65">{children}</button>;
 }
