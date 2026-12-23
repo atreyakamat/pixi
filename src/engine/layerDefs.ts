@@ -60,6 +60,8 @@ float h12(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx + 33.33
 vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz)*q.zy); }
 // Gaussian from two uniform draws (Box-Muller), unit variance.
 float gauss(vec2 p){ vec2 u = h22(p); return sqrt(-2.0*log(max(u.x, 1e-4)))*cos(6.28318*u.y); }
+// Weight of a hue (0..1) for a colour band centred at hc, fading to zero half a band away.
+float bandW(float h, float hc, float w){ float d = abs(h - hc); d = min(d, 1.0 - d); return max(0.0, 1.0 - d/w); }
 vec3 toLin(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c/12.92, pow((c + 0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 toSrgb(vec3 c){ c = max(c, 0.0); return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -190,6 +192,68 @@ export const LAYER_DEFS: Record<GpuLayerKind, LayerDef> = {
       float y = clamp(dot(c, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
       vec3 rs = vec3(pow(y, p_rGamma), pow(y, p_gGamma)*p_gGain, pow(y, p_bGamma)*p_bGain);
       c = mix(c, rs, p_amount);
+    `,
+  },
+  hsl: {
+    label: "Colour mix (hue and saturation)",
+    params: [
+      p("hRed", 0, -1, 1, 0.01, "Red hue"), p("hOrange", 0, -1, 1, 0.01, "Orange hue"), p("hYellow", 0, -1, 1, 0.01, "Yellow hue"), p("hGreen", 0, -1, 1, 0.01, "Green hue"),
+      p("hAqua", 0, -1, 1, 0.01, "Aqua hue"), p("hBlue", 0, -1, 1, 0.01, "Blue hue"), p("hPurple", 0, -1, 1, 0.01, "Purple hue"), p("hMagenta", 0, -1, 1, 0.01, "Magenta hue"),
+      p("sRed", 0, -1, 1, 0.01, "Red saturation"), p("sOrange", 0, -1, 1, 0.01, "Orange saturation"), p("sYellow", 0, -1, 1, 0.01, "Yellow saturation"), p("sGreen", 0, -1, 1, 0.01, "Green saturation"),
+      p("sAqua", 0, -1, 1, 0.01, "Aqua saturation"), p("sBlue", 0, -1, 1, 0.01, "Blue saturation"), p("sPurple", 0, -1, 1, 0.01, "Purple saturation"), p("sMagenta", 0, -1, 1, 0.01, "Magenta saturation"),
+    ],
+    body: /* glsl */ `
+      vec3 hsv = rgb2hsv(clamp(c, 0.0, 1.0));
+      // Eight colour bands (red, orange, yellow, green, aqua, blue, purple, magenta). Greys are left alone.
+      float bh[8] = float[8](0.0, 0.083, 0.167, 0.333, 0.5, 0.611, 0.75, 0.889);
+      float bw[8] = float[8](0.083, 0.083, 0.125, 0.167, 0.139, 0.125, 0.139, 0.111);
+      float cm = smoothstep(0.04, 0.2, hsv.y)*smoothstep(0.02, 0.1, hsv.z);
+      float hv[8] = float[8](p_hRed, p_hOrange, p_hYellow, p_hGreen, p_hAqua, p_hBlue, p_hPurple, p_hMagenta);
+      float sv[8] = float[8](p_sRed, p_sOrange, p_sYellow, p_sGreen, p_sAqua, p_sBlue, p_sPurple, p_sMagenta);
+      float dh = 0.0, ds = 0.0, wt = 0.0;
+      for (int i = 0; i < 8; i++) { float w = bandW(hsv.x, bh[i], bw[i]); dh += w*hv[i]; ds += w*sv[i]; wt += w; }
+      if (wt > 0.0) { dh /= max(wt, 1.0); ds /= max(wt, 1.0); }
+      hsv.x = fract(hsv.x + dh*cm*0.083);
+      hsv.y = clamp(hsv.y*(1.0 + ds*cm), 0.0, 1.0);
+      c = hsv2rgb(hsv);
+    `,
+  },
+  hslLum: {
+    label: "Colour mix (brightness)",
+    params: [
+      p("lRed", 0, -1, 1, 0.01, "Red brightness"), p("lOrange", 0, -1, 1, 0.01, "Orange brightness"), p("lYellow", 0, -1, 1, 0.01, "Yellow brightness"), p("lGreen", 0, -1, 1, 0.01, "Green brightness"),
+      p("lAqua", 0, -1, 1, 0.01, "Aqua brightness"), p("lBlue", 0, -1, 1, 0.01, "Blue brightness"), p("lPurple", 0, -1, 1, 0.01, "Purple brightness"), p("lMagenta", 0, -1, 1, 0.01, "Magenta brightness"),
+    ],
+    body: /* glsl */ `
+      vec3 hsv = rgb2hsv(clamp(c, 0.0, 1.0));
+      // Eight colour bands (red, orange, yellow, green, aqua, blue, purple, magenta). Greys are left alone.
+      float bh[8] = float[8](0.0, 0.083, 0.167, 0.333, 0.5, 0.611, 0.75, 0.889);
+      float bw[8] = float[8](0.083, 0.083, 0.125, 0.167, 0.139, 0.125, 0.139, 0.111);
+      float cm = smoothstep(0.04, 0.2, hsv.y)*smoothstep(0.02, 0.1, hsv.z);
+      float lv[8] = float[8](p_lRed, p_lOrange, p_lYellow, p_lGreen, p_lAqua, p_lBlue, p_lPurple, p_lMagenta);
+      float dl = 0.0, wt = 0.0;
+      for (int i = 0; i < 8; i++) { float w = bandW(hsv.x, bh[i], bw[i]); dl += w*lv[i]; wt += w; }
+      if (wt > 0.0) dl /= max(wt, 1.0);
+      c *= 1.0 + dl*cm*0.6;
+    `,
+  },
+  toneCurve: {
+    label: "Tone curve",
+    params: [
+      p("shadows", 0, -1, 1, 0.01, "Shadows"),
+      p("darks", 0, -1, 1, 0.01, "Darks"),
+      p("lights", 0, -1, 1, 0.01, "Lights"),
+      p("highlights", 0, -1, 1, 0.01, "Highlights"),
+    ],
+    body: /* glsl */ `
+      // A smooth curve through four regions, pinned at black and white, applied to brightness so colours keep their hue.
+      float x = clamp(luma(c), 0.0, 1.0);
+      float pin = sqrt(clamp(4.0*x*(1.0 - x), 0.0, 1.0));
+      float g = 0.11;
+      float y = x + 0.22*pin*(p_shadows*exp(-pow((x - 0.12)/g, 2.0)) + p_darks*exp(-pow((x - 0.37)/g, 2.0))
+                            + p_lights*exp(-pow((x - 0.63)/g, 2.0)) + p_highlights*exp(-pow((x - 0.88)/g, 2.0)));
+      y = clamp(y, 0.0, 1.0);
+      c = x > 0.03 ? c*(y/x) : c + (y - x);
     `,
   },
   channelMix: {

@@ -20,7 +20,23 @@ export interface Edit {
   adj: Record<AdjKey, number>;
   /** A look from the camera shelf laid on top, or null. */
   look: string | null;
+  /** Tone curve: lift or lower four parts of the tone range, -1 to 1. */
+  curve: Record<CurveKey, number>;
+  /** Colour mix: hue, saturation and brightness per colour band, each -1 to 1. */
+  mix: Record<Band, { h: number; s: number; l: number }>;
 }
+
+export type CurveKey = "shadows" | "darks" | "lights" | "highlights";
+export const CURVE: { key: CurveKey; label: string }[] = [
+  { key: "shadows", label: "Shadows" }, { key: "darks", label: "Darks" }, { key: "lights", label: "Lights" }, { key: "highlights", label: "Highlights" },
+];
+
+export type Band = "Red" | "Orange" | "Yellow" | "Green" | "Aqua" | "Blue" | "Purple" | "Magenta";
+/** The colour bands of the colour mix, with a swatch for each. Order matches the hsl layers. */
+export const BANDS: { key: Band; swatch: string }[] = [
+  { key: "Red", swatch: "#e5484d" }, { key: "Orange", swatch: "#f7861c" }, { key: "Yellow", swatch: "#f5d90a" }, { key: "Green", swatch: "#46a758" },
+  { key: "Aqua", swatch: "#12a594" }, { key: "Blue", swatch: "#3e63dd" }, { key: "Purple", swatch: "#8e4ec6" }, { key: "Magenta", swatch: "#d6409f" },
+];
 
 export type AdjKey = "brightness" | "contrast" | "highlights" | "shadows" | "saturation" | "warmth" | "tint" | "fade" | "sharpen" | "vignette" | "grain";
 
@@ -50,11 +66,16 @@ export const RATIOS: { id: string; label: string; r: number | null }[] = [
 ];
 
 const ZERO_ADJ = Object.fromEntries(ADJUSTMENTS.map((a) => [a.key, 0])) as Record<AdjKey, number>;
-export const NEW_EDIT: Edit = { rot: 0, flip: false, angle: 0, ratio: "orig", zoom: 1, panX: 0, panY: 0, adj: ZERO_ADJ, look: null };
+const ZERO_CURVE: Record<CurveKey, number> = { shadows: 0, darks: 0, lights: 0, highlights: 0 };
+const ZERO_MIX = Object.fromEntries(BANDS.map((b) => [b.key, { h: 0, s: 0, l: 0 }])) as Record<Band, { h: number; s: number; l: number }>;
+export const NEW_EDIT: Edit = { rot: 0, flip: false, angle: 0, ratio: "orig", zoom: 1, panX: 0, panY: 0, adj: ZERO_ADJ, look: null, curve: ZERO_CURVE, mix: ZERO_MIX };
+
+const curveUsed = (e: Edit) => CURVE.some((c) => e.curve[c.key] !== 0);
+const mixUsed = (e: Edit, k: "h" | "s" | "l") => BANDS.some((b) => e.mix[b.key][k] !== 0);
 
 export const isUntouched = (e: Edit) =>
   e.rot === 0 && !e.flip && e.angle === 0 && e.ratio === "orig" && e.zoom === 1 && e.panX === 0 && e.panY === 0 && !e.look &&
-  ADJUSTMENTS.every((a) => e.adj[a.key] === 0);
+  ADJUSTMENTS.every((a) => e.adj[a.key] === 0) && !curveUsed(e) && !mixUsed(e, "h") && !mixUsed(e, "s") && !mixUsed(e, "l");
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -118,6 +139,11 @@ export function editPreset(e: Edit, look: Preset | null): Preset | null {
   if (a.brightness || a.contrast || a.highlights || a.shadows || a.saturation || a.warmth || a.tint || a.fade) {
     tone.push({ kind: "grade", params: { exposure: a.brightness * 0.6, contrast: a.contrast * 0.6, highlights: a.highlights, shadows: a.shadows, saturation: a.saturation, temperature: a.warmth * 0.6, tint: a.tint * 0.6, fade: a.fade * 0.8 } });
   }
+  if (mixUsed(e, "h") || mixUsed(e, "s")) {
+    tone.push({ kind: "hsl", params: Object.fromEntries(BANDS.flatMap((b) => [["h" + b.key, e.mix[b.key].h], ["s" + b.key, e.mix[b.key].s]])) });
+  }
+  if (mixUsed(e, "l")) tone.push({ kind: "hslLum", params: Object.fromEntries(BANDS.map((b) => ["l" + b.key, e.mix[b.key].l])) });
+  if (curveUsed(e)) tone.push({ kind: "toneCurve", params: { ...e.curve } });
   const texture: LayerSpec[] = [];
   if (a.sharpen) texture.push({ kind: "lofi", params: { sharpen: a.sharpen * 0.6 } });
   if (a.vignette) texture.push({ kind: "vignette", params: { amount: a.vignette * 0.7, softness: 0.7 } });
@@ -127,6 +153,28 @@ export function editPreset(e: Edit, look: Preset | null): Preset | null {
   return { ...base, layers: [...tone, ...base.layers, ...texture] };
 }
 
+/** Fills in anything an older saved edit didn't have yet. */
+export function withDefaults(e: Partial<Edit>): Edit {
+  const mix = { ...ZERO_MIX };
+  for (const b of BANDS) mix[b.key] = { ...ZERO_MIX[b.key], ...(e.mix?.[b.key] ?? {}) };
+  return { ...NEW_EDIT, ...e, adj: { ...ZERO_ADJ, ...(e.adj ?? {}) }, curve: { ...ZERO_CURVE, ...(e.curve ?? {}) }, mix };
+}
+
+/** The colour settings of an edit (sliders, curve, colour mix, look), without crop or turn, to paste onto other photos. */
+export type EditRecipe = Pick<Edit, "adj" | "curve" | "mix" | "look">;
+const RECIPE = "pixi:edit-recipe:v1";
+export function copyRecipe(e: Edit) {
+  try { localStorage.setItem(RECIPE, JSON.stringify({ adj: e.adj, curve: e.curve, mix: e.mix, look: e.look })); } catch { /* storage blocked */ }
+}
+export function loadRecipe(): EditRecipe | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(RECIPE) ?? "null") as Partial<EditRecipe> | null;
+    if (!r) return null;
+    const e = withDefaults(r);
+    return { adj: e.adj, curve: e.curve, mix: e.mix, look: e.look };
+  } catch { return null; }
+}
+
 const KEY = "pixi:edit-draft:v1";
 
 /** The edit in progress, kept per photo so leaving the editor (or the app closing) loses nothing. */
@@ -134,7 +182,7 @@ export function loadEditDraft(shotId: string): Edit | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as { id?: string; edit?: Partial<Edit> } | null;
     if (!v || v.id !== shotId || !v.edit) return null;
-    return { ...NEW_EDIT, ...v.edit, adj: { ...ZERO_ADJ, ...(v.edit.adj ?? {}) } };
+    return withDefaults(v.edit);
   } catch { return null; }
 }
 export function saveEditDraft(shotId: string, e: Edit) {
