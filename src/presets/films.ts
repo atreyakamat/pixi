@@ -1,5 +1,6 @@
 import type { LayerSpec } from "@/engine/types";
 import { L } from "./helpers";
+import { FILM_ORDER, byRank } from "./rank";
 
 export interface FilmStock {
   id: string; name: string; maker: string; iso: number; kind: "Colour negative" | "Slide" | "Black & white" | "Cinema" | "Expired" | "Special";
@@ -7,7 +8,7 @@ export interface FilmStock {
 }
 
 // Original film-stock recipes with fictional makers. They replace the camera's colour/grain and keep its lens character.
-export const FILMS: FilmStock[] = [
+const FILM_LIST: FilmStock[] = [
   { id: "fs-gold-200", name: "Gold 200", maker: "Halcyon", iso: 200, kind: "Colour negative", body: "#e0a93a", label: "#ffd75e", blurb: "Warm everyday negative: golden highlights, gentle contrast.",
     layers: [L("halation", {threshold: 0.72, amount: 0.22, radius: 16, tight: 0.6}), L("emulsion", {exposure: 0.12, contrast: 0.95, toe: 0.7, shoulder: 0.8, sat: 1.12, xtalk: 0.06, cross: 0.3, warmth: 0.2, tint: -0.02, hlDesat: 0.25, fade: 0.05, shHue: 205, shAmt: 0.25, hiHue: 45, hiAmt: 0.4}), L("filmGrain", {amount: 0.55, size: 1.2, clump: 0.5, colour: 0.7})] },
   { id: "fs-ultra-400", name: "Ultra 400", maker: "Halcyon", iso: 400, kind: "Colour negative", body: "#2f6f4a", label: "#9be28d", blurb: "Punchy and green-leaning, strong reds, visible grain.",
@@ -53,3 +54,6 @@ export const FILMS: FilmStock[] = [
   { id: "fs-slide-50", name: "Vivid Slide 50", maker: "Orbis", iso: 50, kind: "Slide", body: "#e0451f", label: "#fff1b0", blurb: "Landscape slide film: saturated, deep, very fine grain.",
     layers: [L("emulsion", {exposure: -0.1, contrast: 1.27, toe: 0.93, shoulder: 0.95, sat: 1.55, xtalk: 0.04, cross: 0.2, warmth: 0.05, hlDesat: 0.1, fade: 0.03, shHue: 235, shAmt: 0.1}), L("filmGrain", {amount: 0.12, size: 0.8, clump: 0.2, colour: 0.5})] },
 ];
+
+/** Best-rated first (see rank.ts). */
+export const FILMS: FilmStock[] = byRank(FILM_LIST, FILM_ORDER, (f) => f.id);
