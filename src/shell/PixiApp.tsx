@@ -891,7 +891,8 @@ export default function PixiApp() {
       say(`Saving these would push your ${over} oldest ${over === 1 ? "shot" : "shots"} out of the roll (it keeps ${settings.rollLimit}). Save them to your phone instead, or raise the limit in Settings.`, { label: "To phone", run: () => { void savePages(blobs, extension); } });
       return;
     }
-    for (const b of blobs) await addShot(b, "photo", extension, { develop: false, quiet: blobs.length > 1 });
+    const kind = /^(mp4|webm)$/.test(extension) ? "video" : "photo";
+    for (const b of blobs) await addShot(b, kind, extension, { develop: false, quiet: blobs.length > 1 });
     if (blobs.length > 1) say(`${blobs.length} pages in your roll`);
     void notifyIfAway("Saved in Pixi", blobs.length > 1 ? `${blobs.length} pages are in your roll.` : "Your page is in your roll.");
     setView("roll");
