@@ -8,7 +8,7 @@ function Row({ label, value, children }: { label: string; value?: string; childr
     <div>
       <div className="flex items-baseline justify-between pb-1.5">
         <span className="text-[0.8125rem] text-white/70">{label}</span>
-        {value && <span className="text-[0.8125rem] tabular-nums text-white/45">{value}</span>}
+        {value && <span className="text-[0.8125rem] tabular-nums text-white/65">{value}</span>}
       </div>
       {children}
     </div>
@@ -50,7 +50,7 @@ export function VideoProSheet({ p, set, caps, bars, onBars, onAspect }: { p: Vid
           {QUICK.map((q) => (
             <button key={q.id} onClick={() => { up(q.patch); onBars?.(q.bars); if (q.aspect) onAspect?.(q.aspect); }} className="shrink-0 rounded-xl bg-white/[0.07] px-3.5 py-2 text-left">
               <span className="block text-[0.8125rem] font-semibold">{q.label}</span>
-              <span className="block text-[0.6875rem] text-white/45">{q.hint}</span>
+              <span className="block text-[0.6875rem] text-white/65">{q.hint}</span>
             </button>
           ))}
         </div>
@@ -60,7 +60,7 @@ export function VideoProSheet({ p, set, caps, bars, onBars, onAspect }: { p: Vid
       </Row>
       <Row label="Frame rate" value={p.fps === 24 ? "Cinema" : p.fps === 60 ? "Smooth" : undefined}>
         <div className="flex gap-2">{fps.map((f) => <button key={f} aria-pressed={p.fps === f} onClick={() => up({ fps: f })} className={chip(p.fps === f)}>{f}</button>)}</div>
-        {p.fps === 60 && slow60 && <p className="mt-1.5 text-[0.6875rem] leading-relaxed text-white/40">This camera reports up to {Math.round(caps.maxFps!)} fps, so 60 may look the same as {Math.round(caps.maxFps!)}.</p>}
+        {p.fps === 60 && slow60 && <p className="mt-1.5 text-[0.6875rem] leading-relaxed text-white/60">This camera reports up to {Math.round(caps.maxFps!)} fps, so 60 may look the same as {Math.round(caps.maxFps!)}.</p>}
       </Row>
       {onBars && <Row label="Widescreen bars"><div className="flex gap-2"><button aria-pressed={!!bars} onClick={() => onBars(!bars)} className={chip(!!bars)}>Cinema 2.39</button></div></Row>}
       <Row label="Quality" value={`${p.mbps} Mbps`}>
@@ -78,7 +78,7 @@ export function VideoProSheet({ p, set, caps, bars, onBars, onAspect }: { p: Vid
       {caps.iso && <Manual label="ISO" value={`${Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * p.iso)}`} auto={p.isoAuto} onAuto={(a) => up({ isoAuto: a })} min={0} max={1} step={0.01} v={p.iso} onChange={(n) => up({ iso: n })} />}
       {caps.colorTemperature && <Manual label="White balance" value={`${Math.round(p.kelvin)} K`} auto={p.wbAuto} onAuto={(a) => up({ wbAuto: a })} min={caps.colorTemperature.min} max={caps.colorTemperature.max} step={50} v={p.kelvin} onChange={(n) => up({ kelvin: n })} />}
       {caps.focusDistance && <Manual label="Focus" value={p.focus < 0.15 ? "Near" : p.focus > 0.85 ? "Far" : "Mid"} auto={p.focusAuto} onAuto={(a) => up({ focusAuto: a })} min={0} max={1} step={0.01} v={p.focus} onChange={(n) => up({ focus: n })} />}
-      {!anyManual && <p className="text-[0.75rem] leading-relaxed text-white/40">This camera doesn&apos;t expose manual shutter, ISO, white balance or focus to apps, so those controls are hidden. Resolution, frame rate and quality still apply.</p>}
+      {!anyManual && <p className="text-[0.75rem] leading-relaxed text-white/60">This camera doesn&apos;t expose manual shutter, ISO, white balance or focus to apps, so those controls are hidden. Resolution, frame rate and quality still apply.</p>}
 
       <Row label="Monitoring">
         <div className="flex gap-2">

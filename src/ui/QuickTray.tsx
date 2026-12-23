@@ -35,7 +35,7 @@ function Tile({ preset, tag, label, sub, on, onPick, root }: { preset: Preset | 
           : <span className="flex h-full w-full flex-col items-center justify-center text-[0.6875rem] text-white/50"><span className="text-lg">∅</span>None</span>}
       </span>
       <span className={`mt-1 block truncate text-[0.625rem] ${on ? "font-semibold text-white" : "text-white/55"}`}>{label}</span>
-      {sub ? <span className="block truncate text-[0.5625rem] text-white/30">{sub}</span> : null}
+      {sub ? <span className="block truncate text-[0.5625rem] text-white/50">{sub}</span> : null}
     </button>
   );
 }
@@ -96,7 +96,7 @@ export function QuickTray({ open, onClose, cams, camId, onCam, baseCam, filmId, 
                         <span className="mt-1 block truncate text-[0.625rem] text-white/55">Build one</span>
                       </button>
                     )}
-                    {tab === "mine" && mine.length === 0 && <p className="self-center pr-4 text-[0.75rem] text-white/45">Looks you save show up here.</p>}
+                    {tab === "mine" && mine.length === 0 && <p className="self-center pr-4 text-[0.75rem] text-white/65">Looks you save show up here.</p>}
                     {list.map((c) => (
                       <Tile key={c.preset.id} preset={c.preset} tag="" label={c.preset.name} sub={c.brand} on={c.preset.id === camId} onPick={() => onCam(c.preset.id)} root={scroller} />
                     ))}

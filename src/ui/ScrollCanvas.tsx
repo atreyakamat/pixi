@@ -285,7 +285,7 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
       <header className="safe-t flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
         <div className="min-w-0">
           <h2 className="text-[1.5rem] font-bold leading-none tracking-[-0.02em]">Scroll canvas</h2>
-          <p className="mt-1 truncate text-[0.75rem] text-white/40">{doc.pages} pages · {RATIOS[doc.ratio].w}×{RATIOS[doc.ratio].h} each · pictures run across the seams</p>
+          <p className="mt-1 truncate text-[0.75rem] text-white/60">{doc.pages} pages · {RATIOS[doc.ratio].w}×{RATIOS[doc.ratio].h} each · pictures run across the seams</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <button onClick={() => { tap(); undo(); }} disabled={!canUndo} aria-label="Undo" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-30"><I n="undo" className="h-[18px] w-[18px]" /></button>
@@ -328,19 +328,19 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
             </div>
             {tray.length > 1 && (
               <div className="flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }}>
-                <span className="shrink-0 text-[0.6875rem] text-white/45">Order</span>
+                <span className="shrink-0 text-[0.6875rem] text-white/65">Order</span>
                 <button onClick={() => { tap(); reorder((t) => [...t].reverse()); }} className={chip(false)}>Reverse</button>
                 <button onClick={() => { tap(); reorder(shuffle); }} className={chip(false)}>Shuffle</button>
               </div>
             )}
             {looks.length > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }}>
-                <span className="shrink-0 text-[0.6875rem] text-white/45">Look</span>
+                <span className="shrink-0 text-[0.6875rem] text-white/65">Look</span>
                 <button onClick={() => { tap(); void chooseLook(null); }} aria-pressed={lookId === null} className={chip(lookId === null)}>None</button>
                 {looks.slice(0, 80).map((l) => <button key={l.id} onClick={() => { tap(); void chooseLook(l); }} aria-pressed={lookId === l.id} className={chip(lookId === l.id)}>{l.name}</button>)}
               </div>
             )}
-            <p className="px-4 text-[0.75rem] text-white/40">{arr ? ARRANGEMENTS.find((a) => a.id === arr)?.blurb : "Pick photos, then choose how they sit on the canvas. Drag any of them to fine-tune."}</p>
+            <p className="px-4 text-[0.75rem] text-white/60">{arr ? ARRANGEMENTS.find((a) => a.id === arr)?.blurb : "Pick photos, then choose how they sit on the canvas. Drag any of them to fine-tune."}</p>
           </>
         )}
 
@@ -361,7 +361,7 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
               ))}
             </div>
             <div className="flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }}>
-              <span className="shrink-0 text-[0.6875rem] text-white/45">At each seam</span>
+              <span className="shrink-0 text-[0.6875rem] text-white/65">At each seam</span>
               {([["none", "Nothing"], ["burn", "Film burn"], ["leak", "Light leak"]] as [SeamKind, string][]).map(([k, l]) => (
                 <button key={k} onClick={() => { tap(); edit((d) => ({ ...d, seam: k })); }} aria-pressed={doc.seam === k} className={chip(doc.seam === k)}>{l}</button>
               ))}
@@ -377,7 +377,7 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
               <button onClick={() => { tap(); addText(); }} className={chip(false)}>+ Text</button>
               {(["circle", "ring", "rect", "line", "sparkle"] as ShapeId[]).map((s) => <button key={s} onClick={() => { tap(); addShape(s); }} className={chip(false)}>+ {s[0].toUpperCase() + s.slice(1)}</button>)}
             </div>
-            {!cur ? <p className="px-4 text-[0.75rem] text-white/40">Tap something on the canvas to edit it, or add text and shapes above.</p> : (
+            {!cur ? <p className="px-4 text-[0.75rem] text-white/60">Tap something on the canvas to edit it, or add text and shapes above.</p> : (
               <>
                 {cur.k === "text" && (
                   <div className="flex items-center gap-2 px-4">
@@ -411,7 +411,7 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
         {tab === "reel" && (
           <>
             <div className="flex items-center gap-1.5 overflow-x-auto px-4" style={{ scrollbarWidth: "none" }}>
-              <span className="shrink-0 text-[0.6875rem] text-white/45">Frame rate</span>
+              <span className="shrink-0 text-[0.6875rem] text-white/65">Frame rate</span>
               {([24, 30, 60] as const).map((f) => <button key={f} onClick={() => { tap(); setFps(f); }} aria-pressed={fps === f} className={chip(fps === f)}>{f} fps</button>)}
             </div>
             {slider("Per photo", hold, 0.6, 3, 0.1, setHold, false)}
@@ -420,7 +420,7 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
               {music && <><span className="min-w-0 flex-1 truncate text-[0.75rem] text-white/50">{music.name}</span><button onClick={() => setMusic(null)} aria-label="Remove music" className="text-[0.75rem] text-white/50 underline">Remove</button></>}
               <input ref={musicRef} type="file" accept="audio/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (f.size > 40e6) { setNote("Pick a file under 40 MB"); return; } setMusic({ name: f.name, data: await f.arrayBuffer() }); }} />
             </div>
-            <p className="px-4 text-[0.75rem] leading-relaxed text-white/40">A vertical 9:16 video that rests on each page and crosses to the next through a film burn. About {Math.round(doc.pages * hold + (doc.pages - 1) * 0.7)} seconds.</p>
+            <p className="px-4 text-[0.75rem] leading-relaxed text-white/60">A vertical 9:16 video that rests on each page and crosses to the next through a film burn. About {Math.round(doc.pages * hold + (doc.pages - 1) * 0.7)} seconds.</p>
             <div className="px-4">
               <button onClick={() => void reel()} disabled={!!busy} className="w-full rounded-2xl bg-white/[0.1] py-3.5 text-[0.9375rem] font-semibold disabled:opacity-35">Make vertical reel</button>
             </div>

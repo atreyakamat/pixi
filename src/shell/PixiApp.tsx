@@ -1051,7 +1051,7 @@ export default function PixiApp() {
   const modeHint = mode === "portrait" || mode === "night" || mode === "timelapse" || mode === "booth" || mode === "pro" || (mode === "video" && !recording);
 
   return (
-    <main className="fixed inset-0 mx-auto flex w-full max-w-md flex-col overflow-hidden bg-black text-white">
+    <main className="pixi-app fixed inset-0 mx-auto flex w-full max-w-md flex-col overflow-hidden bg-black text-white">
       <Splash show={boot === "splash"} onDone={finishSplash} />
       <AnimatePresence>{boot === "onboard" && <Onboarding key="ob" onFinish={finishOnboard} />}</AnimatePresence>
 
@@ -1168,7 +1168,7 @@ export default function PixiApp() {
                 {camDef.preset.name}
               </motion.span>
             </AnimatePresence>
-            <span className="mt-0.5 max-w-full truncate text-[0.6875rem] text-white/40">
+            <span className="mt-0.5 max-w-full truncate text-[0.6875rem] text-white/60">
               {camDef.brand} {camDef.model}{film ? ` · ${film.name}` : ""}
             </span>
           </button>
@@ -1181,14 +1181,14 @@ export default function PixiApp() {
                 <input aria-label="Portrait blur" type="range" min={0} max={1} step={0.02} value={portraitBlur} onChange={(e) => setPortraitBlur(+e.target.value)} className="flex-1 accent-[var(--accent)]" />
               </label>
             )}
-            {mode === "night" && <p className="text-[0.6875rem] text-white/45">Blends 8 frames. Hold still.</p>}
+            {mode === "night" && <p className="text-[0.6875rem] text-white/65">Blends 8 frames. Hold still.</p>}
             {mode === "timelapse" && (
-              <div className="flex items-center gap-1.5 text-[0.6875rem] text-white/45">Every
+              <div className="flex items-center gap-1.5 text-[0.6875rem] text-white/65">Every
                 {TL_INTERVALS.map((n) => <button key={n} disabled={recording} onClick={() => setTlInterval(n)} className={seg(tlInterval === n)}>{n}s</button>)}
               </div>
             )}
             {mode === "booth" && (
-              <div className="flex items-center gap-1.5 overflow-x-auto text-[0.6875rem] text-white/45" style={{ scrollbarWidth: "none" }}>
+              <div className="flex items-center gap-1.5 overflow-x-auto text-[0.6875rem] text-white/65" style={{ scrollbarWidth: "none" }}>
                 <span className="shrink-0">4 shots</span>
                 {BOOTH_FRAMES.map(([k, l]) => <button key={k} onClick={() => setBoothLayout(k)} className={`${seg(boothLayout === k)} shrink-0`}>{l}</button>)}
               </div>
@@ -1368,7 +1368,7 @@ export default function PixiApp() {
 
         {shelfTab === "lens" && (
           <div className="space-y-2 px-4 pb-2">
-            <p className="pb-1 text-[0.75rem] leading-relaxed text-white/40">
+            <p className="pb-1 text-[0.75rem] leading-relaxed text-white/60">
               A lens goes in front of whatever camera you have loaded, so you can shoot any look through any of these.
             </p>
             {LENSES.map((l) => (
@@ -1376,7 +1376,7 @@ export default function PixiApp() {
                 className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left ${l.id === lens ? "bg-white/[0.14] shadow-[inset_0_0_0_1.5px_var(--accent)]" : "bg-white/[0.05]"}`}>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[0.9375rem] font-semibold">{l.name}</span>
-                  <span className="mt-0.5 block text-[0.75rem] text-white/45">{l.hint}</span>
+                  <span className="mt-0.5 block text-[0.75rem] text-white/65">{l.hint}</span>
                 </span>
                 {l.id === lens && <I n="check" className="h-[18px] w-[18px] shrink-0 text-[var(--accent)]" w={2.4} />}
               </button>
@@ -1388,12 +1388,12 @@ export default function PixiApp() {
           <div className="space-y-5">
             <div className="flex gap-4 overflow-x-auto px-4 pb-1">
               {["All", "Best", ...(myLooks.length ? ["My Looks"] : []), ...GROUPS, ...BRANDS].map((b) => (
-                <button key={b} onClick={() => setBrand(b)} className={`shrink-0 whitespace-nowrap text-[0.8125rem] font-medium transition-colors ${brand === b ? "text-[var(--accent)]" : "text-white/45"}`}>{b}</button>
+                <button key={b} onClick={() => setBrand(b)} className={`shrink-0 whitespace-nowrap text-[0.8125rem] font-medium transition-colors ${brand === b ? "text-[var(--accent)]" : "text-white/65"}`}>{b}</button>
               ))}
             </div>
             {rows.map(({ row, items }) => (
               <section key={row}>
-                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{row}</h3>
+                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">{row}</h3>
                 <div className="grid grid-cols-3 gap-2.5 px-4">
                   {items.map((c) => (
                     <button key={c.preset.id} onClick={() => { tap(); setCamId(c.preset.id); setShelf(false); }} className="text-center" title={c.preset.blurb}>
@@ -1401,7 +1401,7 @@ export default function PixiApp() {
                         <div className="h-[52px]"><CameraIcon body={c.body} color={c.color} /></div>
                       </div>
                       <div className="mt-1.5 truncate text-[0.75rem] font-medium">{c.preset.name}</div>
-                      <div className="truncate text-[0.6875rem] text-white/35">{c.brand} {c.model}</div>
+                      <div className="truncate text-[0.6875rem] text-white/55">{c.brand} {c.model}</div>
                     </button>
                   ))}
                 </div>
@@ -1412,7 +1412,7 @@ export default function PixiApp() {
 
         {shelfTab === "film" && (
           <div>
-            <p className="px-4 pb-2 text-[0.8125rem] text-white/45">Film replaces the camera&apos;s colour and keeps its lens character.</p>
+            <p className="px-4 pb-2 text-[0.8125rem] text-white/65">Film replaces the camera&apos;s colour and keeps its lens character.</p>
             <FilmCarousel value={filmId} onPick={(f) => setFilmId(f?.id ?? null)} />
           </div>
         )}
@@ -1421,7 +1421,7 @@ export default function PixiApp() {
           <div className="space-y-6">
             <div className="px-4">
               <div className="flex items-baseline justify-between pb-1.5">
-                <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Strength</span>
+                <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">Strength</span>
                 <span className="text-[0.8125rem] tabular-nums text-white/55">{Math.round(intensity * 100)}%</span>
               </div>
               <input aria-label="Strength" type="range" min={0} max={1} step={0.01} value={intensity} onChange={(e) => setIntensity(+e.target.value)} className="w-full accent-[var(--accent)]" />
@@ -1433,18 +1433,18 @@ export default function PixiApp() {
               ["Screen", [["off", "Off"], ["shoot", "Shooting"], ["play", "Playback"]] as const, lcd, (v: string) => setLcd(v as LcdMode)],
             ] as [string, readonly (readonly [string, string])[], string, (v: string) => void][]).map(([title, opts, cur, set]) => (
               <section key={title}>
-                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{title}</h3>
+                <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">{title}</h3>
                 <div className="flex gap-2 overflow-x-auto px-4 pb-1">
                   {opts.map(([id, label]) => <button key={id} onClick={() => { tap(); set(id); }} className={chip(cur === id)}>{label}</button>)}
                 </div>
                 {title === "Watermark" && wmId === "custom" && (
                   <input value={wmText} onChange={(e) => setWmText(e.target.value)} maxLength={40} placeholder="Your watermark text"
-                    className="mx-4 mt-2.5 w-[calc(100%-2rem)] rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-[0.9375rem] outline-none placeholder:text-white/30 focus:ring-2 focus:ring-[var(--accent)]" />
+                    className="mx-4 mt-2.5 w-[calc(100%-2rem)] rounded-xl bg-white/[0.07] px-3.5 py-2.5 text-[0.9375rem] outline-none placeholder:text-white/50 focus:ring-2 focus:ring-[var(--accent)]" />
                 )}
               </section>
             ))}
             <section>
-              <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Mix with another look</h3>
+              <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">Mix with another look</h3>
               <div className="flex gap-2 overflow-x-auto px-4 pb-1">
                 <button onClick={() => { tap(); setMixId(null); }} className={chip(!mixId)}>None</button>
                 {allCams.filter((c) => c.preset.id !== camId).map((c) => (
@@ -1463,7 +1463,7 @@ export default function PixiApp() {
               )}
             </section>
             <section>
-              <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">Extra effects</h3>
+              <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">Extra effects</h3>
               <div className="flex gap-2 overflow-x-auto px-4 pb-1">
                 {EFFECTS.filter((e) => e.id !== "frame").map((e) => (
                   <button key={e.id} onClick={() => { tap(); setEffects((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; }); }} className={chip(effects.has(e.id))}>{e.label}</button>
@@ -1509,7 +1509,7 @@ export default function PixiApp() {
             <div key={c.key}>
               <div className="flex items-baseline justify-between pb-1">
                 <span className="text-[0.8125rem] text-white/70">{c.label}</span>
-                <span className="text-[0.8125rem] tabular-nums text-white/45">{pro[c.key].toFixed(2)}</span>
+                <span className="text-[0.8125rem] tabular-nums text-white/65">{pro[c.key].toFixed(2)}</span>
               </div>
               <input aria-label={c.label} type="range" min={c.min} max={c.max} step={c.step} value={pro[c.key]} onChange={(e) => setPro({ ...pro, [c.key]: +e.target.value })} className="w-full accent-[var(--accent)]" />
             </div>

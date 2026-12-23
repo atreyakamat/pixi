@@ -32,9 +32,9 @@ export function Group({ title, note, children }: { title: string; note?: string;
   const { t } = useLang();
   return (
     <section>
-      <h2 className="px-5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/35">{t(title)}</h2>
+      <h2 className="px-5 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">{t(title)}</h2>
       <div className="mx-4 divide-y divide-white/[0.06] overflow-hidden rounded-[18px] bg-white/[0.05]">{children}</div>
-      {note && <p className="px-5 pt-2 text-[0.75rem] leading-relaxed text-white/35">{note}</p>}
+      {note && <p className="px-5 pt-2 text-[0.75rem] leading-relaxed text-white/55">{note}</p>}
     </section>
   );
 }
@@ -71,7 +71,7 @@ function ReportGroup({ say }: { say: (m: string) => void }) {
     <Group title="Report a problem" note="Sends a short note about your phone and Pixi's settings, plus what you tell us. No photos, no location. You see it before it goes anywhere.">
       <div className="px-4 py-3">
         <textarea value={what} onChange={(e) => setWhat(e.target.value)} maxLength={600} aria-label="What went wrong" placeholder="What went wrong?"
-          className="h-24 w-full rounded-lg bg-black/40 p-2 text-[0.875rem] text-white/90 placeholder:text-white/35" />
+          className="h-24 w-full rounded-lg bg-black/40 p-2 text-[0.875rem] text-white/90 placeholder:text-white/55" />
       </div>
       <Row label="Include camera details" sub="Lens labels and zoom range">
         <button role="switch" aria-checked={cam} aria-label="Include camera details" onClick={() => setCam(!cam)}
@@ -115,7 +115,7 @@ function CameraDiagGroup({ say }: { say: (m: string) => void }) {
       </Row>
       {fallback && (
         <div className="px-4 py-3">
-          <p className="pb-1.5 text-[0.75rem] text-white/45">Clipboard was blocked — select and copy this by hand:</p>
+          <p className="pb-1.5 text-[0.75rem] text-white/65">Clipboard was blocked — select and copy this by hand:</p>
           <textarea readOnly value={fallback} onFocus={(e) => e.currentTarget.select()}
             className="h-32 w-full rounded-lg bg-black/40 p-2 font-mono text-[0.6875rem] text-white/80" />
         </div>
@@ -218,7 +218,7 @@ export function Row({ label, sub, children }: { label: string; sub?: string; chi
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-4 py-3">
       <div className="min-w-[9.5rem] flex-1">
         <div className="text-[0.9375rem]">{t(label)}</div>
-        {sub && <div className="mt-0.5 text-[0.75rem] leading-snug text-white/40">{sub}</div>}
+        {sub && <div className="mt-0.5 text-[0.75rem] leading-snug text-white/60">{sub}</div>}
       </div>
       {children}
     </div>
@@ -408,7 +408,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
           <Row label="Restore from the vault" sub="Brings back photos that are not on this device">
             <button disabled={!!busy} onClick={() => { tap(); void restoreAll(); }} className="rounded-full bg-[var(--hw-chip)] hw-edge px-3.5 py-1.5 text-[0.8125rem] font-medium disabled:opacity-40">Restore</button>
           </Row>
-          <button disabled={!!busy} onClick={() => { tap(); void turnOff(); }} className="w-full px-4 py-3 text-left text-[0.9375rem] text-[#ff453a]">Delete the vault and turn off…</button>
+          <button disabled={!!busy} onClick={() => { tap(); void turnOff(); }} className="w-full px-4 py-3 text-left text-[0.9375rem] text-[var(--hw-red)]">Delete the vault and turn off…</button>
         </>
       )}
     </Group>
@@ -478,7 +478,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
             <div className="px-4 py-3">
               <div className="flex items-baseline justify-between pb-1.5">
                 <span className="text-[0.9375rem]">Quality</span>
-                <span className="text-[0.8125rem] tabular-nums text-white/45">{Math.round(settings.quality * 100)}%</span>
+                <span className="text-[0.8125rem] tabular-nums text-white/65">{Math.round(settings.quality * 100)}%</span>
               </div>
               <input aria-label="JPEG quality" type="range" min={0.6} max={1} step={0.02} value={settings.quality} onChange={(e) => set("quality", +e.target.value)} className="w-full accent-[var(--accent)]" />
             </div>
@@ -551,7 +551,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           <Row label="How many to keep">
             <Seg value={String(settings.rollLimit)} onChange={(v) => set("rollLimit", +v)} options={[["200", "200"], ["500", "500"], ["2000", "2000"]]} />
           </Row>
-          <button onClick={() => { tap(); setConfirm(true); }} className="w-full px-4 py-3 text-left text-[0.9375rem] text-[#ff453a]">Empty the roll…</button>
+          <button onClick={() => { tap(); setConfirm(true); }} className="w-full px-4 py-3 text-left text-[0.9375rem] text-[var(--hw-red)]">Empty the roll…</button>
         </Group>
 
         <Group title="Keep it safe" note={kept === false ? "This browser may clear Pixi's storage when space runs low. A backup is the only copy you control." : "Your roll is marked as persistent, so the system should not clear it. A backup is still the only copy you control."}>
@@ -574,12 +574,12 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
 
       {confirm && (
         <div role="dialog" aria-modal="true" aria-label="Empty the roll" className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-6" onClick={() => setConfirm(false)}>
-          <div className="w-full max-w-[300px] rounded-[22px] bg-[#1c1c1f] p-5 text-center" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-[300px] rounded-[22px] bg-[#2e2723] p-5 text-center" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-[1.0625rem] font-semibold">Empty the roll?</h3>
             <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-white/50">This removes every shot Pixi is holding on this phone. Anything already saved to your gallery stays there.</p>
             <div className="mt-4 flex gap-2">
               <button onClick={() => setConfirm(false)} className="flex-1 rounded-xl bg-white/[0.08] py-2.5 text-[0.9375rem] font-medium">Keep them</button>
-              <button onClick={async () => { await rollClear(); setConfirm(false); setUse({ count: 0, bytes: 0 }); onCleared(); }} className="flex-1 rounded-xl bg-[#ff453a] py-2.5 text-[0.9375rem] font-semibold">Empty</button>
+              <button onClick={async () => { await rollClear(); setConfirm(false); setUse({ count: 0, bytes: 0 }); onCleared(); }} className="flex-1 rounded-xl bg-[var(--hw-red)] py-2.5 text-[0.9375rem] font-semibold">Empty</button>
             </div>
           </div>
         </div>

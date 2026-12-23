@@ -95,7 +95,7 @@ export function Restyle({ shot, cameras, quality, onClose, onSave }: { shot: Rol
         <div className="mx-auto flex h-[34dvh] items-center justify-center overflow-hidden rounded-2xl bg-black/40">
           <canvas ref={big} aria-label="Preview of the restyled photo" role="img" className="max-h-full max-w-full" />
         </div>
-        <p className="text-center text-[0.75rem] text-white/45">{src?.clean ? "Starting from the untouched original." : "This photo already has a look, so the new one goes on top of it."}</p>
+        <p className="text-center text-[0.75rem] text-white/65">{src?.clean ? "Starting from the untouched original." : "This photo already has a look, so the new one goes on top of it."}</p>
         <div className="flex gap-2">
           <button aria-pressed={tab === "looks"} onClick={() => setTab("looks")} className={chip(tab === "looks")}>Looks</button>
           <button aria-pressed={tab === "films"} onClick={() => setTab("films")} className={chip(tab === "films")}>Films</button>

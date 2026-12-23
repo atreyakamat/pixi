@@ -72,7 +72,7 @@ export function CarouselPicker({ photo, onPick, onScroll, onBack }: {
           <span className="block text-[0.9375rem] font-semibold">Free scroll canvas</span>
           <span className="block text-[0.75rem] text-white/50">Place photos and text anywhere on one long canvas, then cut it into pages</span>
         </span>
-        <I n="chevR" className="h-4 w-4 text-white/40" />
+        <I n="chevR" className="h-4 w-4 text-white/60" />
       </motion.button>
 
       <motion.button whileTap={still ? undefined : { scale: 0.97 }} transition={snappy}
@@ -83,7 +83,7 @@ export function CarouselPicker({ photo, onPick, onScroll, onBack }: {
           <span className="block text-[0.9375rem] font-semibold">Surprise me</span>
           <span className="block text-[0.75rem] text-white/50">Start from a random design. You can switch any time</span>
         </span>
-        <I n="chevR" className="h-4 w-4 text-white/40" />
+        <I n="chevR" className="h-4 w-4 text-white/60" />
       </motion.button>
 
       {GROUPS.map((g, gi) => {
@@ -93,7 +93,7 @@ export function CarouselPicker({ photo, onPick, onScroll, onBack }: {
           <motion.section key={g.title} className="mt-6" aria-label={g.title}
             {...(still ? {} : { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { ...reveal, delay: 0.04 * gi } })}>
             <h2 className="text-[0.9375rem] font-semibold">{g.title}</h2>
-            <p className="pb-2 text-[0.75rem] text-white/45">{g.note}</p>
+            <p className="pb-2 text-[0.75rem] text-white/65">{g.note}</p>
             <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
               {items.map((l) => <DesignTile key={l.id} layout={l} src={src} onPick={() => { tap(); onPick(l.id); }} />)}
             </div>

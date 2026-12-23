@@ -83,7 +83,7 @@ export function Home({ shots, onPick, onOpenRoll, onOpenShot, onSettings, onCont
             <span className="block text-[0.9375rem] font-semibold">Continue your carousel</span>
             <span className="block text-[0.75rem] text-white/50">Saved as you left it</span>
           </span>
-          <I n="chevR" className="h-4 w-4 text-white/40" />
+          <I n="chevR" className="h-4 w-4 text-white/60" />
         </motion.button>
       )}
 
@@ -95,7 +95,7 @@ export function Home({ shots, onPick, onOpenRoll, onOpenShot, onSettings, onCont
             <span className="block text-[0.9375rem] font-semibold">Continue editing</span>
             <span className="block text-[0.75rem] text-white/50">Your changes are kept until you save</span>
           </span>
-          <I n="chevR" className="h-4 w-4 text-white/40" />
+          <I n="chevR" className="h-4 w-4 text-white/60" />
         </motion.button>
       )}
 
@@ -106,7 +106,7 @@ export function Home({ shots, onPick, onOpenRoll, onOpenShot, onSettings, onCont
         </div>
         {recent.length
           ? <RecentStrip shots={recent} onOpen={onOpenShot} />
-          : <p className="rounded-2xl bg-white/[0.03] px-4 py-5 text-[0.8125rem] text-white/45 hw-edge">Nothing yet. Every shot you take is saved automatically and shows up here.</p>}
+          : <p className="rounded-2xl bg-white/[0.03] px-4 py-5 text-[0.8125rem] text-white/65 hw-edge">Nothing yet. Every shot you take is saved automatically and shows up here.</p>}
       </section>
     </div>
   );
@@ -159,7 +159,7 @@ export function EditPicker({ shots, onPick, onImport, onBack }: {
             </button>
           ))}
         </div>
-      ) : <p className="text-[0.8125rem] text-white/45">Your roll is empty. Bring a photo in from your phone, or take one first.</p>}
+      ) : <p className="text-[0.8125rem] text-white/65">Your roll is empty. Bring a photo in from your phone, or take one first.</p>}
     </div>
   );
 }

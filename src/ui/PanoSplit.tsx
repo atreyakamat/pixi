@@ -114,7 +114,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare, downlo
       <header className="safe-t flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
         <div className="min-w-0">
           <h2 className="text-[1.5rem] font-bold leading-none tracking-[-0.02em]">Split a panorama</h2>
-          <p className="mt-1 truncate text-[0.75rem] text-white/40">{n} slices · {r.w}×{r.h} each · swipes as one picture</p>
+          <p className="mt-1 truncate text-[0.75rem] text-white/60">{n} slices · {r.w}×{r.h} each · swipes as one picture</p>
         </div>
         <button onClick={() => { tap(); onClose(); }} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[18px] w-[18px]" w={2.2} /></button>
       </header>
@@ -123,7 +123,7 @@ export function PanoSplit({ photos, settings, onClose, onExport, onShare, downlo
         {bad ? (
           <p className="text-center text-[0.875rem] text-white/60">Pixi couldn&apos;t open that photo. Try a JPEG or PNG, or pick another one.</p>
         ) : !src ? (
-          <p className="text-center text-[0.875rem] text-white/45">Pick a photo from your roll, or bring one in from your phone.</p>
+          <p className="text-center text-[0.875rem] text-white/65">Pick a photo from your roll, or bring one in from your phone.</p>
         ) : feed ? (
           // Feed preview: what the post looks like as it is swiped through, one slice per snap.
           <div data-pixi="pano-feed" className="flex snap-x snap-mandatory overflow-x-auto" style={{ scrollbarWidth: "none" }}>

@@ -43,7 +43,7 @@ export function CameraTopBar({ onHome, onLooks, flashOn, onFlash, readout, reado
         <div className="flex min-w-0 justify-center">
           <span
             className="hw-lcd flex h-9 max-w-full items-center gap-2 whitespace-nowrap rounded-full bg-[var(--hw-chip)] px-3.5 text-[0.75rem] font-semibold hw-edge">
-            {rec && <motion.span aria-hidden animate={{ opacity: [1, 0.25, 1] }} transition={{ duration: 1.4, repeat: Infinity }} className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#ff3b30]" />}
+            {rec && <motion.span aria-hidden animate={{ opacity: [1, 0.25, 1] }} transition={{ duration: 1.4, repeat: Infinity }} className="h-[7px] w-[7px] shrink-0 rounded-full bg-[var(--hw-red)]" />}
             <span className="truncate" aria-hidden={!!readoutLabel}>{readout}</span>
             {readoutLabel && <span className="sr-only">{readoutLabel}</span>}
             {timerSec > 0 && <span className="flex items-center gap-0.5 border-l border-white/15 pl-2"><I n="timer" className="h-3.5 w-3.5" w={2} />{timerSec}S</span>}
