@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { setFeel } from "./feel";
+import type { PerfMode } from "./tier";
 
 export interface Settings {
   /** auto: every shot also lands in the phone gallery. manual: shots stay in Pixi until you export. */
@@ -27,9 +28,11 @@ export interface Settings {
   keepOriginals: boolean;
   /** Shoot on a 24-exposure roll: shots stay sealed until the roll is developed. */
   filmRoll: boolean;
+  /** auto picks by phone; smooth favours speed on cheaper phones; quality favours the picture. */
+  perf: PerfMode;
 }
 
-export const DEFAULTS: Settings = { saveMode: "auto", format: "jpeg", quality: 0.92, haptics: true, develop: true, stripPair: false, rollLimit: 500, sound: true, advanced: false, meter: false, level: false, sign: false, keepOriginals: true, filmRoll: false };
+export const DEFAULTS: Settings = { saveMode: "auto", format: "jpeg", quality: 0.92, haptics: true, develop: true, stripPair: false, rollLimit: 500, sound: true, advanced: false, meter: false, level: false, sign: false, keepOriginals: true, filmRoll: false, perf: "auto" };
 const KEY = "pixi:settings:v1";
 
 export function loadSettings(): Settings {
@@ -51,6 +54,7 @@ export function loadSettings(): Settings {
       level: v.level === true,
       keepOriginals: v.keepOriginals !== false,
       filmRoll: v.filmRoll === true,
+      perf: v.perf === "smooth" || v.perf === "quality" ? v.perf : "auto",
       sign: v.sign === true,
     };
   } catch { return { ...DEFAULTS }; }

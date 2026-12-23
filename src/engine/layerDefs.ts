@@ -832,4 +832,26 @@ void main(){
 }`;
 }
 
+/** A layer that only reads its own pixel (no neighbours), so neighbours in a stack can share one pass. */
+export function isPointwise(kind: GpuLayerKind): boolean {
+  return !/texture\(|u_tex|textureSize|texelFetch/.test(LAYER_DEFS[kind].body);
+}
+
+/** Several pointwise layers run back to back inside one shader: one texture read, one write, one draw. */
+export function buildFusedFragment(kinds: GpuLayerKind[]): string {
+  const blocks = kinds.map((kind, n) => {
+    const def = LAYER_DEFS[kind];
+    const defines = def.params.map((d, i) => `#define p_${d.key} P(${n * 16 + i})`).join("\n");
+    const undefs = def.params.map((d) => `#undef p_${d.key}`).join("\n");
+    return `${defines}\n  {\n  ${def.body}\n  }\n${undefs}\n  c = clamp(c, 0.0, 1.0);`;
+  });
+  return `${HEADER.replace("uniform vec4 u_p[4];", `uniform vec4 u_p[${kinds.length * 4}];`)}
+void main(){
+  vec2 uv = v_uv;
+  vec3 c = texture(u_tex, uv).rgb;
+  ${blocks.join("\n")}
+  outColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+}
+
 export const GPU_KINDS = Object.keys(LAYER_DEFS) as GpuLayerKind[];

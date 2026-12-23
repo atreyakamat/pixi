@@ -523,6 +523,9 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
         </Group>
 
         <Group title="Performance" note={`Measured on this phone. Targets: ${BUDGET.frameMs} ms a frame (60 fps), under ${BUDGET.feedbackMs} ms from the shutter to the photo on screen, under ${BUDGET.savedMs} ms to the full shot in your roll. Use the camera for a few seconds, then come back.`}>
+          <Row label="Speed" sub={settings.perf === "smooth" ? "Lighter preview, 30 fps, smaller photos. Best for cheaper phones" : settings.perf === "quality" ? "Sharpest preview and full-size photos. Needs a fast phone" : "Pixi picks for this phone and adjusts as you shoot"}>
+            <Seg value={settings.perf} onChange={(v) => set("perf", v)} options={[["auto", "Auto"], ["smooth", "Smooth"], ["quality", "Quality"]]} />
+          </Row>
           <Row label="Frame meter" sub="Shows frame rate and shutter time over the viewfinder">
             <Toggle on={settings.meter} onChange={(v) => set("meter", v)} label="Frame meter" />
           </Row>
