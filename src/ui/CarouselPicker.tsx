@@ -9,6 +9,9 @@ import { samplePhoto } from "./samplePhoto";
 
 /** Carousel designs grouped the way people look for them. Ids that don't exist are skipped. */
 const GROUPS: { title: string; note: string; ids: string[] }[] = [
+  { title: "Cards and lists", note: "Recipes, days, ranks, receipts and more.", ids: ["ca-recipe", "ca-daylog", "ca-rank", "ca-receipt", "ca-lookbook", "ca-yearbook"] },
+  { title: "Screens and sleeves", note: "Neon signs, old desktops, tapes, comics and broadcast bars.", ids: ["ca-neon", "ca-retrowin", "ca-vhs", "ca-comic", "ca-album", "ca-lowerthird"] },
+  { title: "Paper and walls", note: "Chalkboards, blueprints, passes, calendars, letters and gallery frames.", ids: ["ca-chalk", "ca-blueprint", "ca-passport", "ca-calendar", "ca-gallery", "ca-letter", "ca-booth", "ca-stickerpack"] },
   { title: "Seamless scroll", note: "One photo runs across every page as you swipe.", ids: ["sc-tape", "sc-print", "sc-doodle", "ca-pano", "ca-filmroll"] },
   { title: "Scrapbook", note: "Paper, tape, doodles and handwriting.", ids: ["sb-scrapbook", "sb-journal", "sb-washi", "sb-torn", "sb-cork", "ca-stack", "ca-travel", "ca-stickers", "ca-ticket"] },
   { title: "Film and cameras", note: "Prints, slides and old camera screens.", ids: ["ca-instant", "ca-slide", "ca-digicam", "ca-camcorder", "ca-contact6", "ca-grainbw"] },
@@ -68,6 +71,17 @@ export function CarouselPicker({ photo, onPick, onScroll, onBack }: {
         <span className="min-w-0 flex-1">
           <span className="block text-[0.9375rem] font-semibold">Free scroll canvas</span>
           <span className="block text-[0.75rem] text-white/50">Place photos and text anywhere on one long canvas, then cut it into pages</span>
+        </span>
+        <I n="chevR" className="h-4 w-4 text-white/40" />
+      </motion.button>
+
+      <motion.button whileTap={still ? undefined : { scale: 0.97 }} transition={snappy}
+        onClick={() => { tap(); const pool = GROUPS.flatMap((g) => g.ids).filter((id) => byId.has(id) && !byId.get(id)!.slots.some((sl) => sl.pan)); onPick(pool[Math.floor(Math.random() * pool.length)]); }}
+        className="mt-2.5 flex w-full items-center gap-3 rounded-2xl bg-[var(--hw-chip)] px-4 py-3.5 text-left hw-edge">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/[0.06] text-[var(--accent)]"><I n="wand" className="h-6 w-6" w={1.7} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.9375rem] font-semibold">Surprise me</span>
+          <span className="block text-[0.75rem] text-white/50">Start from a random design. You can switch any time</span>
         </span>
         <I n="chevR" className="h-4 w-4 text-white/40" />
       </motion.button>

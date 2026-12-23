@@ -1,5 +1,6 @@
 "use client";
 
+import { decodeCapped } from "./decode";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { I } from "./icons";
 import { tap } from "./motion";
@@ -81,7 +82,7 @@ export function ScrollCanvas({ photos, looks = [], settings, onClose, onExport, 
   /** Decodes a photo, through the chosen look if there is one. */
   const make = useCallback(async (src: BuildSource) => {
     const preset = lookRef.current;
-    const b = preset ? await applyLook(src.blob, preset, 1600) : await createImageBitmap(src.blob);
+    const b = preset ? await applyLook(src.blob, preset, 1600) : await decodeCapped(src.blob, 2200);
     bmps.current.push(b);
     return { src: b as CanvasImageSource, w: b.width, h: b.height };
   }, []);
