@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RetroRenderer, type LcdMode } from "@/engine/renderer";
 import { BRANDS, CAMERAS, GROUPS, EFFECTS, STAMPS, cameraFromPreset, withEffects, withFilm, type EffectId } from "@/ui/cameras";
+import { FEATURED } from "@/presets/rank";
 const Builder = dynamic(() => import("@/ui/Builder").then((m) => m.Builder), { ssr: false });
 import { Gallery, type GalleryItem } from "@/ui/Gallery";
 import { FilmCarousel } from "@/ui/FilmCarousel";
@@ -1024,9 +1025,13 @@ export default function PixiApp() {
   }, [profile.lookIds, camId, myLooks, favs, recentIds, galleryItems]);
 
   const cycle = <T,>(list: T[], cur: T, set: (v: T) => void) => set(list[(list.indexOf(cur) + 1) % list.length]);
-  const rows = (["My Looks", ...GROUPS] as string[])
-    .map((row) => ({ row, items: allCams.filter((c) => (c.row === "Mine" ? "My Looks" : c.group) === row && (brand === "All" || c.brand === brand || c.group === brand || (brand === "My Looks" && c.row === "Mine"))) }))
-    .filter((r) => r.items.length);
+  // "Best" is the hand-picked dozen (src/presets/rank.ts); it leads the shelf and has its own filter.
+  const best = FEATURED.map((id) => allCams.find((c) => c.preset.id === id)).filter((c): c is (typeof allCams)[number] => !!c);
+  const rows = [
+    ...(brand === "All" || brand === "Best" ? [{ row: "Best", items: best }] : []),
+    ...(brand === "Best" ? [] : (["My Looks", ...GROUPS] as string[])
+      .map((row) => ({ row, items: allCams.filter((c) => (c.row === "Mine" ? "My Looks" : c.group) === row && (brand === "All" || c.brand === brand || c.group === brand || (brand === "My Looks" && c.row === "Mine"))) }))),
+  ].filter((r) => r.items.length);
   const carouselItems = useMemo(() => (["Mine", "Digicam", "Special"] as const).flatMap((r) => allCams.filter((c) => c.row === r)), [allCams]);
   const mmss = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
   const isVideoMode = mode === "video" || mode === "timelapse";
@@ -1381,7 +1386,7 @@ export default function PixiApp() {
         {shelfTab === "cams" && (
           <div className="space-y-5">
             <div className="flex gap-4 overflow-x-auto px-4 pb-1">
-              {["All", ...(myLooks.length ? ["My Looks"] : []), ...GROUPS, ...BRANDS].map((b) => (
+              {["All", "Best", ...(myLooks.length ? ["My Looks"] : []), ...GROUPS, ...BRANDS].map((b) => (
                 <button key={b} onClick={() => setBrand(b)} className={`shrink-0 whitespace-nowrap text-[0.8125rem] font-medium transition-colors ${brand === b ? "text-[var(--accent)]" : "text-white/45"}`}>{b}</button>
               ))}
             </div>

@@ -141,6 +141,13 @@ export const LOOK_ORDER: string[] = [
   "cr-scanline-mono", // 2.2 Scanline Mono
 ];
 
+/** The "Best" shelf: a hand-picked dozen from the top of LOOK_ORDER, mixed so it isn't all one family
+ *  (colour film, cinema, digicam, camcorder, instant and one black-and-white). Shown first in the camera. */
+export const FEATURED: string[] = [
+  "cn-documentary", "ds-clean-stamp", "cn-250d", "mf-portrait", "cn-50d", "bd-soft-focus",
+  "ccd-zoom-haze", "dv-mini-03", "ip-soft-glow", "cr-beach-day", "gh-window-seat", "c16-bw",
+];
+
 export const FILM_ORDER: string[] = [
   "fs-day-250", // 8.6 Daylight 250D
   "fs-fine-100", // 8.4 Fine 100
