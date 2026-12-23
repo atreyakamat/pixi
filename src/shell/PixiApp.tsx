@@ -1486,6 +1486,7 @@ export default function PixiApp() {
       <AnimatePresence>
         {editFor && (
           <Editor key={editFor.id} shot={editFor} cameras={allCams} quality={settings.quality} onClose={() => setEditFor(null)}
+            onSaveLook={(p) => { const l = presetToLook(p, `${p.name} ${myLooks.length + 1}`); setMyLooks((a) => [l, ...a]); }}
             onSave={async (b) => { await addShot(b, "photo", "jpg", { develop: false, meta: { camera: editFor.camera ?? "Pixi", look: editFor.look ? `${editFor.look}, edited` : "Edited", film: editFor.film } }); setEditFor(null); say("Saved as a new photo"); }} />
         )}
       </AnimatePresence>

@@ -3,6 +3,9 @@ import type { GpuLayerKind } from "@/engine/types";
 export type Cat = "Color" | "Texture" | "Light" | "Lens" | "Screen";
 export const LAYER_HELP: Record<GpuLayerKind, { cat: Cat; title: string; help: string }> = {
   grade: { cat: "Color", title: "Color grade", help: "Exposure, contrast, saturation, warmth and tint. Start here." },
+  hsl: { cat: "Color", title: "Colour mix", help: "Shift the hue and saturation of eight colours on their own, like making skies deeper or greens softer." },
+  hslLum: { cat: "Color", title: "Colour brightness", help: "Brighten or darken eight colours on their own, like a darker blue sky." },
+  toneCurve: { cat: "Color", title: "Tone curve", help: "Lift or lower shadows, darks, lights and highlights separately for a smooth S-curve or a faded look." },
   splitTone: { cat: "Color", title: "Split tone", help: "Tint the shadows and highlights different colours, like film or cinema grading." },
   channelMix: { cat: "Color", title: "Channel mix", help: "Scale or lift the red, green and blue channels for strong colour casts." },
   filmCurve: { cat: "Color", title: "Film curve", help: "Soft toe and shoulder so blacks fade and highlights roll off like film." },
