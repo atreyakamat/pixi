@@ -7,7 +7,7 @@ import { LAYOUTS, layoutById } from "./layoutTemplates";
 import { applyLook } from "./applyLook";
 import { I } from "./icons";
 import { fade, press, smooth, snappy, tap } from "./motion";
-import { ext, mime, type Settings } from "./settings";
+import { ext, mime, type Settings } from "./prefs";
 import { PanoSplit } from "./PanoSplit";
 import { ScrollCanvas } from "./ScrollCanvas";
 import { chip } from "./hw";

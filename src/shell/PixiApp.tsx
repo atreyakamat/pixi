@@ -9,7 +9,7 @@ const Builder = dynamic(() => import("@/ui/Builder").then((m) => m.Builder), { s
 import { Gallery, type GalleryItem } from "@/ui/Gallery";
 import { FilmCarousel } from "@/ui/FilmCarousel";
 import { isNative, saveAll, saveMessage, saveToGallery, shareFiles, shareOrSave, wasCancelled } from "@/ui/native";
-import { makeThumb, markExported, rollAdd, rollAll, rollDelete, rollGeoTag, rollLike, trashAll, trashDrop, trashEmpty, trashRestore } from "@/ui/roll";
+import { makeThumb, markExported, rollAdd, rollAll, rollDelete, rollGeoTag, rollLike, trashAll, trashDrop, trashEmpty, trashRestore } from "@/ui/rollStore";
 import { lastFix } from "@/ui/permissions";
 const ShareSheet = dynamic(() => import("@/ui/ShareSheet").then((m) => m.ShareSheet), { ssr: false });
 import { AnimatePresence, motion } from "framer-motion";
@@ -50,7 +50,7 @@ import { LENSES, type LensId, lensById, loadLens, saveLens } from "@/ui/lenses";
 import type { LayerSpec } from "@/engine/types";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { profileFor, detectTier, rememberLow, type PerfProfile } from "@/ui/tier";
-import { ext as extOf, mime as mimeOf, useSettings } from "@/ui/settings";
+import { ext as extOf, mime as mimeOf, useSettings } from "@/ui/prefs";
 import { noteUse, topUsed } from "@/ui/recent";
 import { fade, morph, press, smooth, snappy, tap } from "@/ui/motion";
 import { shutterFeel } from "@/ui/feel";

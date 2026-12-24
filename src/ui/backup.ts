@@ -1,5 +1,5 @@
 import { unzip, zip, type Unzipped } from "fflate";
-import { rollAll, rollImportMany, type RollItem } from "./roll";
+import { rollAll, rollImportMany, type RollItem } from "./rollStore";
 import { sniffBytes } from "./media";
 
 /**

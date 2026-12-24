@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { layoutToBlob } from "./layouts";
 import { I } from "./icons";
 import { press, snappy, tap } from "./motion";
-import { ext, mime, type Settings } from "./settings";
+import { ext, mime, type Settings } from "./prefs";
 import type { BuildSource } from "./BuildStudio";
 import { useBack } from "./back";
 import { chip } from "./hw";

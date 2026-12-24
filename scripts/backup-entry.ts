@@ -1,5 +1,5 @@
 import { backupRoll, restoreRoll } from "../src/ui/backup";
-import { rollAdd, rollAll, rollClear } from "../src/ui/roll";
+import { rollAdd, rollAll, rollClear } from "../src/ui/rollStore";
 import { sampleScene } from "../src/ui/sampleScene";
 (async () => {
   const w = window as unknown as { __done?: unknown; __err?: string };

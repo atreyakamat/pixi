@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { I } from "./icons";
 import { press, smooth, snappy, tap } from "./motion";
-import { DEFAULTS, type Settings as S } from "./settings";
-import { rollClear, rollSize } from "./roll";
+import { DEFAULTS, type Settings as S } from "./prefs";
+import { rollClear, rollSize } from "./rollStore";
 import { backupRoll, keepStorage, restoreRoll, storageEstimate } from "./backup";
 import { exportDocument } from "./native";
 import { BUDGET, report } from "./perf";
@@ -24,7 +24,7 @@ import { useBack } from "./back";
 import { backupReminderOn, canSchedule, setBackupReminder } from "./notify";
 import { readVaultQr, vaultQrUrl } from "./vaultQr";
 import { ERR, forgetBackups, loadVault, markBackedUp, normalizeCode, newCode, prettyCode, saveVault, vaultAvailable, vaultDestroy, vaultGet, vaultList, vaultPut } from "@/landing/vault";
-import { rollImportMany } from "./roll";
+import { rollImportMany } from "./rollStore";
 
 const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 

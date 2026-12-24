@@ -29,7 +29,7 @@ new network call without discussing it first.
 - `src/ui/useCamera.ts` — camera acquisition (getUserMedia), facing/lens switching, torch. Recently
   hardened (see "Recent work" below) because facingMode `ideal` constraints let some Android WebViews
   silently hand back the wrong camera.
-- `src/ui/roll.ts` — IndexedDB-backed photo roll storage (`RollItem`), plus zip backup/restore
+- `src/ui/rollStore.ts` — IndexedDB-backed photo roll storage (`RollItem`), plus zip backup/restore
   (`backup.ts`, via `fflate`).
 - `src/shell/PixiApp.tsx` — the main app shell: capture pipeline, shot state, the adaptive-quality
   render loop that drives the live viewfinder preview.
