@@ -417,7 +417,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
 
 export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say, backCount = 0, roll = [] }:{ settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void; backCount?: number; roll?: RollShot[] }) {
   const { lang } = useLang();
-  const [use, setUse] = useState<{ count: number; bytes: number } | null>(null);
+  const [use, setUse] = useState<Awaited<ReturnType<typeof rollSize>> | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   const [quota, setQuota] = useState<{ used: number; quota: number } | null>(null);
   const [busy, setBusy] = useState("");
