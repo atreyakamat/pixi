@@ -86,7 +86,9 @@ const done = () => {
 const changed = () => { doneVersion++; try { localStorage.setItem(DONE_KEY, JSON.stringify([...done()].slice(-500))); } catch { /* storage may be full or blocked */ } subs.forEach((f) => f()); };
 export const isBackedUp = (id: string) => vaultAvailable() && done().has(id.slice(0, 64));
 export const markBackedUp = (id: string) => { if (!done().has(id.slice(0, 64))) { done().add(id.slice(0, 64)); changed(); } };
-export const forgetBackups = () => { doneSet = new Set(); changed(); };
+export const forgetBackups = () => { doneSet = new Set(); full = ""; changed(); };
+/** The vault code last refused as full, so new shots are not uploaded only to be turned away. */
+let full = "";
 export const backupVersion = () => doneVersion;
 export const subscribeBackups = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
@@ -95,6 +97,7 @@ export async function vaultPut(code: string, id: string, photo: Blob, meta: Vaul
   if (!small) return { ok: false, error: "not_a_photo" };
   const r = await rpc<PutResult>("pixi_vault_put", { secret: code, photo_id: id.slice(0, 64), data_b64: await toB64(small), meta });
   if (r?.ok) markBackedUp(id);
+  else if (r?.error === "vault_full") full = code;
   return r ?? { ok: false, error: "offline" };
 }
 export const vaultList = (code: string) => rpc<VaultItem[]>("pixi_vault_list", { secret: code });
@@ -102,7 +105,7 @@ export async function vaultGet(code: string, id: string): Promise<Blob | null> {
   const b64 = await rpc<string | null>("pixi_vault_get", { secret: code, photo_id: id });
   return b64 ? fromB64(b64) : null;
 }
-export const vaultDelete = (code: string, id: string) => rpc<boolean>("pixi_vault_delete", { secret: code, photo_id: id });
+export const vaultDelete = (code: string, id: string) => { full = ""; return rpc<boolean>("pixi_vault_delete", { secret: code, photo_id: id }); };
 export const vaultDestroy = (code: string) => rpc<boolean>("pixi_vault_destroy", { secret: code });
 
 export const ERR: Record<string, string> = {
@@ -124,7 +127,7 @@ const skip = new Set<string>(); // photos the cloud refused for good this sessio
  */
 export async function syncBackups(photos: { id: string; kind: string; blob: Blob; created: number; look?: string; camera?: string; film?: string; ext: string }[]) {
   const v = vaultAvailable() ? loadVault() : null;
-  if (!v?.auto || syncing || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+  if (!v?.auto || syncing || full === v.code || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
   syncing = true;
   try {
     for (const p of photos) {

@@ -67,36 +67,53 @@ export async function rollGet(id: string): Promise<RollItem | undefined> {
   try { return await (await db()).get("roll", id); } catch { return undefined; }
 }
 
-/** Drops the oldest shots once the roll passes the person's limit, so storage cannot grow without end. */
-async function trim(limit: number) {
+/**
+ * Keeps the roll near the person's limit without ever losing a photo. Only shots that are already
+ * saved to the phone and not hearted are moved, oldest first, and they go to Recently deleted for
+ * thirty days. If nothing qualifies the roll simply grows. Returns the ids that were moved.
+ */
+async function trim(limit: number): Promise<string[]> {
+  const moved: string[] = [];
   try {
     const d = await db();
     const keys = await d.getAllKeysFromIndex("roll", "created");
-    if (keys.length <= limit) return;
-    const tx = d.transaction("roll", "readwrite");
-    await Promise.all([...keys.slice(0, keys.length - limit).map((k) => tx.store.delete(k)), tx.done]);
+    let over = keys.length - limit;
+    // Look at a bounded stretch of the oldest, so a roll full of unsaved shots does not slow every shutter.
+    for (const k of keys.slice(0, Math.max(0, over) + 200)) {
+      if (over <= 0) break;
+      const cur = await d.get("roll", k);
+      if (!cur?.exported || cur.liked) continue;
+      const tx = d.transaction(["roll", "trash"], "readwrite");
+      await Promise.all([tx.objectStore("trash").put({ ...cur, binned: Date.now() }), tx.objectStore("roll").delete(k), tx.done]);
+      moved.push(k);
+      over--;
+    }
   } catch { /* nothing we can do about a full or blocked store */ }
+  return moved;
 }
 
-export interface AddResult { stored: boolean; save?: SaveResult }
+export interface AddResult { stored: boolean; save?: SaveResult; /** Ids moved to Recently deleted to respect the limit. */ trimmed: string[] }
 
 /**
  * Keeps a shot in Pixi and, when the person has asked for it, writes a copy to the phone gallery.
+ * The roll is written first, so the shot is safe even if the gallery is slow or the app is closed.
  * Never throws: a full disk must not lose the photo that is already on screen.
  */
-export async function rollAdd(item: RollItem, opts: { autoSave: boolean; limit: number }): Promise<AddResult> {
+export async function rollAdd(item: RollItem, opts: { autoSave: boolean; limit: number; onStored?: () => void }): Promise<AddResult> {
   const thumb = item.thumb ?? (item.kind === "photo" ? await makeThumb(item.blob) : undefined);
+  let stored = false;
+  try {
+    await (await db()).put("roll", { ...item, thumb, exported: false });
+    stored = true;
+  } catch { /* quota or private mode */ }
+  opts.onStored?.();
   let save: SaveResult | undefined;
   if (opts.autoSave) {
     save = await saveToGallery(item.blob, `pixi-${item.created}.${item.ext}`, item.kind);
+    if (save.ok && stored) await markExported(item.id);
   }
-  let stored = false;
-  try {
-    await (await db()).put("roll", { ...item, thumb, exported: save?.ok === true });
-    stored = true;
-    void trim(opts.limit);
-  } catch { /* quota or private mode */ }
-  return { stored, save };
+  const trimmed = stored ? await trim(opts.limit) : [];
+  return { stored, save, trimmed };
 }
 
 export async function markExported(id: string) {
@@ -148,7 +165,8 @@ export async function trashRestore(id: string): Promise<RollItem | undefined> {
     const d = await db();
     const cur = await d.get("trash", id);
     if (!cur) return undefined;
-    const item = { ...cur }; delete (item as Partial<typeof cur>).binned;
+    // Marked as not yet saved, so the limit cannot send it straight back to the bin.
+    const item = { ...cur, exported: false }; delete (item as Partial<typeof cur>).binned;
     await d.put("roll", item);
     await d.delete("trash", id);
     return item;
@@ -163,7 +181,7 @@ export async function trashEmpty(): Promise<void> {
   try { await (await db()).clear("trash"); } catch { /* ignore */ }
 }
 
-async function purgeOldTrash() {
+export async function purgeOldTrash() {
   try {
     const d = await db();
     const cutoff = Date.now() - TRASH_DAYS * 86_400_000;
@@ -173,12 +191,15 @@ async function purgeOldTrash() {
   } catch { /* ignore */ }
 }
 
-/** Rough number of bytes the roll is holding, for the Settings screen. */
-export async function rollSize(): Promise<{ count: number; bytes: number }> {
+/** Rough number of bytes the roll is holding, and what Recently deleted holds on top, for Settings. */
+export async function rollSize(): Promise<{ count: number; bytes: number; binBytes: number }> {
+  const weigh = (i: RollItem) => i.blob.size + (i.thumb?.size ?? 0) + (i.orig?.size ?? 0);
   try {
-    const all = await (await db()).getAll("roll");
-    return { count: all.length, bytes: all.reduce((n, i) => n + i.blob.size + (i.thumb?.size ?? 0), 0) };
-  } catch { return { count: 0, bytes: 0 }; }
+    const d = await db();
+    const all = await d.getAll("roll");
+    const bin = await d.getAll("trash");
+    return { count: all.length, bytes: all.reduce((n, i) => n + weigh(i), 0), binBytes: bin.reduce((n, i) => n + weigh(i), 0) };
+  } catch { return { count: 0, bytes: 0, binBytes: 0 }; }
 }
 
 export async function rollClear(): Promise<void> {

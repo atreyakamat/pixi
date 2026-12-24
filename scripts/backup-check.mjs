@@ -9,4 +9,7 @@ await p.goto("http://localhost:3111/");
 await p.addScriptTag({ content: fs.readFileSync("/tmp/backup.js", "utf8") });
 await p.waitForFunction("window.__done || window.__err", { timeout: 60000 });
 console.log(JSON.stringify(await p.evaluate("window.__done || window.__err"), null, 1), "pageerrors:", JSON.stringify(errs));
+const r = await p.evaluate("window.__done");
 await b.close();
+const ok = r && r.empty === 0 && r.restored.added === 3 && r.count === 3 && r.sameBytes && r.junkRefused && r.unsavedKept && r.trimmedOnlySaved && r.origBack && !errs.length;
+process.exit(ok ? 0 : 1);

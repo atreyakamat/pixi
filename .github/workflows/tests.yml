@@ -41,6 +41,9 @@ jobs:
       - name: Landing page
         if: success() || failure()
         run: node scripts/e2e-landing.mjs
+      - name: Backup, restore and the shot limit
+        if: success() || failure()
+        run: node scripts/backup-check.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
