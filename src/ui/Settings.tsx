@@ -6,7 +6,7 @@ import { I } from "./icons";
 import { press, smooth, snappy, tap } from "./motion";
 import { DEFAULTS, type Settings as S } from "./prefs";
 import { rollClear, rollSize } from "./rollStore";
-import { backupRoll, keepStorage, restoreRoll, storageEstimate } from "./backup";
+import { BackupTooBig, backupRoll, keepStorage, restoreRoll, storageEstimate } from "./backup";
 import { exportDocument } from "./native";
 import { BUDGET, report } from "./perf";
 import { isNative, appLabel } from "./native";
@@ -417,7 +417,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
 
 export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRestored, say, backCount = 0, roll = [] }:{ settings: S; setSettings: (s: S) => void; onClose: () => void; onCleared: () => void; onRestored: () => void; say: (m: string) => void; backCount?: number; roll?: RollShot[] }) {
   const { lang } = useLang();
-  const [use, setUse] = useState<{ count: number; bytes: number } | null>(null);
+  const [use, setUse] = useState<Awaited<ReturnType<typeof rollSize>> | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   const [quota, setQuota] = useState<{ used: number; quota: number } | null>(null);
   const [busy, setBusy] = useState("");
@@ -432,7 +432,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
       const zip = await backupRoll((d, t) => setBusy(`Packing ${d}/${t}…`));
       const r = await exportDocument(zip, `pixi-backup-${new Date().toISOString().slice(0, 10)}.zip`);
       say(r.ok ? (r.where === "files" ? "Backup saved to Documents/Pixi" : "Backup downloaded") : r.reason);
-    } catch { say("The backup didn't finish. Free some space and try again."); }
+    } catch (e) { say(e instanceof BackupTooBig ? e.message : "The backup didn't finish. Free some space and try again."); }
     setBusy("");
   };
   const restore = async (f: File | undefined) => {
@@ -546,8 +546,9 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
 
         <ReportGroup say={say} />
 
-        <Group title="Storage" note={`Pixi keeps your most recent ${settings.rollLimit} shots on this phone. Older ones drop off on their own.`}>
+        <Group title="Storage" note={`Past ${settings.rollLimit} shots, the oldest ones already saved to your phone move to Recently deleted for 30 days. Hearted and unsaved shots stay. Removing Pixi removes its roll, so back up first.`}>
           <Row label="Your roll" sub={use ? `${use.count} ${use.count === 1 ? "shot" : "shots"} · ${mb(use.bytes)}` : "Measuring…"} />
+          {!!use?.binBytes && <Row label="Recently deleted" sub={`${mb(use.binBytes)} · cleared after 30 days`} />}
           <Row label="How many to keep">
             <Seg value={String(settings.rollLimit)} onChange={(v) => set("rollLimit", +v)} options={[["200", "200"], ["500", "500"], ["2000", "2000"]]} />
           </Row>
@@ -579,7 +580,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
             <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-white/50">This removes every shot Pixi is holding on this phone. Anything already saved to your gallery stays there.</p>
             <div className="mt-4 flex gap-2">
               <button onClick={() => setConfirm(false)} className="flex-1 rounded-xl bg-white/[0.08] py-2.5 text-[0.9375rem] font-medium">Keep them</button>
-              <button onClick={async () => { await rollClear(); setConfirm(false); setUse({ count: 0, bytes: 0 }); onCleared(); }} className="flex-1 rounded-xl bg-[var(--hw-red)] py-2.5 text-[0.9375rem] font-semibold">Empty</button>
+              <button onClick={async () => { await rollClear(); setConfirm(false); setUse({ count: 0, bytes: 0, binBytes: 0 }); onCleared(); }} className="flex-1 rounded-xl bg-[var(--hw-red)] py-2.5 text-[0.9375rem] font-semibold">Empty</button>
             </div>
           </div>
         </div>

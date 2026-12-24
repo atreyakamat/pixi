@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { I } from "./icons";
 import { useObjectUrl, useObjectUrls } from "./useObjectUrl";
@@ -29,6 +29,9 @@ const dayOf = (t: number) => {
   if (same(d, y)) return "Yesterday";
   return d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
 };
+
+/** How many tiles the grid draws at first, and how many more each time the end comes near. */
+const PAGE = 120;
 
 export interface BinnedShot { id: string; kind: "photo" | "video"; blob: Blob; thumb?: Blob; created: number; binned: number }
 
@@ -151,8 +154,33 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
     lastTap.current = now;
   };
 
+  // Only draw what is near the screen: a roll of thousands would otherwise make every tap slow.
+  const [drawn, setDrawn] = useState(PAGE);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const more = view.length > drawn;
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setDrawn((n) => n + PAGE); }, { rootMargin: "900px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, drawn]);
+
+  // The small preview shows at once; the full photo replaces it only after it has decoded, so it never blinks.
+  const [sharp, setSharp] = useState("");
+  const isPhoto = cur?.kind === "photo";
+  useEffect(() => {
+    if (!full || !isPhoto) return;
+    let alive = true;
+    const img = new Image();
+    img.src = full;
+    void img.decode().catch(() => {}).then(() => { if (alive) setSharp(full); });
+    return () => { alive = false; };
+  }, [full, isPhoto]);
+  const ready = !!full && sharp === full;
+
   const groups: { day: string; items: RollShot[] }[] = [];
-  for (const s of view) {
+  for (const s of view.slice(0, drawn)) {
     const day = dayOf(s.created);
     if (groups[groups.length - 1]?.day !== day) groups.push({ day, items: [] });
     groups[groups.length - 1].items.push(s);
@@ -251,7 +279,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                 {sealed?.has(s.id)
                   ? <span aria-label="Sealed on the film roll" className="flex h-full w-full items-center justify-center bg-[#16120d] text-[0.6875rem] font-semibold uppercase tracking-wide text-white/55">Sealed</span>
                   : s.kind === "photo"
-                  ? <img src={s.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  ? <img src={s.url} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
                   : <video src={s.url} muted playsInline className="h-full w-full object-cover" />}
                 {s.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[0.6875rem] font-semibold drop-shadow">VIDEO</span>}
                 {!picking && backupTick !== undefined && backedUp?.(s.id) && <span title="Backed up" aria-label="Backed up" className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><I n="check" className="h-2.5 w-2.5" w={3.2} /></span>}
@@ -268,6 +296,10 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
           </div>
         </section>
       ))}
+
+      {more && (
+        <button ref={moreRef} onClick={() => setDrawn((n) => n + PAGE)} className="w-full py-4 text-[0.875rem] font-medium text-[var(--accent)]">Show more</button>
+      )}
 
       {trash.length > 0 && !picking && (
         <section className="px-4 pb-24 pt-1">
@@ -371,7 +403,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
                 else if (i.offset.x > 70 && list[idx - 1]) { tap(); setOpen(list[idx - 1].id); }
               }}>
               {cur.kind === "photo"
-                ? <img src={full ?? cur.url} alt="" className="h-full w-full object-contain" style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`, transition: zoom.live ? "none" : "transform .18s ease-out" }} onLoad={(e) => setDims({ id: cur.id, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+                ? <img key={cur.id} src={ready ? full : cur.url} alt="" className="h-full w-full object-contain" style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`, transition: zoom.live ? "none" : "transform .18s ease-out" }} onLoad={(e) => { if (ready) setDims({ id: cur.id, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }); }} />
                 : full && <video src={full} controls autoPlay loop playsInline className="h-full w-full object-contain" />}
               <AnimatePresence>
                 {burst !== 0 && (

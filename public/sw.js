@@ -7,7 +7,8 @@
  * every script and style it refers to, so the app works offline from the second visit even if
  * a screen was never opened.
  */
-const CACHE = "pixi-offline-v1";
+// One cache per release (the page registers this file as sw.js?b=<build>), so old releases' files are dropped.
+const CACHE = "pixi-offline-" + (new URL(self.location.href).searchParams.get("b") || "v1");
 const PAGES = ["/", "/app/", "/u/", "/privacy/"];
 const EXTRAS = ["/manifest.webmanifest"];
 

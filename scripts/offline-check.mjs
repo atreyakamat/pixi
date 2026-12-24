@@ -15,7 +15,7 @@ await p.evaluateOnNewDocument(()=>{ try{ localStorage.setItem("pixi:onboarded","
 await p.goto("http://localhost:3112/",{waitUntil:"domcontentloaded"});
 R.registered = await p.evaluate(async()=>{ const reg=await navigator.serviceWorker.ready; return !!reg.active; });
 await s(9000);
-R.cached = await p.evaluate(async()=>{ const c=await caches.open("pixi-offline-v1"); const k=(await c.keys()).map(r=>new URL(r.url).pathname); return { total:k.length, pages:["/","/app/","/u/","/privacy/"].filter(x=>k.includes(x)).length, chunks:k.filter(x=>x.startsWith("/_next/static/")).length }; });
+R.cached = await p.evaluate(async()=>{ const c=await caches.open((await caches.keys()).find(n=>n.startsWith("pixi-offline"))); const k=(await c.keys()).map(r=>new URL(r.url).pathname); return { total:k.length, pages:["/","/app/","/u/","/privacy/"].filter(x=>k.includes(x)).length, chunks:k.filter(x=>x.startsWith("/_next/static/")).length }; });
 stopServer(); await s(800);
 R.serverGone = await p.evaluate(async()=>{ try { await fetch("/sw.js?probe="+Date.now(),{cache:"no-store"}); return false; } catch { return true; } });
 const open=async(path)=>{ try { await p.goto("http://localhost:3112"+path,{waitUntil:"domcontentloaded",timeout:20000}); await s(5000); return true; } catch(e){ return String(e).slice(0,80); } };

@@ -5,8 +5,8 @@ import { reveal } from "./motion";
 import { developedFeel } from "./feel";
 
 /** How long the picture takes to come up. Long enough to watch, short enough not to be in the way. */
-export const DEVELOP_MS = 2400;
-const HOLD_MS = 380;
+export const DEVELOP_MS = 1300;
+const HOLD_MS = 200;
 
 /**
  * Chemistry is not linear: an instant print stays nearly blank, then the image arrives in a rush
@@ -41,8 +41,8 @@ export function DevelopCard({ id, src, onDone }: { id: string; src: string; onDo
       <motion.img
         src={src} alt=""
         className="block aspect-square w-full rounded-[2px] bg-[#EFEAE0] object-cover"
-        initial={still ? false : { opacity: 0.08, filter: "brightness(2.1) contrast(0.18) saturate(0.05) sepia(0.6) blur(1.5px)" }}
-        animate={{ opacity: 1, filter: "brightness(1) contrast(1) saturate(1) sepia(0) blur(0px)" }}
+        initial={still ? false : { opacity: 0.08, filter: "brightness(2.1) contrast(0.18) saturate(0.05) sepia(0.6)" }}
+        animate={{ opacity: 1, filter: "brightness(1) contrast(1) saturate(1) sepia(0)" }}
         transition={{ duration: still ? 0 : DEVELOP_MS / 1000, ease: CHEMISTRY }}
       />
     </motion.div>

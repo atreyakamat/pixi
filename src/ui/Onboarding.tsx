@@ -130,7 +130,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                     <motion.li key={p.key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...reveal, delay: 0.05 * n }}>
                       <button onClick={() => { tap(); if (st !== "done" && !asking) void askOne(p.key); }} disabled={asking || st === "asking"}
                         aria-label={`${p.title}: ${STATE_WORD[st]}`}
-                        className="flex w-full items-center gap-3 rounded-2xl bg-[var(--hw-chip)] px-4 py-3.5 hw-edge">
+                        className="flex w-full items-center gap-3 rounded-2xl text-left bg-[var(--hw-chip)] px-4 py-3.5 hw-edge">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.07]"><I n={p.icon} className="h-5 w-5" w={1.7} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[0.9375rem] font-semibold">{p.title}</span>

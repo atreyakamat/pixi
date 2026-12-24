@@ -52,14 +52,14 @@ R.pages = await p.evaluate(async()=>{
   }
   return { n:out.n, wrongSize:out.wrongSize, blank:out.blank, distinct:out.colours.size, backdropDrawn:out.backdropDrawn };
 });
-// The roll-limit guard: a set that would push originals out is refused with a way to share instead.
+// Past the limit nothing is destroyed: older saved shots only move to Recently deleted.
 await p.evaluate(()=>{ const v=JSON.parse(localStorage.getItem("pixi:settings:v1")); v.rollLimit=100; localStorage.setItem("pixi:settings:v1",JSON.stringify(v)); });
 await p.reload({waitUntil:"domcontentloaded"}); await s(6000);
 await click(/^Build$/); await s(3000); await click(/^Photos$/); await s(500); await click(/^Add all$/); await s(2000);
 await p.evaluate(()=>[...document.querySelectorAll("button")].find(b=>/^Save \d+ pages to roll$/.test(b.textContent.trim()))?.click());
-for (let i=0;i<400;i++){ if (/oldest shots? out of the roll/.test(await text())) break; await s(500); }
-R.guard = /oldest shots? out of the roll/.test(await text()) && await p.evaluate(()=>[...document.querySelectorAll('[role="status"] button')].some(b=>b.textContent.trim()==="To phone"));
-R.nothingLost = await p.evaluate(async()=>{ const db=await new Promise((res)=>{ const r=indexedDB.open("pixi"); r.onsuccess=()=>res(r.result); }); return await new Promise((res)=>{ const q=db.transaction("roll").objectStore("roll").count(); q.onsuccess=()=>res(q.result); }); });
+const held=()=>p.evaluate(async()=>{ const db=await new Promise((res)=>{ const r=indexedDB.open("pixi"); r.onsuccess=()=>res(r.result); }); const n=(store)=>new Promise((res)=>{ const q=db.transaction(store).objectStore(store).count(); q.onsuccess=()=>res(q.result); }); return (await n("roll"))+(await n("trash")); });
+for (let i=0;i<400;i++){ if (await held()===135) break; await s(500); }
+R.nothingLost = await held();
 console.log(JSON.stringify(R,null,1)); console.log("errors:",JSON.stringify(errs)); await b.close();
-const ok = R.imported45 && R.framesOffered && /3 Instagram posts of 20/.test(R.subtitle||"") && R.counter && R.saveLabel && R.exported45 && R.pages.n===45 && R.pages.wrongSize===0 && R.pages.blank===0 && R.pages.distinct>=40 && R.pages.backdropDrawn && R.guard && R.nothingLost===90;
+const ok = R.imported45 && R.framesOffered && /3 Instagram posts of 20/.test(R.subtitle||"") && R.counter && R.saveLabel && R.exported45 && R.pages.n===45 && R.pages.wrongSize===0 && R.pages.blank===0 && R.pages.distinct>=40 && R.pages.backdropDrawn && R.nothingLost===135;
 if (!ok||errs.length) process.exit(1);

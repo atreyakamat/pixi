@@ -30,7 +30,7 @@ export function LookTile({ src, preset, label, on, onPick }: { src: Blob; preset
     const io = new IntersectionObserver((es) => {
       if (!es.some((e) => e.isIntersecting)) return;
       io.disconnect();
-      void applyLook(src, preset, 180).then((b) => { if (dead) b.close?.(); else draw(cv.current, b); }).catch(() => {});
+      void applyLook(src, preset, 180, () => !dead).then((b) => { if (dead) b.close?.(); else draw(cv.current, b); }).catch(() => {});
     }, { rootMargin: "120px" });
     io.observe(el);
     return () => { dead = true; io.disconnect(); };

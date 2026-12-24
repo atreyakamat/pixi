@@ -2,14 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { RetroRenderer, type LcdMode } from "@/engine/renderer";
+import { RetroRenderer, type LcdMode, type RenderOptions } from "@/engine/renderer";
 import { BRANDS, CAMERAS, GROUPS, EFFECTS, STAMPS, cameraFromPreset, withEffects, withFilm, type EffectId } from "@/ui/cameras";
 import { FEATURED } from "@/presets/rank";
 const Builder = dynamic(() => import("@/ui/Builder").then((m) => m.Builder), { ssr: false });
 import { Gallery, type GalleryItem } from "@/ui/Gallery";
 import { FilmCarousel } from "@/ui/FilmCarousel";
 import { isNative, saveAll, saveMessage, saveToGallery, shareFiles, shareOrSave, wasCancelled } from "@/ui/native";
-import { makeThumb, markExported, rollAdd, rollAll, rollDelete, rollGeoTag, rollLike, trashAll, trashDrop, trashEmpty, trashRestore } from "@/ui/rollStore";
+import { makeThumb, markExported, purgeOldTrash, rollAdd, rollAll, rollDelete, rollGeoTag, rollLike, trashAll, trashDrop, trashEmpty, trashRestore } from "@/ui/rollStore";
 import { lastFix } from "@/ui/permissions";
 const ShareSheet = dynamic(() => import("@/ui/ShareSheet").then((m) => m.ShareSheet), { ssr: false });
 import { AnimatePresence, motion } from "framer-motion";
@@ -112,6 +112,7 @@ const ratioLabel = (v: number) => {
 const BOOTH_FRAMES: [string, string][] = [["st-classic", "Strip"], ["st-grid", "2×2"], ["st-film", "Film"], ["st-theater", "Ticket"]];
 const TL_INTERVALS = [1, 2, 5, 10, 30];
 const MAX_TL_FRAMES = 600;
+const MAX_VIDEO_S = 5 * 60;
 
 const pickMime = (): { mime: string; ext: string } => {
   const list: [string, string][] = [["video/mp4;codecs=avc1", "mp4"], ["video/webm;codecs=vp9", "webm"], ["video/webm;codecs=vp8", "webm"], ["video/webm", "webm"]];
@@ -170,6 +171,8 @@ export default function PixiApp() {
   const pauseRef = useRef(false);
   const viewRef = useRef<View>("camera");
   const bootRef = useRef("splash");
+  /** Where Settings was opened from, so closing it goes back there. */
+  const beforeSettings = useRef<View>("looks");
   const sheetRef = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d0: number; z0: number } | null>(null);
@@ -284,6 +287,7 @@ export default function PixiApp() {
   const optsRef = useRef<{ preset: typeof preset; intensity: number; mirror: boolean; lcd: LcdMode; aspect: number; zoom: number; lens: LayerSpec[]; mix?: { layers: LayerSpec[]; t: number } }>({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
+    if (view !== "settings" && view !== "share") beforeSettings.current = view;
     viewRef.current = view; bootRef.current = boot; sheetRef.current = proSheet || vproSheet || !!restyleFor || !!editFor || !!boothShots;
     optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers, mix: mixCam && mixAmt > 0 ? { layers: mixCam.preset.layers, t: mixAmt } : undefined };
   });
@@ -336,13 +340,21 @@ export default function PixiApp() {
 
   // Render loop.
   useEffect(() => {
-    const r = new RetroRenderer(canvasRef.current!);
+    let made: RetroRenderer;
+    // Without graphics support the rest of the app (roll, settings, backup) must still open.
+    try { made = new RetroRenderer(canvasRef.current!); }
+    catch {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the failure is only known after mount
+      setError("This phone or browser can't run Pixi's camera looks. Update your browser, or close other apps and open Pixi again.");
+      return;
+    }
+    const r = made;
     rendererRef.current = r;
     r.lite = profileRef.current.lite; r.captureCap = profileRef.current.capture;
     const s = sampleScene();
     srcRef.current = { el: s, w: s.width, h: s.height };
     r.setSource(s, s.width, s.height);
-    r.warmUp();
+    r.warmUpLater();
     // Swap the drawn placeholder for a real photo once it loads, unless the camera has taken over by then.
     let gone = false;
     let shown: HTMLCanvasElement = s; // the placeholder currently on screen; a live camera replaces it
@@ -354,7 +366,7 @@ export default function PixiApp() {
     });
     showSample();
     const offSample = onSample((i) => showSample(i));
-    r.onRestored = () => { r.warmUp(); };
+    r.onRestored = () => { r.warmUpLater(); };
     // Adaptive quality: trade resolution, not frame rate, to fit inside whatever this display's actual
     // frame budget is. Phones run 60/90/120/144Hz screens, and rAF already fires at the real refresh
     // rate — but the old thresholds here were hardcoded for a 16.7ms (60Hz) budget, so on a faster
@@ -367,6 +379,16 @@ export default function PixiApp() {
     const INTERVAL_WINDOW = 30;
     const intervals: number[] = [];
     let budgetMs = 1000 / 60; // default assumption until real frame timing has been observed
+    // A phone screen refreshes two to four times for every camera frame. Count the camera's own frames,
+    // so the same picture is not filtered again and again, which only heats the phone.
+    let camFrames = 0, camAt = 0, hooked: HTMLVideoElement | null = null;
+    let drawnFrames = -1, drawnOpts: unknown = null, drawnSide = 0;
+    const watch = (v: HTMLVideoElement) => {
+      if (hooked === v || typeof v.requestVideoFrameCallback !== "function") return;
+      hooked = v;
+      const tick = () => { camFrames++; camAt = performance.now(); if (!gone && hooked === v) v.requestVideoFrameCallback(tick); };
+      v.requestVideoFrameCallback(tick);
+    };
     const loop = (t: number) => {
       if (pauseRef.current || sheetRef.current || bootRef.current === "onboard" || !(viewRef.current === "camera" || viewRef.current === "builder") || document.hidden) {
         lastT = 0; // the gap while paused isn't a real frame interval — don't let it pollute the estimate
@@ -384,9 +406,14 @@ export default function PixiApp() {
       const pr = profileRef.current;
       const cap = pr.fps || (capped ? 30 : 0);
       if (cap && lastDraw && t - lastDraw < 1000 / cap - 3) { raf = requestAnimationFrame(loop); return; }
-      lastDraw = t;
       lastT = t;
       const v = cam.videoRef.current, src = srcRef.current, ov = overrideRef.current;
+      if (v) watch(v);
+      // Skip only while frames are really being reported; otherwise draw every time as before.
+      const counted = !!v && !ov && !videoSideRef.current && performance.now() - camAt < 250;
+      if (counted && camFrames === drawnFrames && optsRef.current === drawnOpts && side === drawnSide) { raf = requestAnimationFrame(loop); return; }
+      drawnFrames = camFrames; drawnOpts = optsRef.current; drawnSide = side;
+      lastDraw = t;
       if (ov) r.setSource(ov.el, ov.w, ov.h);
       else if (v && v.readyState >= 2 && v.videoWidth) r.setSource(v, v.videoWidth, v.videoHeight);
       else if (src) r.setSource(src.el, src.w, src.h);
@@ -445,6 +472,11 @@ export default function PixiApp() {
     return () => { dead = true; };
   }, [mode]);
 
+  // A recording is held in memory until it stops, so a very long one would crash the app and be lost.
+  const stopLongVideo = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (recording && elapsed >= MAX_VIDEO_S) stopLongVideo.current();
+  }, [recording, elapsed]);
   useEffect(() => {
     if (!recording) return;
     const t0 = Date.now();
@@ -495,10 +527,25 @@ export default function PixiApp() {
       setSnap((n) => n + 1);
       if (settings.develop) { setDevDone(null); setDev({ id: item.id, url: item.url }); }
     }
-    // Never let a slow GPS fix hold up the shutter: the shot lands now, the location tags on when it arrives.
-    void lastFix().then((geo) => { if (geo) { setShots((s) => s.map((x) => (x.id === id ? { ...x, geo } : x))); void rollGeoTag(id, geo); } });
     const autoSave = o.autoSave ?? settings.saveMode === "auto";
-    const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName, orig: o.orig, roll: o.roll }, { autoSave, limit: settings.rollLimit });
+    let kept = () => {};
+    const inRoll = new Promise<void>((done) => { kept = done; });
+    // Never let a slow GPS fix hold up the shutter: the shot lands now, the location tags on when it arrives.
+    // It is written only once the shot is in the roll, or there would be nothing to tag.
+    void lastFix().then(async (geo) => {
+      if (!geo) return;
+      setShots((s) => s.map((x) => (x.id === id ? { ...x, geo } : x)));
+      await inRoll;
+      await rollGeoTag(id, geo);
+    });
+    const r = await rollAdd({ id: item.id, kind, ext, blob, thumb, created, camera, look, film: filmName, orig: o.orig, roll: o.roll }, { autoSave, limit: settings.rollLimit, onStored: kept });
+    kept();
+    if (r.trimmed.length) {
+      const gone = new Set(r.trimmed);
+      setShots((s) => s.filter((x) => { if (!gone.has(x.id)) return true; URL.revokeObjectURL(x.url); return false; }));
+      setTrash(await trashAll());
+      noteTrimOnce();
+    }
     // Web only: ask the browser not to evict the roll when the device runs low on space. Asked once, after the first saved shot.
     if (r.stored && process.env.NEXT_PUBLIC_PIXI_TARGET === "web") {
       try { if (!localStorage.getItem("pixi:persist-asked")) { localStorage.setItem("pixi:persist-asked", "1"); void navigator.storage?.persist?.(); } } catch { /* private mode or blocked storage */ }
@@ -512,6 +559,12 @@ export default function PixiApp() {
       else say(r.save.reason, { label: "Share", run: () => void shareOrSave(blob, `pixi-${created}.${ext}`) });
     } else if (!r.stored) say("Pixi couldn't keep that shot because the phone is out of space. Free some space, then try again.");
     return item;
+  };
+
+  /** Say once that the limit moves older saved shots out of the way, so it is never a surprise. */
+  const noteTrimOnce = () => {
+    try { if (localStorage.getItem("pixi:noted-trim")) return; localStorage.setItem("pixi:noted-trim", "1"); } catch { /* private */ }
+    say("Older saved shots moved to Recently deleted to keep your roll light");
   };
 
   /** A shot that could not be stored must never fail silently. */
@@ -582,7 +635,7 @@ export default function PixiApp() {
     // If the phone's storage cannot be opened the roll would just look empty; say so instead.
     const failed = () => say("Pixi couldn't open your roll. Close the app and open it again.");
     rollAll().then((items) => setShots((cur) => [...cur, ...items.filter((i) => !cur.some((c) => c.id === i.id)).map((i) => ({ ...i, url: URL.createObjectURL(i.thumb ?? i.blob) }))])).catch(failed);
-    trashAll().then(setTrash).catch(failed);
+    void purgeOldTrash().then(trashAll).then(setTrash).catch(failed);
     void keepStorage();
   }, [say]);
   useEffect(() => { loadRoll(); }, [loadRoll]);
@@ -591,6 +644,9 @@ export default function PixiApp() {
   // On a slow phone the full render can outlast the develop; the card simply waits for it.
   const [devDone, setDevDone] = useState<string | null>(null);
   const endDevelop = useCallback(() => setDevDone((d) => d ?? "now"), []);
+  // Leaving the camera ends the develop: otherwise the card would replay on the way back.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reacts to navigation
+  useEffect(() => { if (view !== "camera") { setDev(null); setDevDone(null); } }, [view]);
   useEffect(() => {
     if (!dev || !devDone) return;
     if (!shots.some((x) => x.id === dev.id)) return;
@@ -684,7 +740,7 @@ export default function PixiApp() {
     return { el: c as TexImageSource, w, h };
   };
 
-  const takePhoto = async () => {
+  const shoot = async () => {
     if (settings.filmRoll && rollFull(activeRoll)) { say("That roll is finished. Develop it in Roll to load a new one."); return; }
     const torchShot = flashOn && cam.facing === "environment" && cam.torchOk;
     if (flashOn && !torchShot) { setFlash(true); await sleep(380); }
@@ -703,9 +759,10 @@ export default function PixiApp() {
     // rAF runs just before the paint; the timeout after it runs just after.
     await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(() => { shutterTimings(performance.now() - t0); r(); }, 0)));
     try {
-      const blob = await rendererRef.current!.capture({ ...optsRef.current, maxSide: optsRef.current.preset.captureSide ?? 2048, date: new Date() }, performance.now() / 1000);
-      let orig: Blob | undefined;
-      if (settings.keepOriginals) { try { orig = await rendererRef.current!.capture({ ...optsRef.current, preset: null, maxSide: 2048, date: new Date() }, performance.now() / 1000); } catch { /* the photo matters more than its original */ } }
+      // The photo and its untouched original are taken from the same instant, in one go.
+      const wanted: RenderOptions[] = [{ ...optsRef.current, maxSide: optsRef.current.preset.captureSide ?? 2048, date: new Date() }];
+      if (settings.keepOriginals) wanted.push({ ...optsRef.current, preset: null, maxSide: 2048, date: new Date() });
+      const [blob, orig] = await rendererRef.current!.captureMany(wanted, performance.now() / 1000);
       const rollId = settings.filmRoll ? currentRollId() : undefined;
       if (rollId) { const r = exposeFrame(); if (r && rollFull(r)) void scheduleLabReturn(); }
       const p = addShot(blob, "photo", "jpg", { id, develop: !quick, orig, roll: rollId });
@@ -716,6 +773,15 @@ export default function PixiApp() {
     }
   };
 
+  /** One shutter at a time: a second tap while the first is still rendering does nothing. */
+  const shootingRef = useRef(false);
+  const takePhoto = async () => {
+    if (shootingRef.current) return;
+    shootingRef.current = true;
+    try { await shoot(); }
+    catch { setDev(null); say("That shot didn't come out. Try again, or close Pixi and open it if it keeps happening."); }
+    finally { shootingRef.current = false; }
+  };
   const startVideo = async () => {
     if (flashOn && cam.torchOk) await cam.setTorch(true);
     videoSideRef.current = mode === "video" ? RES_SIDE[vpro.res] : 0;
@@ -744,6 +810,14 @@ export default function PixiApp() {
     setRecording(false);
     if (cam.torchOn) await cam.setTorch(false);
   };
+
+  useLayoutEffect(() => {
+    stopLongVideo.current = () => {
+      if (mode !== "video") return;
+      void stopVideo();
+      say(`Videos stop at ${MAX_VIDEO_S / 60} minutes. It's saved in your roll.`);
+    };
+  });
 
   const startTimelapse = async () => {
     if (flashOn && cam.torchOk) await cam.setTorch(true);
@@ -885,12 +959,6 @@ export default function PixiApp() {
 
   /** Finished pages become shots of their own, so they live in the roll like anything else. */
   const exportPages = async (blobs: Blob[], extension: string) => {
-    // The roll drops its oldest shots past the limit. A long carousel must never push originals out unasked.
-    const over = shots.length + blobs.length - settings.rollLimit;
-    if (over > 0) {
-      say(`Saving these would push your ${over} oldest ${over === 1 ? "shot" : "shots"} out of the roll (it keeps ${settings.rollLimit}). Save them to your phone instead, or raise the limit in Settings.`, { label: "To phone", run: () => { void savePages(blobs, extension); } });
-      return;
-    }
     const kind = /^(mp4|webm)$/.test(extension) ? "video" : "photo";
     for (const b of blobs) await addShot(b, kind, extension, { develop: false, quiet: blobs.length > 1 });
     if (blobs.length > 1) say(`${blobs.length} pages in your roll`);
@@ -1205,7 +1273,7 @@ export default function PixiApp() {
               <AnimatePresence mode="popLayout" initial={false}>
                 {last && dev?.id === last.id ? (
                   // The photo is still developing on its card; it lands here when it is done.
-                  <motion.span key="waiting" className="h-[52px] w-[52px] rounded-[14px] bg-[var(--hw-chip)] hw-edge" />
+                  <motion.button key="waiting" onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll" className="h-[52px] w-[52px] rounded-[14px] bg-[var(--hw-chip)] hw-edge" />
                 ) : last && sealed.has(last.id) ? (
                   <motion.button key="sealed" onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll. The latest shot is sealed on the film roll." className="hw-lcd flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-[#16120d] text-[0.5625rem] font-semibold uppercase hw-edge">Sealed</motion.button>
                 ) : last ? (
@@ -1315,9 +1383,9 @@ export default function PixiApp() {
                 }} />
               )}
               {view === "settings" && (
-                <SettingsScreen settings={settings} setSettings={setSettings} onClose={() => setView("looks")}
+                <SettingsScreen settings={settings} setSettings={setSettings} onClose={() => setView(beforeSettings.current)}
                   onCleared={() => { shots.forEach((s2) => URL.revokeObjectURL(s2.url)); setShots([]); setTrash([]); say("Roll emptied"); }}
-                  onRestored={loadRoll} say={say} backCount={cam.backCount} roll={shots} />
+                  onRestored={() => { loadRoll(); setMyLooks(loadLooks()); setFavs(loadFavs()); }} say={say} backCount={cam.backCount} roll={shots} />
               )}
               {view === "profile" && (
                 <ProfileScreen profile={profile} setProfile={setProfile} shots={shots} looks={profileLooks} myLooks={myLooks} isBuiltin={isBuiltin}

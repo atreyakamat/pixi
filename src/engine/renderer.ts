@@ -183,6 +183,24 @@ export class RetroRenderer {
     for (const k of Object.keys(LAYER_DEFS) as GpuLayerKind[]) this.layerProgram(k);
   }
 
+  /**
+   * The same programs, built a few at a time while the app is idle. Building them all at once froze
+   * the first screen for a moment on cheaper phones. Anything needed sooner is still built on demand.
+   */
+  warmUpLater() {
+    this.program("crop", CROP_FRAG);
+    this.program("composite", COMPOSITE_FRAG);
+    const rest = Object.keys(LAYER_DEFS) as GpuLayerKind[];
+    const idle = (run: () => void) => (typeof requestIdleCallback === "function" ? requestIdleCallback(run, { timeout: 500 }) : setTimeout(run, 32));
+    const next = () => {
+      const kind = rest.shift();
+      if (!kind || this.lost || this.gl.isContextLost()) return;
+      try { this.layerProgram(kind); } catch (e) { console.warn("[pixi] shader failed", e); }
+      idle(next);
+    };
+    idle(next);
+  }
+
   private u(p: Prog, name: string) {
     let l = p.loc.get(name);
     if (l === undefined) {
@@ -279,9 +297,13 @@ export class RetroRenderer {
     return { w: w & ~1, h: h & ~1 };
   }
 
+  /** The last frame asked for, so a capture can put the viewfinder back the way it was. */
+  private lastFrame: { opts: RenderOptions; time: number } | null = null;
+
   render(opts: RenderOptions, time: number) {
     if (this.lost || this.gl.isContextLost()) return;
     if (!this.hasSource) return;
+    this.lastFrame = { opts, time };
     const gl = this.gl;
     const aspect = opts.aspect ?? opts.preset?.aspect ?? 3 / 4;
     const { w, h } = RetroRenderer.outputSize(aspect, opts.maxSide);
@@ -370,7 +392,9 @@ export class RetroRenderer {
     const date = opts.date ?? new Date();
     const hasOverlay = overlays.length > 0;
     if (hasOverlay) {
-      const key = `${opts.preset?.id}|${opts.lcd}|${w}x${h}|${Math.floor(time)}|${date.getMinutes()}`;
+      // Redrawn and re-uploaded only when it would look different: every second only if it shows seconds.
+      const text = JSON.stringify(overlays);
+      const key = `${text}|${w}x${h}|${date.toDateString()}|${date.getHours()}:${date.getMinutes()}|${text.includes("ss") ? date.getSeconds() : ""}|${Math.floor(time / 10)}`;
       if (key !== this.overlayKey) {
         const ctx = this.overlayCanvas.getContext("2d")!;
         drawOverlays(ctx, w, h, overlays, date);
@@ -399,9 +423,34 @@ export class RetroRenderer {
 
   /** Render at full quality and return an encoded image. */
   async capture(opts: RenderOptions, time: number, type = "image/jpeg", quality = 0.92): Promise<Blob> {
-    this.render({ ...opts, maxSide: Math.min(this.captureCap, opts.preset?.captureSide ?? Math.max(opts.maxSide, 2048)) }, time);
-    return new Promise((resolve, reject) =>
-      this.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Capture failed"))), type, quality),
-    );
+    const [blob] = await this.captureMany([opts], time, type, quality);
+    return blob;
+  }
+
+  /**
+   * Renders several versions of the same instant and puts the viewfinder back before the screen can
+   * paint, so a shot never flashes a full-size or unfiltered frame. Every render is copied off the
+   * GL canvas synchronously; only the encoding happens afterwards, in parallel.
+   */
+  captureMany(list: RenderOptions[], time: number, type = "image/jpeg", quality = 0.92): Promise<[Blob, ...(Blob | undefined)[]]> {
+    if (this.lost || this.gl.isContextLost() || !this.hasSource) return Promise.reject(new Error("Capture failed"));
+    const before = this.lastFrame;
+    const copies = list.map((opts) => {
+      this.render({ ...opts, maxSide: Math.min(this.captureCap, opts.preset?.captureSide ?? Math.max(opts.maxSide, 2048)) }, time);
+      const copy = document.createElement("canvas");
+      copy.width = this.canvas.width;
+      copy.height = this.canvas.height;
+      copy.getContext("2d")!.drawImage(this.canvas, 0, 0);
+      return copy;
+    });
+    if (before) this.render(before.opts, before.time);
+    const [first, ...rest] = copies.map((copy) => new Promise<Blob>((resolve, reject) =>
+      copy.toBlob((b) => {
+        copy.width = 0; // give the pixels back at once rather than waiting for the collector
+        if (b) resolve(b); else reject(new Error("Capture failed"));
+      }, type, quality),
+    ));
+    // Only the first picture is essential: losing an extra copy must not lose the photo.
+    return Promise.all([first, ...rest.map((p) => p.catch(() => undefined))]);
   }
 }
