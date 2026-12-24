@@ -1,7 +1,7 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
 import { Group, Row } from "./Settings";
-import { onTokenChange, parseStudioToken, savedToken, saveToken, sendRoll, STUDIO_BUILD, STUDIO_SITE } from "./studioSend";
+import { onTokenChange, parseStudioToken, savedToken, saveToken, sendRoll, STUDIO_BUILD, STUDIO_SITE } from "./studioUpload";
 
 /** The studio's send panel. Renders nothing in the public Pixi app. */
 export function StudioSendPanel({ say }: { say: (m: string) => void }) {

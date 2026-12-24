@@ -8,7 +8,7 @@ import { PRESETS, presetById } from "@/presets";
 import { thumbFor } from "@/ui/thumbs";
 import { PanoSplit } from "@/ui/PanoSplit";
 import { ScrollCanvas } from "@/ui/ScrollCanvas";
-import { DEFAULTS } from "@/ui/settings";
+import { DEFAULTS } from "@/ui/prefs";
 
 /**
  * The carousel maker, on the web, so someone can make a post without installing anything. Looks work here too.

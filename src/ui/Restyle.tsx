@@ -4,7 +4,7 @@ import { Sheet } from "./Sheet";
 import { applyLook } from "./applyLook";
 import { withFilm, type CameraDef } from "./cameras";
 import { FILMS, type FilmStock } from "@/presets/films";
-import { rollGet } from "./roll";
+import { rollGet } from "./rollStore";
 import type { RollShot } from "./Roll";
 import type { Preset } from "@/engine/types";
 import { chip } from "./hw";

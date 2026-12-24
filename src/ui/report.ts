@@ -3,7 +3,7 @@
  * "Report a problem": builds a plain-text diagnostics block the person can read before it goes anywhere.
  * No photos, no location, no names. They choose where it goes (share sheet, clipboard, or email if configured).
  */
-import { loadSettings } from "./settings";
+import { loadSettings } from "./prefs";
 import { storageEstimate } from "./backup";
 import { collectCameraInfo } from "./cameraDiag";
 

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "build:app": "PIXI_TARGET=app next build && rm -rf out/downloads out/shots && cap sync android",
+    "build:ios:web": "PIXI_TARGET=app PIXI_PLATFORM=ios next build && rm -rf out/downloads out/shots",
     "apk": "npm run build:app && cd android && ./gradlew assembleDebug",
     "aab": "npm run build:app && cd android && ./gradlew bundleRelease",
     "check": "tsc --noEmit && eslint src"
@@ -19,6 +20,7 @@
     "@capacitor/core": "^8.6.0",
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "~8.6.0",
     "@capacitor/local-notifications": "^8.3.2",
     "@capacitor/share": "^8.0.3",
     "@capacitor/text-zoom": "^8.0.1",

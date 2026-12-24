@@ -23,13 +23,17 @@ cloud backup vault (`src/landing/vault.ts`), both off unless the `NEXT_PUBLIC_PI
 Any wording about privacy must stay true for both targets (see `src/app/privacy/page.tsx`). Don't add a
 new network call without discussing it first.
 
+**iPhone:** `.github/workflows/ios.yml` generates the Capacitor iOS project on a macOS runner (`ios/` is not in git)
+and builds an unsigned .ipa; native tweaks go in `scripts/ios/setup.sh`. See `docs/IOS.md`. macOS file names ignore
+case, so never add two files that differ only in capital letters.
+
 **Where things live:**
 - `src/engine/` — the WebGL2 render pipeline: shaders per "layer" (grain, chromatic aberration, vignette,
   etc.) in `layerDefs.ts`, composited per film/look preset. This is the actual image-processing core.
 - `src/ui/useCamera.ts` — camera acquisition (getUserMedia), facing/lens switching, torch. Recently
   hardened (see "Recent work" below) because facingMode `ideal` constraints let some Android WebViews
   silently hand back the wrong camera.
-- `src/ui/roll.ts` — IndexedDB-backed photo roll storage (`RollItem`), plus zip backup/restore
+- `src/ui/rollStore.ts` — IndexedDB-backed photo roll storage (`RollItem`), plus zip backup/restore
   (`backup.ts`, via `fflate`).
 - `src/shell/PixiApp.tsx` — the main app shell: capture pipeline, shot state, the adaptive-quality
   render loop that drives the live viewfinder preview.

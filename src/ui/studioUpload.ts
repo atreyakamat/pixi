@@ -1,4 +1,4 @@
-import { makeThumb, rollAll, type RollItem } from "./roll";
+import { makeThumb, rollAll, type RollItem } from "./rollStore";
 
 /**
  * "Send to studio": uploads the Roll's photos to a wed-idea studio, using the

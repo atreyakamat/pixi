@@ -42,7 +42,7 @@ See `docs/SECURITY-AUDIT.md` for the audit and `docs/ARCHITECTURE.md` for the de
 
 ## Stack
 
-Next.js 16 static export · React 19 · Tailwind 4 · framer-motion · WebGL2 renderer · Capacitor 8 (Android)
+Next.js 16 static export · React 19 · Tailwind 4 · framer-motion · WebGL2 renderer · Capacitor 8 (Android, iPhone: [docs/IOS.md](docs/IOS.md))
 
 ## Run it
 

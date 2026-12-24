@@ -9,7 +9,7 @@ import { layoutToBlob } from "./layouts";
 import { shareOrSave } from "./native";
 import { applyLook } from "./applyLook";
 import type { Preset } from "@/engine/types";
-import { ext as extOf, mime, type Settings } from "./settings";
+import { ext as extOf, mime, type Settings } from "./prefs";
 import type { BuildSource } from "./BuildStudio";
 import { chip } from "./hw";
 import {

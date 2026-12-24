@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { MotionConfig } from "framer-motion";
 import { Offline } from "@/ui/Offline";
@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   description: "Retro camera looks, free and on-device.",
   manifest: "/manifest.webmanifest",
 };
+
+// The iPhone app draws edge to edge, so the safe-area insets must be switched on. Other builds keep the default.
+export const viewport: Viewport = process.env.PIXI_PLATFORM === "ios" ? { viewportFit: "cover" } : {};
 
 /**
  * Pixi runs from local files and talks to no server. The policy says so: nothing loads from the

@@ -1,0 +1,63 @@
+name: iOS app
+# Builds the iPhone app on a macOS runner; no Mac or Apple Developer account needed.
+# The Xcode project is generated on each run from capacitor.config.ts plus scripts/ios/setup.sh.
+# Output: pixi-ios-unsigned (an unsigned .ipa; SideStore or a similar tool signs it with your Apple ID)
+# and pixi-ios-simulator-screenshot (proof the app launches).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:ios:web
+      - name: Generate the iOS project
+        run: |
+          npx cap add ios
+          scripts/ios/setup.sh
+      - name: Check every plugin made it into the project
+        run: |
+          for p in CapacitorCommunityMedia CapacitorApp CapacitorFilesystem CapacitorHaptics CapacitorLocalNotifications CapacitorShare CapacitorTextZoom; do
+            grep -rq "$p" ios/App/CapApp-SPM/Package.swift || { echo "::error::$p is missing from the iOS build"; exit 1; }
+          done
+      - name: Build for iPhone (unsigned)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            MARKETING_VERSION="$(node -p "require('./package.json').version")" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet build
+          mkdir -p dist/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/App.app dist/Payload/
+          (cd dist && zip -qry pixi-unsigned.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixi-ios-unsigned
+          path: dist/pixi-unsigned.ipa
+          if-no-files-found: error
+      - name: Launch it in a simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet build
+          ID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/sim/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$ID" com.atreyakamat.pixi
+          sleep 20
+          # Fails if the app crashed after launching.
+          xcrun simctl spawn "$ID" launchctl list | grep -q com.atreyakamat.pixi
+          xcrun simctl io "$ID" screenshot dist/simulator.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixi-ios-simulator-screenshot
+          path: dist/simulator.png

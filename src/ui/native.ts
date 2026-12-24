@@ -6,6 +6,11 @@ import { freeBytes, loadSaveTarget, writeToFolder } from "./saveTarget";
 
 export const isNative = () => typeof window !== "undefined" && Capacitor.isNativePlatform();
 
+export const isIOS = () => isNative() && Capacitor.getPlatform() === "ios";
+
+/** What to call the installed app in on-screen text. */
+export const appLabel = () => (isIOS() ? "iPhone app" : "Android app");
+
 /** Where a file ended up, or why it didn't. Callers must handle `ok: false` — saving is never assumed. */
 export type SaveResult =
   | { ok: true; where: "gallery" | "files" | "folder" | "download"; folder?: string; saved?: number; failed?: number }
