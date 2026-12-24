@@ -337,7 +337,15 @@ export default function PixiApp() {
 
   // Render loop.
   useEffect(() => {
-    const r = new RetroRenderer(canvasRef.current!);
+    let made: RetroRenderer;
+    // Without graphics support the rest of the app (roll, settings, backup) must still open.
+    try { made = new RetroRenderer(canvasRef.current!); }
+    catch {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the failure is only known after mount
+      setError("This phone or browser can't run Pixi's camera looks. Update your browser, or close other apps and open Pixi again.");
+      return;
+    }
+    const r = made;
     rendererRef.current = r;
     r.lite = profileRef.current.lite; r.captureCap = profileRef.current.capture;
     const s = sampleScene();
