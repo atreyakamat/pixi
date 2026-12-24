@@ -171,6 +171,8 @@ export default function PixiApp() {
   const pauseRef = useRef(false);
   const viewRef = useRef<View>("camera");
   const bootRef = useRef("splash");
+  /** Where Settings was opened from, so closing it goes back there. */
+  const beforeSettings = useRef<View>("looks");
   const sheetRef = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d0: number; z0: number } | null>(null);
@@ -285,6 +287,7 @@ export default function PixiApp() {
   const optsRef = useRef<{ preset: typeof preset; intensity: number; mirror: boolean; lcd: LcdMode; aspect: number; zoom: number; lens: LayerSpec[]; mix?: { layers: LayerSpec[]; t: number } }>({ preset, intensity, mirror: false, lcd, aspect, zoom, lens: [] });
   // The render loop reads the latest values through refs; they are written after render, never during it.
   useLayoutEffect(() => {
+    if (view !== "settings" && view !== "share") beforeSettings.current = view;
     viewRef.current = view; bootRef.current = boot; sheetRef.current = proSheet || vproSheet || !!restyleFor || !!editFor || !!boothShots;
     optsRef.current = { preset, intensity: compare && building ? 0 : intensity, mirror, lcd, aspect, zoom, lens: lensById(lens).layers, mix: mixCam && mixAmt > 0 ? { layers: mixCam.preset.layers, t: mixAmt } : undefined };
   });
@@ -1380,7 +1383,7 @@ export default function PixiApp() {
                 }} />
               )}
               {view === "settings" && (
-                <SettingsScreen settings={settings} setSettings={setSettings} onClose={() => setView("looks")}
+                <SettingsScreen settings={settings} setSettings={setSettings} onClose={() => setView(beforeSettings.current)}
                   onCleared={() => { shots.forEach((s2) => URL.revokeObjectURL(s2.url)); setShots([]); setTrash([]); say("Roll emptied"); }}
                   onRestored={() => { loadRoll(); setMyLooks(loadLooks()); setFavs(loadFavs()); }} say={say} backCount={cam.backCount} roll={shots} />
               )}
