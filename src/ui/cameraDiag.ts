@@ -50,7 +50,7 @@ export async function collectCameraInfo(): Promise<CameraDiagInfo> {
 
 export async function copyCameraInfo(): Promise<{ ok: boolean; text: string }> {
   const info = await collectCameraInfo();
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor.getPlatform() === "android") { // the probe is a Java plugin
     try { info.native = await Probe.probe(); } catch (e) { info.native = { error: String(e) }; }
   }
   const text = JSON.stringify(info, null, 2);

@@ -9,7 +9,7 @@ import { rollClear, rollSize } from "./roll";
 import { backupRoll, keepStorage, restoreRoll, storageEstimate } from "./backup";
 import { exportDocument } from "./native";
 import { BUDGET, report } from "./perf";
-import { isNative } from "./native";
+import { isNative, appLabel } from "./native";
 import { StudioSendPanel } from "./StudioSend";
 import { canPickFolder, loadSaveTarget, pickFolder, saveSaveTarget } from "./saveTarget";
 import { cameraState, locationState, micState, type PermState, requestLocation, requestMedia, settingsPath } from "./permissions";
@@ -184,7 +184,7 @@ function PermissionsGroup() {
 
   return (
     <Group title="Permissions" note={cam === "denied" || mic === "denied" || loc === "denied"
-      ? `A blocked permission can only be changed by your phone: ${settingsPath}.`
+      ? `A blocked permission can only be changed by your phone: ${settingsPath()}.`
       : "Pixi asks for these only when a feature needs them, and works without them."}>
       <Row label="Camera" sub={`${word(cam)} · the viewfinder`}>
         {cam !== "granted" && (
@@ -356,7 +356,7 @@ function VaultGroup({ roll, say, onRestored }: { roll: RollShot[]; say: (m: stri
   };
 
   return (
-    <Group title="Cloud backup" note="Optional, and only in the browser version. No account: you get a vault code, and the code is the key. Save it somewhere safe. If you lose it, nobody can recover your photos, including us. The Android app never uploads anything.">
+    <Group title="Cloud backup" note="Optional, and only in the browser version. No account: you get a vault code, and the code is the key. Save it somewhere safe. If you lose it, nobody can recover your photos, including us. The installed app never uploads anything.">
       {!v && !fresh && (
         <>
           <Row label="Turn on cloud backup" sub="Saves a copy of your photos (up to 60 or 40 MB) under a private code">
@@ -564,9 +564,9 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
         </Group>
 
         <Group title="About">
-          <Row label="Pixi" sub={isNative() ? "Android app" : "Web app"} />
+          <Row label="Pixi" sub={isNative() ? appLabel() : "Web app"} />
           <Row label="Free. On-device. No account." sub={isNative()
-            ? "Every look is rendered on this phone. The Android app has no server, no sign-in and no analytics, so your photos never leave the phone unless you share them."
+            ? `Every look is rendered on this phone. The ${appLabel()} has no server, no sign-in and no analytics, so your photos never leave the phone unless you share them.`
             : "Every look is rendered on this device. Photos stay in this browser unless you share them or turn on Cloud backup. The website keeps anonymous daily visit counts, never a photo."} />
           <a href="/privacy/" className="block px-4 py-3 text-[0.9375rem] text-[var(--accent)]">Privacy policy</a>
         </Group>

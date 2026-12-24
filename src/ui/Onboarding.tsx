@@ -31,7 +31,7 @@ const CAMERA_NOTE = process.env.NEXT_PUBLIC_PIXI_TARGET === "web"
 
 type PermKey = "cam" | "mic" | "loc" | "notif";
 const PERMS: { key: PermKey; icon: "camera" | "mic" | "pin" | "bell"; title: string; note: string; off: string }[] = [
-  { key: "cam", icon: "camera", title: "Camera", note: CAMERA_NOTE, off: "Blocked. Allow Camera in your phone's Settings, Apps, Pixi, Permissions." },
+  { key: "cam", icon: "camera", title: "Camera", note: CAMERA_NOTE, off: "Blocked. Allow Camera for Pixi in your phone's Settings." },
   { key: "mic", icon: "mic", title: "Microphone", note: "Sound in videos, only while you record.", off: "Off. Videos record silent." },
   { key: "loc", icon: "pin", title: "Location", note: "Tags each shot with roughly where it was taken. Never sent anywhere.", off: "Off. Shots won't carry a place." },
   { key: "notif", icon: "bell", title: "Notifications", note: "When a film roll is back from the lab, or a long save finishes.", off: "Off. Pixi won't send any." },

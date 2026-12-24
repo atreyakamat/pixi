@@ -89,4 +89,5 @@ export async function openSystemSettings(): Promise<boolean> {
   } catch { return false; }
 }
 
-export const settingsPath = "Settings → Apps → Pixi → Permissions";
+export const settingsPath = () =>
+  Capacitor.getPlatform() === "ios" ? "Settings → Apps → Pixi" : "Settings → Apps → Pixi → Permissions";
