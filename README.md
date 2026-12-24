@@ -4,6 +4,8 @@
 
 Pixi is a retro camera that renders every look on your phone's GPU. The Android app has no server, no sign-in, no analytics and no upload. The website keeps anonymous daily visit counts, and the browser version can back photos up to a cloud vault, but only if you turn that on (see the [privacy page](src/app/privacy/page.tsx)). Shoot, pick a look, and pour a roll into photobooth strips, Instagram carousels, contact sheets, 4×6 and 8×10 prints or an A4 sticker sheet — all built on the device from your own photos.
 
+**Get it:** [download the Android APK](https://github.com/atreyakamat/pixi/releases/latest/download/pixi.apk) from the latest release.
+
 ## What it does
 
 - **Looks** — dozens of camera and film looks, a layer-based look builder, your own saved looks, favourites and most-used first.
