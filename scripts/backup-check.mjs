@@ -2,7 +2,7 @@ import { build } from "esbuild";
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
 await build({ entryPoints: ["scripts/backup-entry.ts"], bundle: true, format: "iife", outfile: "/tmp/backup.js", alias: { "@": "./src" }, logLevel: "error", resolveExtensions: [".ts", ".tsx", ".js"] });
-const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const p = await b.newPage();
 const errs = []; p.on("pageerror", e => errs.push(String(e)));
 await p.goto("http://localhost:3111/");
