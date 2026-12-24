@@ -183,6 +183,24 @@ export class RetroRenderer {
     for (const k of Object.keys(LAYER_DEFS) as GpuLayerKind[]) this.layerProgram(k);
   }
 
+  /**
+   * The same programs, built a few at a time while the app is idle. Building them all at once froze
+   * the first screen for a moment on cheaper phones. Anything needed sooner is still built on demand.
+   */
+  warmUpLater() {
+    this.program("crop", CROP_FRAG);
+    this.program("composite", COMPOSITE_FRAG);
+    const rest = Object.keys(LAYER_DEFS) as GpuLayerKind[];
+    const idle = (run: () => void) => (typeof requestIdleCallback === "function" ? requestIdleCallback(run, { timeout: 500 }) : setTimeout(run, 32));
+    const next = () => {
+      const kind = rest.shift();
+      if (!kind || this.lost || this.gl.isContextLost()) return;
+      try { this.layerProgram(kind); } catch (e) { console.warn("[pixi] shader failed", e); }
+      idle(next);
+    };
+    idle(next);
+  }
+
   private u(p: Prog, name: string) {
     let l = p.loc.get(name);
     if (l === undefined) {
@@ -374,7 +392,9 @@ export class RetroRenderer {
     const date = opts.date ?? new Date();
     const hasOverlay = overlays.length > 0;
     if (hasOverlay) {
-      const key = `${opts.preset?.id}|${opts.lcd}|${w}x${h}|${Math.floor(time)}|${date.getMinutes()}`;
+      // Redrawn and re-uploaded only when it would look different: every second only if it shows seconds.
+      const text = JSON.stringify(overlays);
+      const key = `${text}|${w}x${h}|${date.toDateString()}|${date.getHours()}:${date.getMinutes()}|${text.includes("ss") ? date.getSeconds() : ""}|${Math.floor(time / 10)}`;
       if (key !== this.overlayKey) {
         const ctx = this.overlayCanvas.getContext("2d")!;
         drawOverlays(ctx, w, h, overlays, date);

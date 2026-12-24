@@ -343,7 +343,7 @@ export default function PixiApp() {
     const s = sampleScene();
     srcRef.current = { el: s, w: s.width, h: s.height };
     r.setSource(s, s.width, s.height);
-    r.warmUp();
+    r.warmUpLater();
     // Swap the drawn placeholder for a real photo once it loads, unless the camera has taken over by then.
     let gone = false;
     let shown: HTMLCanvasElement = s; // the placeholder currently on screen; a live camera replaces it
@@ -355,7 +355,7 @@ export default function PixiApp() {
     });
     showSample();
     const offSample = onSample((i) => showSample(i));
-    r.onRestored = () => { r.warmUp(); };
+    r.onRestored = () => { r.warmUpLater(); };
     // Adaptive quality: trade resolution, not frame rate, to fit inside whatever this display's actual
     // frame budget is. Phones run 60/90/120/144Hz screens, and rAF already fires at the real refresh
     // rate — but the old thresholds here were hardcoded for a 16.7ms (60Hz) budget, so on a faster
@@ -368,6 +368,16 @@ export default function PixiApp() {
     const INTERVAL_WINDOW = 30;
     const intervals: number[] = [];
     let budgetMs = 1000 / 60; // default assumption until real frame timing has been observed
+    // A phone screen refreshes two to four times for every camera frame. Count the camera's own frames,
+    // so the same picture is not filtered again and again, which only heats the phone.
+    let camFrames = 0, camAt = 0, hooked: HTMLVideoElement | null = null;
+    let drawnFrames = -1, drawnOpts: unknown = null, drawnSide = 0;
+    const watch = (v: HTMLVideoElement) => {
+      if (hooked === v || typeof v.requestVideoFrameCallback !== "function") return;
+      hooked = v;
+      const tick = () => { camFrames++; camAt = performance.now(); if (!gone && hooked === v) v.requestVideoFrameCallback(tick); };
+      v.requestVideoFrameCallback(tick);
+    };
     const loop = (t: number) => {
       if (pauseRef.current || sheetRef.current || bootRef.current === "onboard" || !(viewRef.current === "camera" || viewRef.current === "builder") || document.hidden) {
         lastT = 0; // the gap while paused isn't a real frame interval — don't let it pollute the estimate
@@ -385,9 +395,14 @@ export default function PixiApp() {
       const pr = profileRef.current;
       const cap = pr.fps || (capped ? 30 : 0);
       if (cap && lastDraw && t - lastDraw < 1000 / cap - 3) { raf = requestAnimationFrame(loop); return; }
-      lastDraw = t;
       lastT = t;
       const v = cam.videoRef.current, src = srcRef.current, ov = overrideRef.current;
+      if (v) watch(v);
+      // Skip only while frames are really being reported; otherwise draw every time as before.
+      const counted = !!v && !ov && !videoSideRef.current && performance.now() - camAt < 250;
+      if (counted && camFrames === drawnFrames && optsRef.current === drawnOpts && side === drawnSide) { raf = requestAnimationFrame(loop); return; }
+      drawnFrames = camFrames; drawnOpts = optsRef.current; drawnSide = side;
+      lastDraw = t;
       if (ov) r.setSource(ov.el, ov.w, ov.h);
       else if (v && v.readyState >= 2 && v.videoWidth) r.setSource(v, v.videoWidth, v.videoHeight);
       else if (src) r.setSource(src.el, src.w, src.h);
