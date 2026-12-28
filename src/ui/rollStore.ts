@@ -43,7 +43,7 @@ const db = () => (dbp ??= openDB<Schema>("pixi", 2, {
     if (from < 1) d.createObjectStore("roll", { keyPath: "id" }).createIndex("created", "created");
     if (from < 2) d.createObjectStore("trash", { keyPath: "id" }).createIndex("binned", "binned");
   },
-}));
+}).catch((e) => { dbp = null; throw e; })); // a failed opening is not remembered, so the next try is a real one
 
 /** Builds a small preview so the Roll grid stays light however many shots are stored. */
 export async function makeThumb(blob: Blob, max = 320): Promise<Blob | undefined> {
@@ -59,8 +59,14 @@ export async function makeThumb(blob: Blob, max = 320): Promise<Blob | undefined
   finally { bmp?.close(); }
 }
 
+/** The phone's storage would not open or could not be read. The shots may still be there. */
+export class RollUnavailable extends Error {
+  constructor() { super("Pixi couldn't open your roll. Close the app and open it again."); }
+}
+
+/** Every shot, newest first. Throws RollUnavailable rather than pass for an empty roll. */
 export async function rollAll(): Promise<RollItem[]> {
-  try { return (await (await db()).getAllFromIndex("roll", "created")).reverse(); } catch { return []; }
+  try { return (await (await db()).getAllFromIndex("roll", "created")).reverse(); } catch { throw new RollUnavailable(); }
 }
 
 export async function rollGet(id: string): Promise<RollItem | undefined> {

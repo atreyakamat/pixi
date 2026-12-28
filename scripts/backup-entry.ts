@@ -4,6 +4,12 @@ import { sampleScene } from "../src/ui/sampleScene";
 (async () => {
   const w = window as unknown as { __done?: unknown; __err?: string };
   try {
+    if ((window as unknown as { __blocked?: boolean }).__blocked) {
+      // Storage that will not open must say so, not pass for an empty roll or make an empty backup.
+      const refused = (p: Promise<unknown>) => p.then(() => "", (e: Error) => e.message);
+      w.__done = { roll: await refused(rollAll()), backup: await refused(backupRoll()) };
+      return;
+    }
     await rollClear();
     const blob: Blob = await new Promise((r) => sampleScene(600, 800).toBlob((b) => r(b!), "image/jpeg", 0.9));
     for (let i = 0; i < 3; i++) await rollAdd({ id: `t${i}`, kind: "photo", ext: "jpg", blob, orig: blob, roll: "r1", created: 1000 + i, camera: "Test" }, { autoSave: false, limit: 500 });

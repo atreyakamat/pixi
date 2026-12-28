@@ -9,7 +9,7 @@ const Builder = dynamic(() => import("@/ui/Builder").then((m) => m.Builder), { s
 import { Gallery, type GalleryItem } from "@/ui/Gallery";
 import { FilmCarousel } from "@/ui/FilmCarousel";
 import { isNative, saveAll, saveMessage, saveToGallery, shareFiles, shareOrSave, wasCancelled } from "@/ui/native";
-import { makeThumb, markExported, purgeOldTrash, rollAdd, rollAll, rollDelete, rollGeoTag, rollLike, trashAll, trashDrop, trashEmpty, trashRestore } from "@/ui/rollStore";
+import { makeThumb, markExported, purgeOldTrash, rollAdd, rollAll, rollDelete, rollGeoTag, rollLike, RollUnavailable, trashAll, trashDrop, trashEmpty, trashRestore } from "@/ui/rollStore";
 import { lastFix } from "@/ui/permissions";
 const ShareSheet = dynamic(() => import("@/ui/ShareSheet").then((m) => m.ShareSheet), { ssr: false });
 import { AnimatePresence, motion } from "framer-motion";
@@ -633,7 +633,7 @@ export default function PixiApp() {
 
   const loadRoll = useCallback(() => {
     // If the phone's storage cannot be opened the roll would just look empty; say so instead.
-    const failed = () => say("Pixi couldn't open your roll. Close the app and open it again.");
+    const failed = () => say(new RollUnavailable().message);
     rollAll().then((items) => setShots((cur) => [...cur, ...items.filter((i) => !cur.some((c) => c.id === i.id)).map((i) => ({ ...i, url: URL.createObjectURL(i.thumb ?? i.blob) }))])).catch(failed);
     void purgeOldTrash().then(trashAll).then(setTrash).catch(failed);
     void keepStorage();

@@ -1,4 +1,4 @@
-import { makeThumb, rollAll, type RollItem } from "./rollStore";
+import { makeThumb, rollAll, RollUnavailable, type RollItem } from "./rollStore";
 
 /**
  * "Send to studio": uploads the Roll's photos to a wed-idea studio, using the
@@ -69,7 +69,9 @@ async function put(url: string, blob: Blob): Promise<void> {
 /** Sends every photo in the Roll to a new project named for the day. */
 export async function sendRoll(token: string, onProgress: (done: number, total: number) => void, items?: RollItem[]): Promise<SendResult> {
   if (!STUDIO_BUILD) return { ok: false, reason: "Sending to a studio isn't set up in this app." };
-  const photos = (items ?? (await rollAll())).filter((i) => i.kind === "photo");
+  let roll: RollItem[];
+  try { roll = items ?? (await rollAll()); } catch { return { ok: false, reason: new RollUnavailable().message }; }
+  const photos = roll.filter((i) => i.kind === "photo");
   if (!photos.length) return { ok: false, reason: "The Roll has no photos to send." };
   try {
     const name = `Pixi ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
