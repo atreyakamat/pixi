@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { I } from "./icons";
 import { press, smooth, snappy, tap } from "./motion";
 import { DEFAULTS, type Settings as S } from "./prefs";
-import { rollClear, rollSize } from "./rollStore";
+import { rollClear, rollSize, RollUnavailable } from "./rollStore";
 import { BackupTooBig, backupRoll, keepStorage, restoreRoll, storageEstimate } from "./backup";
 import { exportDocument } from "./native";
 import { BUDGET, report } from "./perf";
@@ -432,7 +432,7 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
       const zip = await backupRoll((d, t) => setBusy(`Packing ${d}/${t}…`));
       const r = await exportDocument(zip, `pixi-backup-${new Date().toISOString().slice(0, 10)}.zip`);
       say(r.ok ? (r.where === "files" ? "Backup saved to Documents/Pixi" : "Backup downloaded") : r.reason);
-    } catch (e) { say(e instanceof BackupTooBig ? e.message : "The backup didn't finish. Free some space and try again."); }
+    } catch (e) { say(e instanceof BackupTooBig || e instanceof RollUnavailable ? e.message : "The backup didn't finish. Free some space and try again."); }
     setBusy("");
   };
   const restore = async (f: File | undefined) => {
