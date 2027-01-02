@@ -35,7 +35,7 @@ export function LiveDemo() {
     const canvas = canvasRef.current; if (!canvas) return;
     let r: RetroRenderer;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- WebGL support is only known once the canvas exists
-    try { r = new RetroRenderer(canvas); r.warmUp(); } catch { setOk(false); return; }
+    try { r = new RetroRenderer(canvas); } catch { setOk(false); return; }
     // Drawn scenes show instantly; the real photographs replace them as soon as they have loaded.
     let sources: HTMLCanvasElement[] = SCENES.map((f) => f(900, 1200));
     let raf = 0, last = 0, visible = true, shown = -1, dead = false;
@@ -52,7 +52,7 @@ export function LiveDemo() {
       last = t;
       const s = state.current;
       if (shown !== s.scene) { r.setSource(sources[s.scene % sources.length], 900, 1200); shown = s.scene; }
-      try { r.render({ preset: { ...looks[s.look], overlays: looks[s.look].overlays ?? [] }, intensity: 1, mirror: false, lcd: "off", maxSide: 900, aspect: 3 / 4, date: new Date() }, (t - t0) / 1000); }
+      try { r.renderLive({ preset: { ...looks[s.look], overlays: looks[s.look].overlays ?? [] }, intensity: 1, mirror: false, lcd: "off", maxSide: 900, aspect: 3 / 4, date: new Date() }, (t - t0) / 1000); }
       catch { setOk(false); cancelAnimationFrame(raf); }
     };
     raf = requestAnimationFrame(loop);

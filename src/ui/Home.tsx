@@ -6,6 +6,7 @@ import { PixiMark } from "./Logo";
 import { reveal, snappy, tap } from "./motion";
 import type { RollShot } from "./Roll";
 import { editDraftShot } from "./editState";
+import { useGrow } from "./useGrow";
 
 export type HomeMode = "camera" | "edit" | "carousels" | "booth";
 
@@ -135,6 +136,7 @@ export function EditPicker({ shots, onPick, onImport, onBack }: {
 }) {
   const file = useRef<HTMLInputElement>(null);
   const photos = shots.filter((s) => s.kind === "photo");
+  const [drawn, endRef, moreLeft] = useGrow(photos.length, 60);
   return (
     <div className="mx-auto w-full max-w-lg px-4 pb-6 pt-3 safe-t">
       <header className="flex items-center gap-2 py-2">
@@ -153,13 +155,14 @@ export function EditPicker({ shots, onPick, onImport, onBack }: {
       <p className="mt-5 pb-2 text-[0.8125rem] font-semibold uppercase tracking-wide text-white/50">Or from your roll</p>
       {photos.length ? (
         <div className="grid grid-cols-3 gap-1.5">
-          {photos.map((s) => (
-            <button key={s.id} onClick={() => { tap(); onPick(s); }} aria-label="Edit this photo" className="aspect-[3/4] overflow-hidden rounded-lg bg-white/[0.05]">
+          {photos.slice(0, drawn).map((s) => (
+            <button key={s.id} onClick={() => { tap(); onPick(s); }} aria-label="Edit this photo" className="pixi-tile aspect-[3/4] overflow-hidden rounded-lg bg-white/[0.05]">
               <img src={s.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>
       ) : <p className="text-[0.8125rem] text-white/65">Your roll is empty. Bring a photo in from your phone, or take one first.</p>}
+      {moreLeft && <div ref={endRef} aria-hidden className="h-8" />}
     </div>
   );
 }

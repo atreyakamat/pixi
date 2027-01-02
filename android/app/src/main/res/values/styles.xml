@@ -18,5 +18,7 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12 and later draw their own splash; without this it is a white flash before a dark app. -->
+        <item name="windowSplashScreenBackground">#1E1916</item>
     </style>
 </resources>

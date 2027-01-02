@@ -1,5 +1,7 @@
 "use client";
-import { previewShutter } from "./feel";
+import { previewShutter, type SoundMode } from "./feel";
+import { forgetLearned } from "./tier";
+import { appVersion } from "./version";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { I } from "./icons";
@@ -75,7 +77,7 @@ function ReportGroup({ say }: { say: (m: string) => void }) {
       </div>
       <Row label="Include camera details" sub="Lens labels and zoom range">
         <button role="switch" aria-checked={cam} aria-label="Include camera details" onClick={() => setCam(!cam)}
-          className={`h-7 w-12 shrink-0 rounded-full transition ${cam ? "bg-[#30d158]" : "bg-white/20"}`}>
+          className={`h-7 w-12 shrink-0 rounded-full transition ${cam ? "bg-[var(--accent)]" : "bg-white/20"}`}>
           <span className={`block h-6 w-6 rounded-full bg-white transition ${cam ? "translate-x-[22px]" : "translate-x-0.5"}`} />
         </button>
       </Row>
@@ -445,6 +447,9 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
     } catch { say("Pixi couldn't read that backup. Pick the .zip Pixi made."); }
     setBusy("");
   };
+  const [more, setMore] = useState(false);
+  const [version, setVersion] = useState("");
+  useEffect(() => { void appVersion().then(setVersion); }, []);
   const [confirm, setConfirm] = useState(false);
   useBack(confirm, () => setConfirm(false));
   const set = <K extends keyof S>(k: K, v: S[K]) => setSettings({ ...settings, [k]: v });
@@ -458,10 +463,27 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
       </header>
 
       <div className="space-y-6">
-        <StudioSendPanel say={say} />
-        <Group title="Language" note="Hindi and Marathi cover the main screens: tabs, modes and Settings headings. Longer explanations are still in English for now.">
-          <Row label="Language">
-            <Seg value={lang} onChange={(v) => setLang(v as typeof lang)} options={LANGS} />
+        <Group title="Sound and touch" note="Every sound is Pixi's own. Nothing plays while your phone is on silent or vibrate, or into a video you're recording.">
+          <Row label="Sounds" sub={settings.sounds === "all" ? "Shutter, dials and saves" : settings.sounds === "shutter" ? "Only the shutter" : "Silent"}>
+            <Seg value={settings.sounds} onChange={(v: SoundMode) => { set("sounds", v); if (v !== "off") previewShutter(); }} options={[["all", "All"], ["shutter", "Shutter"], ["off", "Off"]]} />
+          </Row>
+          <Row label="Touch feedback" sub="A click for a button, a notch for a dial, a firm press for the shutter">
+            <Toggle on={settings.haptics} onChange={(v) => set("haptics", v)} label="Touch feedback" />
+          </Row>
+          <Row label="Develop each shot" sub="The photo comes up slowly, the way an instant print does">
+            <Toggle on={settings.develop} onChange={(v) => set("develop", v)} label="Develop each shot" />
+          </Row>
+        </Group>
+
+        <Group title="Camera">
+          <Row label="Level" sub="A line over the viewfinder that stays level with the horizon, and lights up when you are straight">
+            <Toggle on={settings.level} onChange={async (v) => { if (v && !(await askMotion())) { say("Pixi can't read this phone's motion sensor, so the level can't work here."); return; } set("level", v); }} label="Level" />
+          </Row>
+          <Row label="Film roll" sub="Shoot 24 exposures, then develop them together. You can't peek at a shot until the roll is developed">
+            <Toggle on={settings.filmRoll} onChange={(v) => set("filmRoll", v)} label="Film roll" />
+          </Row>
+          <Row label="Keep clean originals" sub="Saves the untouched picture next to each photo so you can restyle it later. Uses more space">
+            <Toggle on={settings.keepOriginals} onChange={(v) => set("keepOriginals", v)} label="Keep clean originals" />
           </Row>
         </Group>
 
@@ -487,65 +509,6 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
 
         <WhereGroup say={say} />
 
-        <PermissionsGroup />
-
-        <Group title="Photobooth strips" note="A real booth prints two identical strips so you can keep one and give one away.">
-          <Row label="Print a pair" sub="Export two copies side by side">
-            <Toggle on={settings.stripPair} onChange={(v) => set("stripPair", v)} label="Print a pair" />
-          </Row>
-        </Group>
-
-        <Group title="Feel">
-          <Row label="Develop each shot" sub="The photo comes up slowly, the way an instant print does">
-            <Toggle on={settings.develop} onChange={(v) => set("develop", v)} label="Develop each shot" />
-          </Row>
-          <Row label="Film roll" sub="Shoot 24 exposures, then develop them together. You can't peek at a shot until the roll is developed">
-            <Toggle on={settings.filmRoll} onChange={(v) => set("filmRoll", v)} label="Film roll" />
-          </Row>
-          <Row label="Keep clean originals" sub="Saves the untouched picture next to each photo so you can restyle it later. Uses more space">
-            <Toggle on={settings.keepOriginals} onChange={(v) => set("keepOriginals", v)} label="Keep clean originals" />
-          </Row>
-          <Row label="Level" sub="A line over the viewfinder that stays level with the horizon, and lights up when you are straight">
-            <Toggle on={settings.level} onChange={async (v) => { if (v && !(await askMotion())) { say("Pixi can't read this phone's motion sensor, so the level can't work here."); return; } set("level", v); }} label="Level" />
-          </Row>
-          <Row label="Haptics" sub="A light touch when you press a control, a firmer one for the shutter">
-            <Toggle on={settings.haptics} onChange={(v) => set("haptics", v)} label="Haptics" />
-          </Row>
-          <Row label="Shutter sound" sub="A vintage film-camera click and wind-on. Follows your phone's media volume">
-            <Toggle on={settings.sound} onChange={(v) => { set("sound", v); if (v) previewShutter(); }} label="Shutter sound" />
-          </Row>
-        </Group>
-
-        <Group title="Advanced" note="The look builder lets you stack film, grain, light leaks and colour layer by layer, and save the result as your own look.">
-          <Row label="Look builder" sub="Adds Edit and New to Looks">
-            <Toggle on={settings.advanced} onChange={(v) => set("advanced", v)} label="Look builder" />
-          </Row>
-        </Group>
-
-        <Group title="Performance" note={`Measured on this phone. Targets: ${BUDGET.frameMs} ms a frame (60 fps), under ${BUDGET.feedbackMs} ms from the shutter to the photo on screen, under ${BUDGET.savedMs} ms to the full shot in your roll. Use the camera for a few seconds, then come back.`}>
-          <Row label="Speed" sub={settings.perf === "smooth" ? "Lighter preview, 30 fps, smaller photos. Best for cheaper phones" : settings.perf === "quality" ? "Sharpest preview and full-size photos. Needs a fast phone" : "Pixi picks for this phone and adjusts as you shoot"}>
-            <Seg value={settings.perf} onChange={(v) => set("perf", v)} options={[["auto", "Auto"], ["smooth", "Smooth"], ["quality", "Quality"]]} />
-          </Row>
-          <Row label="Frame meter" sub="Shows frame rate and shutter time over the viewfinder">
-            <Toggle on={settings.meter} onChange={(v) => set("meter", v)} label="Frame meter" />
-          </Row>
-          <PerfRows />
-        </Group>
-
-        {backCount === 1 && (
-          <Group title="Lenses" note="This phone only lets apps use its main back camera, so Pixi can't switch lenses live. That is the phone, not a fault in Pixi. For the wide or telephoto lens, tap Wide / Tele on the viewfinder: it opens your phone's camera, and the photo comes back into Pixi with your look.">
-            <Row label="Back camera" sub="Main lens only" />
-          </Group>
-        )}
-
-        <MetaGroup roll={roll} say={say} />
-
-        {vaultAvailable() && <VaultGroup roll={roll} say={say} onRestored={onRestored} />}
-
-        <CameraDiagGroup say={say} />
-
-        <ReportGroup say={say} />
-
         <Group title="Storage" note={`Past ${settings.rollLimit} shots, the oldest ones already saved to your phone move to Recently deleted for 30 days. Hearted and unsaved shots stay. Removing Pixi removes its roll, so back up first.`}>
           <Row label="Your roll" sub={use ? `${use.count} ${use.count === 1 ? "shot" : "shots"} · ${mb(use.bytes)}` : "Measuring…"} />
           {!!use?.binBytes && <Row label="Recently deleted" sub={`${mb(use.binBytes)} · cleared after 30 days`} />}
@@ -564,13 +527,73 @@ export function SettingsScreen({ settings, setSettings, onClose, onCleared, onRe
           {canSchedule() && <BackupReminder />}
         </Group>
 
+        {vaultAvailable() && <VaultGroup roll={roll} say={say} onRestored={onRestored} />}
+
+        <PermissionsGroup />
+
+        <Group title="Language" note="Hindi and Marathi cover the main screens: tabs, modes and Settings headings. Longer explanations are still in English for now.">
+          <Row label="Language">
+            <Seg value={lang} onChange={(v) => setLang(v as typeof lang)} options={LANGS} />
+          </Row>
+        </Group>
+
+        <ReportGroup say={say} />
+
         <Group title="About">
-          <Row label="Pixi" sub={isNative() ? appLabel() : "Web app"} />
+          <Row label="Pixi" sub={`${isNative() ? appLabel() : "Web app"}${version ? ` · ${version}` : ""}`} />
           <Row label="Free. On-device. No account." sub={isNative()
             ? `Every look is rendered on this phone. The ${appLabel()} has no server, no sign-in and no analytics, so your photos never leave the phone unless you share them.`
             : "Every look is rendered on this device. Photos stay in this browser unless you share them or turn on Cloud backup. The website keeps anonymous daily visit counts, never a photo."} />
           <a href="/privacy/" className="block px-4 py-3 text-[0.9375rem] text-[var(--accent)]">Privacy policy</a>
         </Group>
+
+        {/* Things most people never need, kept out of their way. */}
+        <div className="px-4">
+          <button onClick={() => { tap(); setMore((v) => !v); }} aria-expanded={more} className="flex w-full items-center justify-between rounded-[18px] bg-white/[0.05] px-4 py-3.5 text-left">
+            <span>
+              <span className="block text-[0.9375rem] font-medium">More settings</span>
+              <span className="block text-[0.75rem] text-white/60">Look builder, speed, booth strips, numbers, camera details</span>
+            </span>
+            <I n="chevR" className={`h-[18px] w-[18px] text-white/55 transition-transform ${more ? "rotate-90" : ""}`} />
+          </button>
+        </div>
+        {more && (
+          <div className="pixi-fade space-y-6">
+        <Group title="Advanced" note="The look builder lets you stack film, grain, light leaks and colour layer by layer, and save the result as your own look.">
+          <Row label="Look builder" sub="Adds Edit and New to Looks">
+            <Toggle on={settings.advanced} onChange={(v) => set("advanced", v)} label="Look builder" />
+          </Row>
+        </Group>
+
+        <Group title="Performance" note={`Measured on this phone. Targets: ${BUDGET.frameMs} ms a frame (60 fps), under ${BUDGET.feedbackMs} ms from the shutter to the photo on screen, under ${BUDGET.savedMs} ms to the full shot in your roll. Use the camera for a few seconds, then come back.`}>
+          <Row label="Speed" sub={settings.perf === "smooth" ? "Lighter preview, 30 fps, smaller photos. Best for cheaper phones" : settings.perf === "quality" ? "Sharpest preview and full-size photos. Needs a fast phone" : "Pixi picks for this phone and adjusts as you shoot"}>
+            <Seg value={settings.perf} onChange={(v) => { if (v === "auto") forgetLearned(); set("perf", v); }} options={[["auto", "Auto"], ["smooth", "Smooth"], ["quality", "Quality"]]} />
+          </Row>
+          <Row label="Frame meter" sub="Shows frame rate and shutter time over the viewfinder">
+            <Toggle on={settings.meter} onChange={(v) => set("meter", v)} label="Frame meter" />
+          </Row>
+          <PerfRows />
+        </Group>
+
+        <Group title="Photobooth strips" note="A real booth prints two identical strips so you can keep one and give one away.">
+          <Row label="Print a pair" sub="Export two copies side by side">
+            <Toggle on={settings.stripPair} onChange={(v) => set("stripPair", v)} label="Print a pair" />
+          </Row>
+        </Group>
+
+        {backCount === 1 && (
+          <Group title="Lenses" note="This phone only lets apps use its main back camera, so Pixi can't switch lenses live. That is the phone, not a fault in Pixi. For the wide or telephoto lens, tap Wide / Tele on the viewfinder: it opens your phone's camera, and the photo comes back into Pixi with your look.">
+            <Row label="Back camera" sub="Main lens only" />
+          </Group>
+        )}
+
+        <MetaGroup roll={roll} say={say} />
+
+        <CameraDiagGroup say={say} />
+
+        <StudioSendPanel say={say} />
+          </div>
+        )}
       </div>
 
       {confirm && (

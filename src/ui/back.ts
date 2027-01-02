@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 
 /**
  * One place that answers "back". Anything that sits on top of the screen (a sheet, the photo viewer, a dialog) registers while it is open;
- * back, the Android back button and Escape close the top-most one. With nothing open, the app goes back to the camera, and only then does Android leave.
+ * back, the Android back button and Escape close the top-most one, and only that one. With nothing open, the app decides where back goes.
  */
 const stack: (() => void)[] = [];
 
@@ -27,10 +27,10 @@ export function handleBack(): boolean {
   return true;
 }
 
-/** Wires Escape (web) and the Android back button to the stack. `atRoot` says whether the app is already on its home screen. */
-export function useBackButton(atRoot: boolean, goHome: () => void) {
-  const state = useRef({ atRoot, goHome });
-  useEffect(() => { state.current = { atRoot, goHome }; });
+/** Wires Escape (web) and the Android back button to the stack. `otherwise` runs when nothing was open. The only back listener in the app. */
+export function useBackButton(otherwise: () => void) {
+  const state = useRef(otherwise);
+  useEffect(() => { state.current = otherwise; });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && handleBack()) e.preventDefault(); };
     window.addEventListener("keydown", onKey);
@@ -38,11 +38,7 @@ export function useBackButton(atRoot: boolean, goHome: () => void) {
     if (Capacitor.isNativePlatform()) {
       void import("@capacitor/app").then(({ App }) => {
         if (gone) return;
-        void App.addListener("backButton", () => {
-          if (handleBack()) return;
-          if (!state.current.atRoot) { state.current.goHome(); return; }
-          void App.exitApp();
-        }).then((l) => { if (gone) void l.remove(); else remove = () => { void l.remove(); }; });
+        void App.addListener("backButton", () => { if (!handleBack()) state.current(); }).then((l) => { if (gone) void l.remove(); else remove = () => { void l.remove(); }; });
       }).catch(() => { /* no app plugin: the system default applies */ });
     }
     return () => { gone = true; window.removeEventListener("keydown", onKey); remove?.(); };

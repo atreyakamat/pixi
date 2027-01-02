@@ -20,7 +20,9 @@ export interface PerfProfile {
   capture: number;
 }
 
-const LEARNED = "pixi:tier:v1";
+// v2: the first version judged frames against the screen's refresh rate, so phones with a 120 or 144 Hz
+// screen could be written down as slow and stay on the small, 30 fps picture for good. Start again.
+const LEARNED = "pixi:tier:v2";
 
 export function detectTier(): Tier {
   if (typeof navigator === "undefined") return "mid";
@@ -43,7 +45,7 @@ export function forgetLearned() {
 
 export function profileFor(mode: PerfMode, detected: Tier = detectTier()): PerfProfile {
   const tier: Tier = mode === "smooth" ? "low" : mode === "quality" ? "high" : detected;
-  if (tier === "low") return { tier, maxSide: 640, minSide: 320, fps: 30, lite: true, capture: 1600 };
-  if (tier === "mid") return { tier, maxSide: 860, minSide: 380, fps: 0, lite: false, capture: 2048 };
-  return { tier, maxSide: 1100, minSide: 420, fps: 0, lite: false, capture: 2048 };
+  if (tier === "low") return { tier, maxSide: 640, minSide: 360, fps: 30, lite: true, capture: 1600 };
+  if (tier === "mid") return { tier, maxSide: 960, minSide: 440, fps: 0, lite: false, capture: 2048 };
+  return { tier, maxSide: 1200, minSide: 520, fps: 0, lite: false, capture: 2048 };
 }

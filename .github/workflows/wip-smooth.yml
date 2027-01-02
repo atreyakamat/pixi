@@ -1,0 +1,32 @@
+name: WIP smooth compare
+on:
+  push:
+    branches: [feat/smooth-and-feel]
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: main-tree }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: mv main-tree /tmp/main-tree && npm ci && cp -r node_modules /tmp/main-tree/node_modules
+      - run: |
+          PIXI_TARGET=app npx next build & (cd /tmp/main-tree && PIXI_TARGET=app npx next build) & wait
+          mv out /tmp/new; mv /tmp/main-tree/out /tmp/old
+          (cd /tmp/new && python3 -m http.server 3111 >/dev/null 2>&1 &) ; (cd /tmp/old && python3 -m http.server 3113 >/dev/null 2>&1 &) ; sleep 2
+      - run: node scripts/smooth-check.mjs http://localhost:3111 http://localhost:3113 2>&1 | tee /tmp/smooth.txt
+        if: success() || failure()
+      - run: node scripts/feel-shots.mjs 2>&1 | tee /tmp/feel.txt
+        if: success() || failure()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feel
+          path: |
+            /tmp/feel-*.png
+            /tmp/smooth.txt
+            /tmp/feel.txt

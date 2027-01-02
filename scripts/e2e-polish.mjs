@@ -147,12 +147,16 @@ await click(/^Home$/); await s(900);
 
 // Settings: performance numbers exist after shooting.
 await click(/^Looks$/); await s(900); await click(/^Settings$/);
+await until(()=>has(/^More settings/)); await p.screenshot({path:"/tmp/p-10a-settings.png"});
+// The things most people never need are behind More settings.
+R.expertHidden = !(await p.evaluate(()=>!!document.querySelector('button[aria-label="Look builder"]')));
+await click(/^More settings/);
 await until(()=>p.evaluate(()=>!!document.querySelector('button[aria-label="Look builder"]')));
 await p.screenshot({path:"/tmp/p-10-settings.png"});
 await checkNames("settings");
 R.namedButtons = named;
 R.perf = await p.evaluate(()=>{ const t=document.body.innerText; return { viewfinder: /fps · median/.test(t), shutter: /On screen in \d+ ms/.test(t) }; });
-R.toggles = await p.evaluate(()=>["Shutter sound","Look builder","Frame meter","Haptics"].every(l=>document.querySelector(`button[aria-label="${l}"]`)));
+R.toggles = await p.evaluate(()=>["Touch feedback","Develop each shot","Look builder","Frame meter"].every(l=>document.querySelector(`button[aria-label="${l}"]`)));
 
 // Toast queue: three messages arrive together, only one shows at a time.
 R.oneToast = await p.evaluate(()=>document.querySelectorAll('[role="status"]').length <= 1);

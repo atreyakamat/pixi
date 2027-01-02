@@ -8,7 +8,7 @@ import { FEATURED } from "@/presets/rank";
 const Builder = dynamic(() => import("@/ui/Builder").then((m) => m.Builder), { ssr: false });
 import { Gallery, type GalleryItem } from "@/ui/Gallery";
 import { FilmCarousel } from "@/ui/FilmCarousel";
-import { isNative, saveAll, saveMessage, saveToGallery, shareFiles, shareOrSave, wasCancelled } from "@/ui/native";
+import { saveAll, saveMessage, saveToGallery, shareFiles, shareOrSave, wasCancelled } from "@/ui/native";
 import { makeThumb, markExported, purgeOldTrash, rollAdd, rollAll, rollDelete, rollGeoTag, rollLike, trashAll, trashDrop, trashEmpty, trashRestore } from "@/ui/rollStore";
 import { lastFix } from "@/ui/permissions";
 const ShareSheet = dynamic(() => import("@/ui/ShareSheet").then((m) => m.ShareSheet), { ssr: false });
@@ -25,7 +25,7 @@ import { Shutter } from "@/ui/Shutter";
 import { ModeDial } from "@/ui/ModeDial";
 import { CameraCarousel } from "@/ui/CameraCarousel";
 import { Sheet } from "@/ui/Sheet";
-import { Nav, type View } from "@/ui/Nav";
+import { Nav, screenOrder, type View } from "@/ui/Nav";
 import { Roll, type BinnedShot } from "@/ui/Roll";
 const BuildStudio = dynamic(() => import("@/ui/BuildStudio").then((m) => m.BuildStudio), { ssr: false });
 import { DevelopCard } from "@/ui/Develop";
@@ -49,11 +49,13 @@ const Learn = dynamic(() => import("@/ui/Learn").then((m) => m.Learn), { ssr: fa
 import { LENSES, type LensId, lensById, loadLens, saveLens } from "@/ui/lenses";
 import type { LayerSpec } from "@/engine/types";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
+import { watchCrashes } from "@/ui/crashLog";
 import { profileFor, detectTier, rememberLow, type PerfProfile } from "@/ui/tier";
 import { ext as extOf, mime as mimeOf, useSettings } from "@/ui/prefs";
 import { noteUse, topUsed } from "@/ui/recent";
-import { fade, morph, press, smooth, snappy, tap } from "@/ui/motion";
-import { shutterFeel } from "@/ui/feel";
+import { arrive, fade, morph, smooth, snappy, tap } from "@/ui/motion";
+import { countFeel, detent, modeFeel, nopeFeel, printFeel, recordOffFeel, recordOnFeel, removedFeel, savedFeel, setAudioKind, setRecording as quietWhileRecording, shutterFeel, voiceFor, warmSounds, watchRinger } from "@/ui/feel";
+import { Pacer } from "@/ui/pace";
 import { frame as perfFrame, shutterTimings } from "@/ui/perf";
 import { FrameMeter } from "@/ui/FrameMeter";
 import { applySystemTextSize } from "@/ui/textSize";
@@ -139,6 +141,16 @@ function quickFrame(src: HTMLCanvasElement | null): string | null {
   } catch { return null; }
 }
 
+/** The closed lens shown while the camera wakes up. */
+function LensCover() {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden className="h-[72px] w-[72px] text-white/25 motion-safe:animate-[pixi-iris_2.4s_ease-in-out_infinite]">
+      <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="3" />
+      {[0, 60, 120, 180, 240, 300].map((d) => <path key={d} d="M50 4 L72 38" transform={`rotate(${d} 50 50)`} stroke="currentColor" strokeWidth="3" strokeLinecap="round" />)}
+    </svg>
+  );
+}
+
 function GridOverlay({ id }: { id: string }) {
   if (id === "off") return null;
   const lines: [number, number, number, number][] = [];
@@ -179,8 +191,9 @@ export default function PixiApp() {
   const cam = useCamera();
 
   // Pixi opens on the home screen: four modes, the latest shots, and a way back into unfinished work.
-  const [view, setView] = useState<View>("home");
-  useBackButton(view === "home", () => setView("home"));
+  // `dir` is which way the new screen lies, so it arrives from that side.
+  const [{ view, dir }, setNav] = useState<{ view: View; dir: number }>({ view: "home", dir: 0 });
+  const setView = useCallback((v: View) => setNav((p) => (p.view === v ? p : { view: v, dir: Math.sign(screenOrder(v) - screenOrder(p.view)) })), []);
   const [myLooks, setMyLooks] = useState<SavedLook[]>([]);
   const [looksReady, setLooksReady] = useState(false);
   const [favs, setFavs] = useState<string[]>([]);
@@ -208,6 +221,10 @@ export default function PixiApp() {
   /** While a video records the canvas is held at the chosen resolution instead of the adaptive preview size. */
   const videoSideRef = useRef(0);
   const activeRoll = useActiveRoll();
+  /** The photo Roll should open on, when someone tapped that photo rather than the roll. */
+  const [openShot, setOpenShot] = useState<string | null>(null);
+  const clearOpenShot = useCallback(() => setOpenShot(null), []);
+  const viewShot = (id: string) => { setOpenShot(id); setView("roll"); };
   const [restyleFor, setRestyleFor] = useState<Shot | null>(null);
   const [editFor, setEditFor] = useState<Shot | null>(null);
   const [buildStart, setBuildStart] = useState<{ tpl?: string; scroll?: boolean } | null>(null);
@@ -266,10 +283,13 @@ export default function PixiApp() {
   const [flash, setFlash] = useState(false);
   const [ring, setRing] = useState<{ x: number; y: number; k: number } | null>(null);
   const [fit, setFit] = useState({ w: 300, h: 400 });
+  const busyCam = recording || !!busy || boothStep > 0;
   const clipOk = useMemo(() => typeof window !== "undefined" && canMakeClip(), []);
 
   const allCams = useMemo(() => [...myLooks.map((l) => cameraFromPreset(lookToPreset(l))), ...CAMERAS], [myLooks]);
   const camDef = allCams.find((c) => c.preset.id === camId) ?? CAMERAS[0];
+  const carouselItems = useMemo(() => (["Mine", "Digicam", "Special"] as const).flatMap((r) => allCams.filter((c) => c.row === r)), [allCams]);
+  const best = useMemo(() => FEATURED.map((id) => allCams.find((c) => c.preset.id === id)).filter((c): c is (typeof allCams)[number] => !!c), [allCams]);
   const film = FILMS.find((f) => f.id === filmId) ?? null;
   const building = view === "builder" && dr.draft;
   const aspect = aspectId === "look" ? camDef.preset.aspect ?? 3 / 4 : ASPECTS.find((a) => a.id === aspectId)!.v;
@@ -354,7 +374,6 @@ export default function PixiApp() {
     const s = sampleScene();
     srcRef.current = { el: s, w: s.width, h: s.height };
     r.setSource(s, s.width, s.height);
-    r.warmUpLater();
     // Swap the drawn placeholder for a real photo once it loads, unless the camera has taken over by then.
     let gone = false;
     let shown: HTMLCanvasElement = s; // the placeholder currently on screen; a live camera replaces it
@@ -366,71 +385,60 @@ export default function PixiApp() {
     });
     showSample();
     const offSample = onSample((i) => showSample(i));
-    r.onRestored = () => { r.warmUpLater(); };
-    // Adaptive quality: trade resolution, not frame rate, to fit inside whatever this display's actual
-    // frame budget is. Phones run 60/90/120/144Hz screens, and rAF already fires at the real refresh
-    // rate — but the old thresholds here were hardcoded for a 16.7ms (60Hz) budget, so on a faster
-    // screen the loop could judder instead of smoothly tracking it. Instead, estimate the true budget
-    // from the shortest recent frame-to-frame gap (a dropped frame only ever makes a gap longer, a
-    // multiple of the real interval, never shorter), and scale the slow/fast cutoffs off that.
-    let raf = 0, side = profileRef.current.maxSide, slow = 0, fast = 0, floorSlow = 0, lastDraw = 0, capped = false;
+    // The picture's size follows what the phone can do (see pace.ts); its smoothness does not.
+    const start = profileRef.current;
+    const pace = new Pacer(start.maxSide, start.minSide);
+    let raf = 0, lastDraw = 0, skipped = 0, behind = false, told = false;
     const t0 = performance.now();
-    let lastT = 0;
-    const INTERVAL_WINDOW = 30;
-    const intervals: number[] = [];
-    let budgetMs = 1000 / 60; // default assumption until real frame timing has been observed
     // A phone screen refreshes two to four times for every camera frame. Count the camera's own frames,
     // so the same picture is not filtered again and again, which only heats the phone.
     let camFrames = 0, camAt = 0, hooked: HTMLVideoElement | null = null;
+    let room = 1000 / 30; // the time between two camera frames, measured as they arrive
     let drawnFrames = -1, drawnOpts: unknown = null, drawnSide = 0;
     const watch = (v: HTMLVideoElement) => {
       if (hooked === v || typeof v.requestVideoFrameCallback !== "function") return;
       hooked = v;
-      const tick = () => { camFrames++; camAt = performance.now(); if (!gone && hooked === v) v.requestVideoFrameCallback(tick); };
+      const tick = () => {
+        const now = performance.now(), gap = now - camAt;
+        if (gap > 8 && gap < 120) room += (gap - room) * 0.08;
+        camFrames++; camAt = now;
+        if (!gone && hooked === v) v.requestVideoFrameCallback(tick);
+      };
       v.requestVideoFrameCallback(tick);
     };
     const loop = (t: number) => {
-      if (pauseRef.current || sheetRef.current || bootRef.current === "onboard" || !(viewRef.current === "camera" || viewRef.current === "builder") || document.hidden) {
-        lastT = 0; // the gap while paused isn't a real frame interval — don't let it pollute the estimate
-        raf = requestAnimationFrame(loop); return;
-      }
-      if (lastT) {
-        const dt = t - lastT;
-        if (dt > 0 && dt < 50) { // ignore the first frame after a resume and any freak multi-second gaps
-          intervals.push(dt);
-          if (intervals.length > INTERVAL_WINDOW) intervals.shift();
-          if (intervals.length >= 6) budgetMs = Math.max(4, Math.min(...intervals));
-        }
-      }
-      // Frame-rate cap on cheaper phones: half the GPU work, and steadier than a stutter around 40.
+      raf = requestAnimationFrame(loop);
+      if (pauseRef.current || sheetRef.current || bootRef.current === "onboard" || !(viewRef.current === "camera" || viewRef.current === "builder") || document.hidden) return;
       const pr = profileRef.current;
-      const cap = pr.fps || (capped ? 30 : 0);
-      if (cap && lastDraw && t - lastDraw < 1000 / cap - 3) { raf = requestAnimationFrame(loop); return; }
-      lastT = t;
+      pace.limits(pr.maxSide, pr.minSide);
+      const cap = pr.fps || (pace.struggling ? 30 : 0);
+      if (cap && lastDraw && t - lastDraw < 1000 / cap - 3) return;
       const v = cam.videoRef.current, src = srcRef.current, ov = overrideRef.current;
       if (v) watch(v);
-      // Skip only while frames are really being reported; otherwise draw every time as before.
-      const counted = !!v && !ov && !videoSideRef.current && performance.now() - camAt < 250;
-      if (counted && camFrames === drawnFrames && optsRef.current === drawnOpts && side === drawnSide) { raf = requestAnimationFrame(loop); return; }
+      // Skip only while frames are really being reported; a still picture moves only its grain, so 30 a second is plenty.
+      const counted = !!v && !ov && performance.now() - camAt < 250;
+      const side = videoSideRef.current || pace.side;
+      if (counted ? camFrames === drawnFrames && optsRef.current === drawnOpts && side === drawnSide : lastDraw && t - lastDraw < 30) return;
+      // The graphics chip is still on the last frame. Handing it another would only build a queue, which
+      // is felt as the picture trailing behind the hand, so this one is let go.
+      if (r.gpuBusy()) { behind = true; if (++skipped < 4) return; }
+      skipped = 0;
       drawnFrames = camFrames; drawnOpts = optsRef.current; drawnSide = side;
       lastDraw = t;
+      const a = performance.now();
       if (ov) r.setSource(ov.el, ov.w, ov.h);
       else if (v && v.readyState >= 2 && v.videoWidth) r.setSource(v, v.videoWidth, v.videoHeight);
       else if (src) r.setSource(src.el, src.w, src.h);
-      const a = performance.now();
-      r.render({ ...optsRef.current, maxSide: videoSideRef.current || side }, (t - t0) / 1000);
+      if (!r.renderLive({ ...optsRef.current, maxSide: side }, (t - t0) / 1000)) { drawnFrames = -1; return; }
+      r.mark();
       const cost = performance.now() - a;
       perfFrame(cost);
-      const slowAt = budgetMs * 0.8, fastAt = budgetMs * 0.35;
-      const MAX = pr.maxSide, MIN = pr.minSide;
-      if (side > MAX) side = MAX;
-      if (cost > slowAt) {
-        fast = 0;
-        if (++slow > 8 && side > MIN) { side = Math.max(MIN, Math.round(side * 0.82)); slow = 0; }
-        // Still too slow at the smallest size: cap to 30 fps, and remember this phone for next launch.
-        if (side <= MIN * 1.05 && ++floorSlow > 60 && !cap) { capped = true; rememberLow(); }
-      } else if (cost < fastAt) { slow = 0; floorSlow = 0; if (++fast > 90 && side < MAX) { side = Math.min(MAX, Math.round(side * 1.12)); fast = 0; } }
-      raf = requestAnimationFrame(loop);
+      if (!videoSideRef.current) {
+        pace.note(cost, behind, Math.max(16, room), t);
+        // Still too slow at the smallest size: hold 30 fps, and remember this phone for next launch.
+        if (pace.struggling && !told) { told = true; rememberLow(); }
+      }
+      behind = false;
     };
     raf = requestAnimationFrame(loop);
     return () => { gone = true; offSample(); cancelAnimationFrame(raf); };
@@ -484,25 +492,19 @@ export default function PixiApp() {
     return () => clearInterval(id);
   }, [recording]);
 
-  // Android back button: close sheets, then return to Camera, then leave the app.
-  const backRef = useRef<() => void>(() => {});
-  useLayoutEffect(() => { backRef.current = () => {
-    if (vproSheet) setVproSheet(false);
-    else if (boothShots) boothKeepRef.current();
-    else if (editFor) setEditFor(null);
-    else if (restyleFor) setRestyleFor(null);
-    else if (proSheet) setProSheet(false);
-    else if (shelf) setShelf(false);
-    else if (tricks) setTricks(false);
-    else if (view !== "home") { if (view === "builder") dr.open(null); setView("home"); }
-    else void import("@capacitor/app").then(({ App }) => App.minimizeApp());
-  }; });
+  useEffect(() => { const off = [watchRinger(), watchCrashes()]; warmSounds(); return () => off.forEach((f) => f()); }, []);
+  useEffect(() => { quietWhileRecording(recording); }, [recording]);
+  // On iPhone the microphone and "play under the ring switch" can't be had at once.
+  useEffect(() => { setAudioKind(mode === "video"); }, [mode]);
+
+  // Build the looks nearest to this one, and the hand-picked ones, before they are asked for.
   useEffect(() => {
-    let sub: { remove: () => Promise<void> } | undefined;
-    if (!isNative()) return;
-    void import("@capacitor/app").then(({ App }) => App.addListener("backButton", () => backRef.current())).then((h) => { sub = h; });
-    return () => { void sub?.remove(); };
-  }, []);
+    const r = rendererRef.current;
+    if (!r || boot !== "ready" || view !== "camera") return;
+    const at = carouselItems.findIndex((c) => c.preset.id === camId);
+    const near = at < 0 ? [] : [1, -1, 2, -2, 3, -3].map((d) => carouselItems[at + d]).filter(Boolean);
+    r.prepareSoon([...near, ...best].map((c) => ({ preset: withEffects(withFilm(c.preset, film), { effects, stamp }), lens: lensById(lens).layers, lcd })));
+  }, [boot, view, camId, carouselItems, best, film, effects, stamp, lens, lcd]);
 
   const finishSplash = useCallback(() => {
     let done = false;
@@ -577,19 +579,23 @@ export default function PixiApp() {
   };
 
   /** Deleting puts a shot in the bin for thirty days, so one mis-tap is not final. */
-  const deleteShot = async (s: Shot) => {
-    URL.revokeObjectURL(s.url);
-    setShots((x) => x.filter((y) => y.id !== s.id));
-    await rollDelete(s.id);
+  const deleteShots = async (list: Shot[]) => {
+    if (!list.length) return;
+    removedFeel();
+    const ids = new Set(list.map((s) => s.id));
+    setShots((x) => x.filter((y) => !ids.has(y.id)));
+    for (const s of list) { URL.revokeObjectURL(s.url); await rollDelete(s.id); }
     setTrash(await trashAll());
+    say(list.length === 1 ? "Moved to Recently deleted" : `${list.length} shots moved to Recently deleted`,
+      { label: "Undo", run: () => { void (async () => { for (const s of list) await restoreShot(s.id, true); say(list.length === 1 ? "Back in your roll" : `${list.length} shots back in your roll`); })(); } });
   };
 
-  const restoreShot = async (id: string) => {
+  const restoreShot = async (id: string, quiet = false) => {
     const back = await trashRestore(id);
     setTrash(await trashAll());
     if (!back) return;
     setShots((x) => [{ ...back, url: URL.createObjectURL(back.thumb ?? back.blob) }, ...x].sort((a, b) => b.created - a.created));
-    say("Back in your roll");
+    if (!quiet) { savedFeel(); say("Back in your roll"); }
   };
 
   const likeShot = (s: Shot) => {
@@ -599,9 +605,10 @@ export default function PixiApp() {
   };
 
   /** Photos already on the phone. Pixi lays them out; it does not need to have taken them. */
-  const importPhotos = async (files: FileList | null) => {
+  const importPhotos = async (files: FileList | null): Promise<Shot[]> => {
     const list = Array.from(files ?? []).slice(0, 200);
-    if (!list.length) return;
+    const added: Shot[] = [];
+    if (!list.length) return added;
     say(list.length === 1 ? "Adding…" : `Adding ${list.length} files…`);
     let ok = 0;
     let videos = 0;
@@ -610,16 +617,22 @@ export default function PixiApp() {
       const m = await acceptMedia(f);
       if (!m) continue;
       try {
-        await addShot(m.blob, m.kind, m.ext, { develop: false, autoSave: false, quiet: true });
+        added.push(await addShot(m.blob, m.kind, m.ext, { develop: false, autoSave: false, quiet: true }));
         ok++;
         if (m.kind === "video") videos++;
       } catch { /* skip anything the phone will not decode */ }
     }
     const skipped = list.length - ok;
-    if (!ok) { say("Pixi can't open those. It takes JPEG, PNG and WebP photos, and MP4 or WebM video."); return; }
+    if (!ok) { say("Pixi can't open those. It takes JPEG, PNG and WebP photos, and MP4 or WebM video."); return added; }
     const what = videos === ok ? (ok === 1 ? "video" : "videos") : videos ? "photos and videos" : ok === 1 ? "photo" : "photos";
     // Saying how many were refused is the difference between a quiet loss and a known one.
     say(`${ok} ${what} added${skipped ? `, ${skipped} Pixi couldn't open` : ""}`);
+    return added;
+  };
+  /** Picking a photo to edit means wanting to edit it, so the editor opens on it. */
+  const importToEdit = async (files: FileList | null) => {
+    const photo = (await importPhotos(files)).find((s) => s.kind === "photo");
+    if (photo) setEditFor(photo);
   };
 
   // Load saved shots on launch so nothing is lost when the app is closed. Also used after a restore.
@@ -687,11 +700,19 @@ export default function PixiApp() {
   const facingNext = useRef<"user" | "environment" | null>(null);
   useEffect(() => {
     const want = facingNext.current;
+    if (camWanted) cam.keep();
     if (camWanted && want) { facingNext.current = null; if (!(cam.live && cam.facing === want)) void startCamera(want); }
     else if (camWanted) { if (!cam.live && !still) void startCamera(cam.facing); }
-    else if (view === "home" && cam.live) cam.stop();
+    else if (view === "home" && cam.live) cam.rest(4000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camWanted, view]);
+
+  // Every screen shares one scroller. Each keeps its own place: looks and the roll come back where they were left, the rest open at the top.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const scrolls = useRef<Partial<Record<View, number>>>({});
+  useLayoutEffect(() => {
+    if (pageRef.current) pageRef.current.scrollTop = view === "looks" || view === "roll" ? scrolls.current[view] ?? 0 : 0;
+  }, [view]);
 
   const openMode = (m: HomeMode) => {
     if (m === "camera") { if (mode === "booth") setMode("photo"); setView("camera"); }
@@ -751,7 +772,7 @@ export default function PixiApp() {
     // goes on screen at once and the full-quality render follows behind it.
     const t0 = performance.now();
     const id = newShotId();
-    shutterFeel();
+    shutterFeel(voiceFor(camDef.body));
     setSnap((n) => n + 1);
     const quick = quickFrame(canvasRef.current);
     if (quick && settings.develop && !settings.filmRoll) { setDevDone(null); setDev({ id, url: quick }); }
@@ -779,10 +800,17 @@ export default function PixiApp() {
     if (shootingRef.current) return;
     shootingRef.current = true;
     try { await shoot(); }
-    catch { setDev(null); say("That shot didn't come out. Try again, or close Pixi and open it if it keeps happening."); }
+    catch { setDev(null); nopeFeel(); say("That shot didn't come out. Try again, or close Pixi and open it if it keeps happening."); }
     finally { shootingRef.current = false; }
   };
+  const startingVideo = useRef(false);
   const startVideo = async () => {
+    if (startingVideo.current) return;
+    startingVideo.current = true;
+    try { await beginVideo(); } catch { videoSideRef.current = 0; nopeFeel(); say("This phone couldn't start recording. Try again, or close other apps first."); }
+    finally { startingVideo.current = false; }
+  };
+  const beginVideo = async () => {
     if (flashOn && cam.torchOk) await cam.setTorch(true);
     videoSideRef.current = mode === "video" ? RES_SIDE[vpro.res] : 0;
     const out = canvasRef.current!.captureStream(mode === "video" ? vpro.fps : 30);
@@ -793,6 +821,7 @@ export default function PixiApp() {
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => { videoSideRef.current = 0; addShot(new Blob(chunks, { type: rec.mimeType || "video/webm" }), "video", ext).catch(shotFailed); };
+    await recordOnFeel();
     rec.start(250);
     recRef.current = { rec, mic };
     setElapsed(0); setRecording(true);
@@ -807,7 +836,8 @@ export default function PixiApp() {
 
   const stopVideo = async () => {
     if (recRef.current?.rec.state !== "inactive") recRef.current?.rec.stop();
-    setRecording(false);
+    quietWhileRecording(false);
+    setRecording(false); recordOffFeel();
     if (cam.torchOn) await cam.setTorch(false);
   };
 
@@ -827,12 +857,13 @@ export default function PixiApp() {
     grab();
     const timer = setInterval(() => { if (frames.length >= MAX_TL_FRAMES) { void stopTimelapse(); } else grab(); }, tlInterval * 1000);
     tlRef.current = { timer, frames, w: c.width, h: c.height };
+    void recordOnFeel();
     setTlCount(1); setElapsed(0); setRecording(true);
   };
   const stopTimelapse = async () => {
     const t = tlRef.current;
     if (!t) return;
-    clearInterval(t.timer); tlRef.current = null; setRecording(false);
+    clearInterval(t.timer); tlRef.current = null; quietWhileRecording(false); setRecording(false); recordOffFeel();
     if (cam.torchOn) await cam.setTorch(false);
     setBusy("Encoding timelapse…");
     pauseRef.current = true;
@@ -842,12 +873,35 @@ export default function PixiApp() {
     } finally { pauseRef.current = false; setBusy(""); }
   };
 
+  // Android back button: close sheets, then return to Camera, then leave the app.
+  const backRef = useRef<() => void>(() => {});
+  useLayoutEffect(() => { backRef.current = () => {
+    if (recording) void (mode === "timelapse" ? stopTimelapse() : stopVideo());
+    else if (countdown > 0) cancelRef.current = true;
+    else if (vproSheet) setVproSheet(false);
+    else if (quick) setQuick(false);
+    else if (boothShots) boothKeepRef.current();
+    else if (editFor) setEditFor(null);
+    else if (restyleFor) setRestyleFor(null);
+    else if (proSheet) setProSheet(false);
+    else if (shelf) setShelf(false);
+    else if (tricks) setTricks(false);
+    else if (view === "settings") setView(beforeSettings.current);
+    else if (view === "builder") { dr.open(null); setView("looks"); }
+    else if (view === "learn" || view === "profile" || view === "share") setView("looks");
+    else if (view !== "home") setView("home");
+    else void import("@capacitor/app").then(({ App }) => App.minimizeApp());
+  }; });
+  useBackButton(() => backRef.current());
+
   const runCountdown = async (n: number) => {
     cancelRef.current = false;
     for (let i = n; i > 0; i--) {
       setCountdown(i);
-      await sleep(1000);
-      if (cancelRef.current) { setCountdown(0); return false; }
+      countFeel(i);
+      // Looked at often, so pressing the shutter again stops the count at once rather than on the next second.
+      for (let k = 0; k < 20 && !cancelRef.current; k++) await sleep(50);
+      if (cancelRef.current) { setCountdown(0); modeFeel(); return false; }
     }
     setCountdown(0);
     return true;
@@ -866,10 +920,11 @@ export default function PixiApp() {
         frames.push(await boothFrame());
         await sleep(260);
       }
-      setBoothShots(frames); handed = true;
+      setBoothShots(frames); handed = true; printFeel();
     } finally { if (!handed) frames.forEach((f) => f.close()); setBoothStep(0); }
   };
   const boothFrame = async () => {
+    shutterFeel(voiceFor(camDef.body));
     setSnap((n2) => n2 + 1);
     setFlash(true); await sleep(120); setFlash(false);
     return createImageBitmap(canvasRef.current!);
@@ -896,7 +951,7 @@ export default function PixiApp() {
       const c = document.createElement("canvas");
       renderLayout(c, { template: tpl, scale: tpl.exportScale ?? 2, pair: settings.stripPair, photos: boothShots.map((f) => ({ src: f, w: f.width, h: f.height })) });
       await addShot(await layoutToBlob(c, mimeOf(settings), settings.quality), "photo", extOf(settings), { develop: false });
-      endBooth();
+      savedFeel(); endBooth();
     } catch { say("Pixi couldn't make that strip. Try again."); } finally { setBoothBusy(false); }
   };
   useLayoutEffect(() => { boothKeepRef.current = () => { void keepBoothStrip(); }; });
@@ -915,6 +970,7 @@ export default function PixiApp() {
       const clip = await encodeTimelapse(seq, w, h, 5);
       if (!clip) { say("This phone can't record a clip inside Pixi. Keep the strip instead."); return; }
       await addShot(clip.blob, "video", clip.ext, { develop: false });
+      savedFeel();
       void notifyIfAway("Your booth clip is ready", "It's in your Pixi roll.");
       endBooth();
     } catch { say("The clip didn't finish. Try again."); } finally { setBoothBusy(false); }
@@ -926,7 +982,7 @@ export default function PixiApp() {
     if (recording) { return mode === "timelapse" ? stopTimelapse() : stopVideo(); }
     if (mode === "booth") return runBooth();
     if (timerSec > 0 && !(await runCountdown(timerSec))) return;
-    if (mode === "video") { tap(12); return startVideo(); }
+    if (mode === "video") return startVideo();
     if (mode === "timelapse") return startTimelapse();
     return takePhoto();
   };
@@ -953,7 +1009,7 @@ export default function PixiApp() {
 
   const saveShot = async (s: Shot) => {
     const r = await saveToGallery(s.blob, `pixi-${s.created}.${s.ext}`, s.kind);
-    if (r.ok) { say(saveMessage(r)); await markExported(s.id); setShots((x) => x.map((y) => (y.id === s.id ? { ...y, exported: true } : y))); }
+    if (r.ok) { savedFeel(); say(saveMessage(r)); await markExported(s.id); setShots((x) => x.map((y) => (y.id === s.id ? { ...y, exported: true } : y))); }
     else say(r.reason, { label: "Share", run: () => void share(s) });
   };
 
@@ -961,6 +1017,7 @@ export default function PixiApp() {
   const exportPages = async (blobs: Blob[], extension: string) => {
     const kind = /^(mp4|webm)$/.test(extension) ? "video" : "photo";
     for (const b of blobs) await addShot(b, kind, extension, { develop: false, quiet: blobs.length > 1 });
+    savedFeel();
     if (blobs.length > 1) say(`${blobs.length} pages in your roll`);
     void notifyIfAway("Saved in Pixi", blobs.length > 1 ? `${blobs.length} pages are in your roll.` : "Your page is in your roll.");
     setView("roll");
@@ -992,17 +1049,34 @@ export default function PixiApp() {
       if (total > 1) setBusy(`Saving ${done} of ${total}…`);
     });
     setBusy("");
-    if (r.ok) { say(saveMessage(r)); void notifyIfAway("Saved to your phone", `${blobs.length} ${blobs.length === 1 ? "file is" : "files are"} in your gallery.`); }
+    if (r.ok) { savedFeel(); say(saveMessage(r)); void notifyIfAway("Saved to your phone", `${blobs.length} ${blobs.length === 1 ? "file is" : "files are"} in your gallery.`); }
     else if (!wasCancelled(r)) say(r.reason, { label: "Share", run: () => { void sharePages(blobs, extension); } });
   };
 
-  // Pinch to zoom, tap to focus.
+  /** A look picked by hand: load it, say its name once over the picture, and retire the hint. */
+  const [named, setNamed] = useState(0);
+  const [hint, setHint] = useState(false);
+  const pickLook = useCallback((id: string) => {
+    setCamId(id); setNamed((n) => n + 1); setHint(false);
+    try { localStorage.setItem("pixi:hint-swipe", "1"); } catch { /* private mode */ }
+  }, []);
+  useEffect(() => {
+    if (!cam.live || view !== "camera") return;
+    try { if (localStorage.getItem("pixi:hint-swipe")) return; } catch { return; }
+    const t = setTimeout(() => setHint(true), 1400);
+    return () => clearTimeout(t);
+  }, [cam.live, view]);
+
+  // On the picture: swipe for the next look, pinch to zoom, tap to focus.
+  const gesture = useRef({ x: 0, y: 0, used: false });
   const onPointerDown = (e: React.PointerEvent) => {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) gesture.current = { x: e.clientX, y: e.clientY, used: false };
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       pinch.current = { d0: Math.hypot(a.x - b.x, a.y - b.y), z0: zoom };
+      gesture.current.used = true;
     }
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -1010,15 +1084,23 @@ export default function PixiApp() {
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 2 && pinch.current) {
       const [a, b] = [...pointers.current.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      setZoom(Math.min(6, Math.max(1, pinch.current.z0 * (d / pinch.current.d0))));
+      const z = Math.min(6, Math.max(1, pinch.current.z0 * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.d0)));
+      if (Math.floor(z * 2) !== Math.floor(zoom * 2)) detent();
+      setZoom(z);
+      return;
     }
+    const g = gesture.current, dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (g.used || Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    g.used = true; // one look per swipe
+    if (view !== "camera" || busyCam) return;
+    const at = carouselItems.findIndex((c) => c.preset.id === camId), next = carouselItems[at + (dx < 0 ? 1 : -1)];
+    if (next) { detent(); pickLook(next.preset.id); }
   };
   const onPointerUp = (e: React.PointerEvent) => {
-    const wasSingle = pointers.current.size === 1 && !pinch.current;
+    const wasTap = pointers.current.size === 1 && !gesture.current.used && Math.hypot(e.clientX - gesture.current.x, e.clientY - gesture.current.y) < 12;
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
-    if (wasSingle) {
+    if (wasTap && e.type === "pointerup") {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       if (mode === "portrait") setFocus([x, 1 - y]);
@@ -1095,13 +1177,11 @@ export default function PixiApp() {
 
   const cycle = <T,>(list: T[], cur: T, set: (v: T) => void) => set(list[(list.indexOf(cur) + 1) % list.length]);
   // "Best" is the hand-picked dozen (src/presets/rank.ts); it leads the shelf and has its own filter.
-  const best = FEATURED.map((id) => allCams.find((c) => c.preset.id === id)).filter((c): c is (typeof allCams)[number] => !!c);
-  const rows = [
+  const rows = !shelf ? [] : [
     ...(brand === "All" || brand === "Best" ? [{ row: "Best", items: best }] : []),
     ...(brand === "Best" ? [] : (["My Looks", ...GROUPS] as string[])
       .map((row) => ({ row, items: allCams.filter((c) => (c.row === "Mine" ? "My Looks" : c.group) === row && (brand === "All" || c.brand === brand || c.group === brand || (brand === "My Looks" && c.row === "Mine"))) }))),
   ].filter((r) => r.items.length);
-  const carouselItems = useMemo(() => (["Mine", "Digicam", "Special"] as const).flatMap((r) => allCams.filter((c) => c.row === r)), [allCams]);
   const mmss = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
   const isVideoMode = mode === "video" || mode === "timelapse";
   const last = shots[0];
@@ -1115,7 +1195,6 @@ export default function PixiApp() {
   const readoutLabel = recording ? (mode === "timelapse" ? `Recording, ${tlCount} frames` : `Recording, ${mmss}`)
     : boothStep ? `Booth, shot ${boothStep} of 4`
       : settings.filmRoll ? `Film roll, frame ${activeRoll?.n ?? 0} of ${ROLL_SIZE}` : undefined;
-  const busyCam = recording || !!busy || boothStep > 0;
   const modeHint = mode === "portrait" || mode === "night" || mode === "timelapse" || mode === "booth" || mode === "pro" || (mode === "video" && !recording);
 
   return (
@@ -1153,6 +1232,17 @@ export default function PixiApp() {
             {ring && <div key={ring.k} className="pointer-events-none absolute h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-[var(--accent)] motion-safe:animate-ping" style={{ left: `${ring.x}%`, top: `${ring.y}%` }} />}
             {snap > 0 && <motion.div key={snap} className="pointer-events-none absolute inset-0 bg-white" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 0.32, ease: "easeOut" }} />}
             {flash && <div className="pointer-events-none absolute inset-0 bg-white" />}
+            {named > 0 && view === "camera" && !busyCam && (
+              <span key={named} aria-hidden className="pixi-name pointer-events-none absolute inset-x-0 bottom-5 text-center text-[1.125rem] font-semibold tracking-[-0.01em] text-white [text-shadow:0_1px_10px_rgba(0,0,0,.65)]">{camDef.preset.name}</span>
+            )}
+            <AnimatePresence>
+              {hint && view === "camera" && cam.live && !busyCam && !tricks && (
+                <motion.span key="hint" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade}
+                  className={`pointer-events-none absolute inset-x-0 bottom-5 mx-auto flex w-fit items-center gap-2 px-4 py-2 text-[0.8125rem] font-medium ${pill}`}>
+                  <I n="chevL" className="h-3.5 w-3.5 text-[var(--accent)]" w={2.4} />Swipe for the next look<I n="chevR" className="h-3.5 w-3.5 text-[var(--accent)]" w={2.4} />
+                </motion.span>
+              )}
+            </AnimatePresence>
 
             <AnimatePresence>
               {countdown > 0 && (
@@ -1160,6 +1250,7 @@ export default function PixiApp() {
                   className="pointer-events-none absolute inset-0 flex items-center justify-center text-[88px] font-extralight tabular-nums text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.6)]">{countdown}</motion.div>
               )}
             </AnimatePresence>
+            {countdown > 0 && <span className={`pointer-events-none absolute inset-x-0 bottom-5 mx-auto w-fit px-3.5 py-1.5 text-[0.75rem] font-medium ${pill}`}>Press the shutter to cancel</span>}
 
             <AnimatePresence>
               {busy && (
@@ -1189,13 +1280,16 @@ export default function PixiApp() {
               </button>
             )}
 
-            {!cam.live && !still && !(error || cam.error) && boot === "ready" && (
-              <motion.button whileTap={press} transition={snappy} onClick={() => { void startCamera(cam.facing); }}
-                className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/40">
-                <span className={`${knob(true)} h-14 w-14`}><I n="camera" className="h-7 w-7" /></span>
-                <span className="text-[0.8125rem] font-medium">Tap to start the camera</span>
-              </motion.button>
-            )}
+            {/* A closed lens until the camera answers, rather than someone else's photo and a button to press. */}
+            <AnimatePresence initial={false}>
+              {view === "camera" && !cam.live && !still && !(error || cam.error) && boot === "ready" && (
+                <motion.button key="lens-cover" exit={{ opacity: 0, scale: 1.06 }} transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} onClick={() => { void startCamera(cam.facing); }}
+                  aria-label="Start the camera" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0c0a09]">
+                  <LensCover />
+                  {!cam.starting && <span className="pixi-late text-[0.8125rem] font-medium text-white/80">Tap to start the camera</span>}
+                </motion.button>
+              )}
+            </AnimatePresence>
 
             {(error || cam.error) && (
               <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-[var(--hw-sheet)] p-3.5 text-center hw-edge" onPointerDown={(e) => e.stopPropagation()}>
@@ -1208,7 +1302,7 @@ export default function PixiApp() {
             )}
 
             {view === "camera" && (
-              <QuickTray open={quick} onClose={() => setQuick(false)} cams={allCams} camId={camId} onCam={setCamId} baseCam={camDef}
+              <QuickTray open={quick} onClose={() => setQuick(false)} cams={allCams} camId={camId} onCam={pickLook} baseCam={camDef}
                 filmId={filmId} onFilm={setFilmId} favs={favs} intensity={intensity} onIntensity={setIntensity}
                 onLayers={() => { setQuick(false); openBuilder(); }} onNew={() => { setQuick(false); openBuilder(); }} />
             )}
@@ -1228,7 +1322,7 @@ export default function PixiApp() {
             <span className="h-[5px] w-9 rounded-full bg-white/30" />
           </button>
 
-          <CameraCarousel items={carouselItems} value={camId} onPick={setCamId} />
+          <CameraCarousel items={carouselItems} value={camId} onPick={pickLook} />
 
           <button onClick={() => { tap(); setShelfTab("cams"); setShelf(true); }} className="mx-auto mt-1 flex max-w-[80%] flex-col items-center">
             <AnimatePresence mode="wait" initial={false}>
@@ -1278,7 +1372,7 @@ export default function PixiApp() {
                   <motion.button key="sealed" onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll. The latest shot is sealed on the film roll." className="hw-lcd flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-[#16120d] text-[0.5625rem] font-semibold uppercase hw-edge">Sealed</motion.button>
                 ) : last ? (
                   <motion.button key={last.id} layoutId={`shot-${last.id}`} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={morph}
-                    onClick={() => { tap(); setView("roll"); }} aria-label="Open your roll" className="h-[52px] w-[52px] overflow-hidden rounded-[14px] border-2 border-white/85">
+                    onClick={() => { tap(); viewShot(last.id); }} aria-label="Open your roll" className="h-[52px] w-[52px] overflow-hidden rounded-[14px] border-2 border-white/85">
                     {last.kind === "photo" ? <img src={last.url} alt="" className="h-full w-full object-cover" /> : <video src={last.url} muted className="h-full w-full object-cover" />}
                   </motion.button>
                 ) : (
@@ -1325,13 +1419,13 @@ export default function PixiApp() {
       )}
 
       {view !== "camera" && (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div ref={pageRef} onScroll={(e) => { scrolls.current[view] = e.currentTarget.scrollTop; }} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
           <ErrorBoundary onReset={() => setView("home")}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={view} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="min-h-full h-full">
+            {/* The new screen is there on the first frame and slides the last few pixels into place. Nothing waits for the old one to leave. */}
+            <motion.div key={view} initial={{ opacity: 0, x: dir * 26 }} animate={{ opacity: 1, x: 0 }} transition={arrive} className="min-h-full h-full">
               {view === "home" && (
                 <Home shots={shots} onPick={openMode} onOpenRoll={() => setView("roll")}
-                  onOpenShot={() => setView("roll")} onSettings={() => setView("settings")} onContinue={() => setView("build")} onContinueEdit={setEditFor} />
+                  onOpenShot={(s) => viewShot(s.id)} onSettings={() => setView("settings")} onContinue={() => setView("build")} onContinueEdit={setEditFor} />
               )}
               {view === "carousels" && (
                 <CarouselPicker photo={shots.find((x) => x.kind === "photo")?.blob} onBack={() => setView("home")}
@@ -1339,7 +1433,7 @@ export default function PixiApp() {
                   onScroll={() => { setBuildStart({ scroll: true }); setView("build"); }} />
               )}
               {view === "edit" && (
-                <EditPicker shots={shots} onPick={setEditFor} onImport={importPhotos} onBack={() => setView("home")} />
+                <EditPicker shots={shots} onPick={setEditFor} onImport={(f) => { void importToEdit(f); }} onBack={() => setView("home")} />
               )}
               {view === "looks" && (
                 <Gallery items={galleryItems} selectedId={camId} favs={favs} recentIds={recentIds}
@@ -1354,8 +1448,8 @@ export default function PixiApp() {
                   onCompare={setCompare} onSave={saveDraft} onDelete={deleteDraft} onShare={() => { saveDraft(false); setView("share"); }} />
               )}
               {view === "roll" && (
-                <Roll shots={shots} backedUp={isBackedUp} backupTick={backupTick} trash={trash} onShare={share} onSave={saveShot} onDelete={deleteShot}
-                  onCamera={() => setView("camera")} onImport={importPhotos}
+                <Roll shots={shots} openId={openShot} onOpened={clearOpenShot} backedUp={isBackedUp} backupTick={backupTick} trash={trash} onShare={share} onSave={saveShot} onDelete={deleteShots}
+                  onCamera={() => setView("camera")} onImport={(f) => { void importPhotos(f); }}
                   onMakeStrip={(ids) => { setStripSeed(ids); setView("build"); }}
                   onRestore={restoreShot}
                   onDrop={async (id) => { await trashDrop(id); setTrash(await trashAll()); }}
@@ -1398,7 +1492,6 @@ export default function PixiApp() {
                   startCamera={() => startCamera(cam.facing)} getFrame={getFrame} onImport={importLook} onImportProfile={importProfile} shots={shots} onReceiveFile={receiveFile} onClose={() => setView("looks")} />
               )}
             </motion.div>
-          </AnimatePresence>
           </ErrorBoundary>
         </div>
       )}
@@ -1424,7 +1517,7 @@ export default function PixiApp() {
           onChange={(v) => { if (v === "looks" && view === "builder") return; setView(v); }} />
       )}
 
-      <Sheet open={shelf} onClose={() => setShelf(false)} title="Camera shelf" steady resetKey={shelfTab}>
+      <Sheet open={shelf} onClose={() => setShelf(false)} title="Camera shelf" steady resetKey={shelfTab}>{/* Built only while it is open; the camera screen shouldn't pay for 150 icons nobody is looking at. */ shelf && <>
         <div className="sticky top-0 z-10 bg-[var(--hw-sheet)] px-4 pb-4"><div className="flex rounded-xl bg-white/[0.07] p-[3px]">
           {([["cams", "Cameras"], ["lens", "Lens"], ["film", "Film"], ["style", "Style"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => { tap(); setShelfTab(k); }} className="relative flex-1 rounded-[9px] py-1.5 text-[0.8125rem] font-medium">
@@ -1464,7 +1557,7 @@ export default function PixiApp() {
                 <h3 className="px-4 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-white/55">{row}</h3>
                 <div className="grid grid-cols-3 gap-2.5 px-4">
                   {items.map((c) => (
-                    <button key={c.preset.id} onClick={() => { tap(); setCamId(c.preset.id); setShelf(false); }} className="text-center" title={c.preset.blurb}>
+                    <button key={c.preset.id} onClick={() => { tap(); pickLook(c.preset.id); setShelf(false); }} className="text-center" title={c.preset.blurb}>
                       <div className={`rounded-2xl bg-white/[0.05] p-2 transition-shadow ${c.preset.id === camId ? "shadow-[inset_0_0_0_1.5px_var(--accent)]" : "hair"}`}>
                         <div className="h-[52px]"><CameraIcon body={c.body} color={c.color} /></div>
                       </div>
@@ -1546,7 +1639,7 @@ export default function PixiApp() {
             </div>
           </div>
         )}
-      </Sheet>
+      </>}</Sheet>
 
       <Sheet open={vproSheet} onClose={() => setVproSheet(false)} title="Video pro">
         <VideoProSheet p={vpro} set={setVpro} caps={cam.proCaps} onAspect={setAspectId} bars={effects.has("scope239")} onBars={(on) => setEffects((prev) => { const n = new Set(prev); if (on) n.add("scope239"); else n.delete("scope239"); return n; })} />

@@ -39,6 +39,8 @@ export function useCamera() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [live, setLive] = useState(false);
+  /** The camera has been asked for and hasn't answered yet. */
+  const [starting, setStarting] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [error, setError] = useState("");
   const [lenses, setLenses] = useState<Lens[]>([]);
@@ -58,13 +60,24 @@ export function useCamera() {
   const genRef = useRef(0);
   const recoverRef = useRef(0);
 
+  const restRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stop = useCallback(() => {
+    if (restRef.current) { clearTimeout(restRef.current); restRef.current = null; }
+    genRef.current++; // a start still on its way is dropped when it arrives
+    setStarting(false);
     wantRef.current = { ...wantRef.current, on: false };
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setLive(false); setTorchOn(false); setTorchOk(false);
   }, []);
+
+  /** Turns the camera off in a moment rather than now, so a quick look at another screen doesn't mean waiting for it again. */
+  const rest = useCallback((ms: number) => {
+    if (restRef.current) clearTimeout(restRef.current);
+    restRef.current = setTimeout(stop, ms);
+  }, [stop]);
+  const keep = useCallback(() => { if (restRef.current) { clearTimeout(restRef.current); restRef.current = null; } }, []);
 
   // Named function expression (not an arrow) so the retry branch below can call `doStart` recursively
   // without referencing the `start` binding before useCallback has finished assigning it.
@@ -73,7 +86,9 @@ export function useCamera() {
       setError("The camera only works on a secure page. Open Pixi from its https:// link, then try again.");
       return false;
     }
+    if (restRef.current) { clearTimeout(restRef.current); restRef.current = null; }
     const gen = retried ? genRef.current : ++genRef.current;
+    setStarting(true);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     // Prefer a device id we already know for this facing over the bare facingMode hint: some Android
     // WebViews treat facingMode as advisory and silently hand back whatever camera is already open,
@@ -103,7 +118,7 @@ export function useCamera() {
         // specific device instead of trusting the facingMode hint alone.
         let devs: MediaDeviceInfo[] = [];
         try { devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); } catch { /* ignore */ }
-        if (gen !== genRef.current) { stream.getTracks().forEach((t) => t.stop()); return false; }
+        if (gen !== genRef.current) { stream.getTracks().forEach((t) => t.stop()); if (v.srcObject === stream) v.srcObject = null; return false; }
         for (const d of devs) {
           if (!d.label) continue;
           if (/front|user|face/i.test(d.label)) knownRef.current.user ??= d.deviceId;
@@ -137,7 +152,7 @@ export function useCamera() {
           recoverRef.current++;
           setTimeout(() => { if (!document.hidden && genRef.current === gen && wantRef.current.on) void doStart(wantRef.current.facing, wantRef.current.lens); }, 700);
         });
-        setFacing(resolvedFacing); setLive(true); setError("");
+        setFacing(resolvedFacing); setLive(true); setStarting(false); setError("");
         const back = resolvedFacing === "environment" ? devs.filter((d) => !/front|user|face/i.test(d.label)) : [];
         setLenses(back.length > 1 ? back.map((d, i) => ({ id: d.deviceId, label: lensLabel(d.label, i) })) : []);
         if (resolvedFacing === "environment") setBackCount(back.length);
@@ -145,6 +160,8 @@ export function useCamera() {
         return true;
       } catch (e) { last = e; if ((e as { name?: string }).name === "NotAllowedError") break; }
     }
+    if (gen !== genRef.current) return false;
+    setStarting(false);
     setError(cameraError(last));
     return false;
   }, []);
@@ -198,5 +215,5 @@ export function useCamera() {
 
   useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()); }, []);
 
-  return { videoRef, streamRef, live, facing, error, setError, lenses, backCount, lensId, torchOk, torchOn, proCaps, applyPro, start, stop, flip, useLens, setTorch };
+  return { videoRef, streamRef, live, starting, rest, keep, facing, error, setError, lenses, backCount, lensId, torchOk, torchOn, proCaps, applyPro, start, stop, flip, useLens, setTorch };
 }

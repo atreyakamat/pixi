@@ -1,4 +1,5 @@
 import PixiApp from "@/shell/PixiApp";
+import { AppBoundary } from "@/ui/ErrorBoundary";
 import { Landing } from "@/landing/Landing";
 
 /**
@@ -7,5 +8,5 @@ import { Landing } from "@/landing/Landing";
  * The choice is made at build time, so each build ships only the door it uses.
  */
 export default function Root() {
-  return process.env.PIXI_TARGET === "app" ? <PixiApp /> : <Landing />;
+  return process.env.PIXI_TARGET === "app" ? <AppBoundary><PixiApp /></AppBoundary> : <Landing />;
 }

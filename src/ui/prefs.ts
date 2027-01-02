@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { setFeel } from "./feel";
+import { setFeel, type SoundMode } from "./feel";
 import type { PerfMode } from "./tier";
 
 export interface Settings {
@@ -14,8 +14,8 @@ export interface Settings {
   stripPair: boolean;
   /** Cap on how many shots Pixi keeps on the phone. Oldest go first. */
   rollLimit: number;
-  /** A vintage film-camera shutter sound. */
-  sound: boolean;
+  /** all: the shutter and the small sounds of the controls. shutter: only the shutter and countdown. */
+  sounds: SoundMode;
   /** Show the look builder and its tools. Off keeps Pixi to shoot, develop, make. */
   advanced: boolean;
   /** Put the profile's @handle on what Build makes. */
@@ -32,14 +32,14 @@ export interface Settings {
   perf: PerfMode;
 }
 
-export const DEFAULTS: Settings = { saveMode: "auto", format: "jpeg", quality: 0.92, haptics: true, develop: true, stripPair: false, rollLimit: 500, sound: true, advanced: false, meter: false, level: false, sign: false, keepOriginals: true, filmRoll: false, perf: "auto" };
+export const DEFAULTS: Settings = { saveMode: "auto", format: "jpeg", quality: 0.92, haptics: true, develop: true, stripPair: false, rollLimit: 500, sounds: "all", advanced: false, meter: false, level: false, sign: false, keepOriginals: true, filmRoll: false, perf: "auto" };
 const KEY = "pixi:settings:v1";
 
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...DEFAULTS };
-    const v = JSON.parse(raw) as Partial<Settings>;
+    const v = JSON.parse(raw) as Partial<Settings> & { sound?: boolean };
     return {
       saveMode: v.saveMode === "manual" ? "manual" : "auto",
       format: v.format === "png" ? "png" : "jpeg",
@@ -48,7 +48,8 @@ export function loadSettings(): Settings {
       develop: v.develop !== false,
       stripPair: v.stripPair === true,
       rollLimit: typeof v.rollLimit === "number" && v.rollLimit >= 50 && v.rollLimit <= 5000 ? v.rollLimit : DEFAULTS.rollLimit,
-      sound: v.sound !== false,
+      // Before there was a choice this was one switch, so "off" then still means off now.
+      sounds: v.sounds === "shutter" || v.sounds === "off" || v.sounds === "all" ? v.sounds : v.sound === false ? "off" : "all",
       advanced: v.advanced === true,
       meter: v.meter === true,
       level: v.level === true,
@@ -70,7 +71,7 @@ export function useSettings() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is read after mount so hydration matches
   useEffect(() => { setSettings(loadSettings()); setReady(true); }, []);
   useEffect(() => { if (ready) persistSettings(settings); }, [settings, ready]);
-  useEffect(() => { setFeel({ haptics: settings.haptics, sound: settings.sound }); }, [settings.haptics, settings.sound]);
+  useEffect(() => { setFeel({ haptics: settings.haptics, sound: settings.sounds }); }, [settings.haptics, settings.sounds]);
   return { settings, setSettings };
 }
 

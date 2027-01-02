@@ -13,6 +13,10 @@ const TABS: [View, string, IconName][] = [
   ["build", "Build", "build"],
 ];
 
+/** Left to right, then deeper: a screen opened from another one lies to its right, and back comes from the left. */
+const ORDER: Record<View, number> = { home: 0, camera: 1, looks: 2, roll: 3, build: 4, edit: 5, carousels: 5, builder: 6, share: 6, learn: 6, profile: 6, settings: 7 };
+export const screenOrder = (v: View) => ORDER[v];
+
 /** Which tab should light up for a screen that is not itself a tab. */
 const GROUP: Record<string, View> = { builder: "looks", share: "looks", settings: "looks", profile: "looks", edit: "home", carousels: "build" };
 

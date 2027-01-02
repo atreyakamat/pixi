@@ -6,6 +6,9 @@
 import { loadSettings } from "./prefs";
 import { storageEstimate } from "./backup";
 import { collectCameraInfo } from "./cameraDiag";
+import { crashes } from "./crashLog";
+import { appVersion } from "./version";
+import { report as perf } from "./perf";
 
 export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_PIXI_SUPPORT_EMAIL ?? "";
 
@@ -31,13 +34,13 @@ export async function buildReport(what: string, withCamera: boolean): Promise<st
     "",
     `What happened: ${what.trim() || "(not described)"}`,
     "",
-    `App: ${process.env.NEXT_PUBLIC_PIXI_TARGET ?? "web"}`,
+    `App: ${process.env.NEXT_PUBLIC_PIXI_TARGET ?? "web"} ${await appVersion()}`,
     `Device: ${navigator.userAgent}`,
     `Screen: ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}x`,
     `Memory: ${nav.deviceMemory ?? "?"} GB · cores ${navigator.hardwareConcurrency ?? "?"}`,
     `GPU: ${gpuInfo()}`,
     `Storage: ${est ? `${mb(est.used)} of ${mb(est.quota)}` : "unknown"}`,
-    `Settings: ${["format","saveMode","develop","filmRoll","keepOriginals","level","advanced"].filter((k) => k in s).map((k) => `${k} ${String(s[k])}`).join(", ")}`,
+    `Settings: ${["format","saveMode","develop","filmRoll","keepOriginals","level","advanced","perf","sounds","haptics"].filter((k) => k in s).map((k) => `${k} ${String(s[k])}`).join(", ")}`,
   ];
   if (withCamera) {
     try {
@@ -45,6 +48,10 @@ export async function buildReport(what: string, withCamera: boolean): Promise<st
       lines.push("", "Camera:", JSON.stringify(c, null, 1).slice(0, 4000));
     } catch { lines.push("", "Camera: could not read"); }
   }
+  const p = perf();
+  if (p.frames) lines.push(`Viewfinder: ${p.fps} fps · median ${p.medianMs} ms · 95th ${p.p95Ms} ms · ${p.jank} stutters in ${p.frames} frames`);
+  const seen = crashes();
+  if (seen.length) lines.push("", "Recent faults:", ...seen.map((c) => `${c.at} [${c.where}] ${c.what}${c.stack ? ` @ ${c.stack}` : ""}`));
   lines.push("", "(No photos or location are included.)");
   return lines.join("\n");
 }

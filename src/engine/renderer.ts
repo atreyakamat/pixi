@@ -66,7 +66,32 @@ interface Target {
 interface Prog {
   program: WebGLProgram;
   loc: Map<string, WebGLUniformLocation | null>;
+  /** False while the driver may still be compiling it. Asking it anything before then blocks the whole app. */
+  ready: boolean;
+  frag: WebGLShader;
 }
+
+/** KHR_parallel_shader_compile: lets a program be asked "are you finished?" without waiting for it. */
+const COMPLETION_STATUS_KHR = 0x91b1;
+
+/** Runs of colour-only layers (up to 5) share one pass; everything else is a pass of its own. */
+const pointwise = new Map<GpuLayerKind, boolean>();
+const isPoint = (k: GpuLayerKind) => {
+  let v = pointwise.get(k);
+  if (v === undefined) { v = isPointwise(k); pointwise.set(k, v); }
+  return v;
+};
+function groupLayers(stack: LayerSpec[], fuse: boolean): LayerSpec[][] {
+  const groups: LayerSpec[][] = [];
+  for (const layer of stack) {
+    if (layer.enabled === false) continue;
+    const last = groups[groups.length - 1];
+    if (fuse && last && last.length < 5 && isPoint(layer.kind) && isPoint(last[0].kind)) last.push(layer);
+    else groups.push([layer]);
+  }
+  return groups;
+}
+const LCD_KINDS: LayerSpec[] = [{ kind: "scanlines" }, { kind: "chromatic" }];
 
 const REF_SIDE = 1440; // grain/blur sizes are authored against a 1440px long side.
 
@@ -92,7 +117,7 @@ export class RetroRenderer {
   lite = false;
   /** Merge neighbouring colour-only layers into one shader pass. */
   fuse = true;
-  private fusedKey(kinds: GpuLayerKind[]) { return this.program(`fused:${kinds.join(",")}`, buildFusedFragment(kinds)); }
+  private parallel = false;
   /** Largest side a saved photo is rendered at. */
   captureCap = 4096;
 
@@ -117,7 +142,10 @@ export class RetroRenderer {
 
   private initResources() {
     const gl = this.gl;
+    this.parallel = !!gl.getExtension("KHR_parallel_shader_compile");
     this.progs.clear();
+    this.fence = null;
+    this.live = null;
     this.targets = [];
     this.overlayKey = "";
     this.hasSource = false;
@@ -144,61 +172,96 @@ export class RetroRenderer {
     return t;
   }
 
-  private compile(type: number, src: string, label: string): WebGLShader {
-    const gl = this.gl;
-    const s = gl.createShader(type)!;
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      throw new Error(`Shader "${label}" failed: ${gl.getShaderInfoLog(s)}`);
-    }
-    return s;
-  }
-
-  private program(key: string, frag: string): Prog {
+  /** Starts building a program and returns at once. The driver works on it in the background. */
+  private begin(key: string, frag: () => string): Prog {
     const hit = this.progs.get(key);
     if (hit) return hit;
     const gl = this.gl;
+    const shader = (type: number, src: string) => {
+      const sh = gl.createShader(type)!;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    };
     const program = gl.createProgram()!;
-    gl.attachShader(program, this.compile(gl.VERTEX_SHADER, VERT, "vertex"));
-    gl.attachShader(program, this.compile(gl.FRAGMENT_SHADER, frag, key));
+    const fs = shader(gl.FRAGMENT_SHADER, frag());
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(program, fs);
     gl.bindAttribLocation(program, 0, "a_pos");
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      throw new Error(`Program "${key}" failed to link: ${gl.getProgramInfoLog(program)}`);
-    }
-    const p = { program, loc: new Map<string, WebGLUniformLocation | null>() };
+    const p: Prog = { program, loc: new Map<string, WebGLUniformLocation | null>(), ready: false, frag: fs };
     this.progs.set(key, p);
     return p;
   }
 
-  private layerProgram(kind: GpuLayerKind): Prog {
-    return this.program(`layer:${kind}`, buildFragment(kind));
+  /** The program, finished. Waits for the driver if it has to, so call it only for something about to be drawn. */
+  private program(key: string, frag: () => string): Prog {
+    const p = this.begin(key, frag);
+    if (!p.ready) {
+      const gl = this.gl;
+      if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) {
+        this.progs.delete(key);
+        throw new Error(`Program "${key}" failed: ${gl.getShaderInfoLog(p.frag) || gl.getProgramInfoLog(p.program)}`);
+      }
+      p.ready = true;
+    }
+    return p;
   }
 
-  /** Compile every layer shader up front so errors surface immediately. */
-  warmUp() {
-    this.program("crop", CROP_FRAG);
-    this.program("composite", COMPOSITE_FRAG);
-    for (const k of Object.keys(LAYER_DEFS) as GpuLayerKind[]) this.layerProgram(k);
+  private done(p: Prog): boolean {
+    return p.ready || !this.parallel || !!this.gl.getProgramParameter(p.program, COMPLETION_STATUS_KHR);
+  }
+
+  private groupKey(g: LayerSpec[]): [string, () => string] {
+    return g.length > 1
+      ? [`fused:${g.map((l) => l.kind).join(",")}`, () => buildFusedFragment(g.map((l) => l.kind))]
+      : [`layer:${g[0].kind}`, () => buildFragment(g[0].kind)];
   }
 
   /**
-   * The same programs, built a few at a time while the app is idle. Building them all at once froze
-   * the first screen for a moment on cheaper phones. Anything needed sooner is still built on demand.
+   * Starts compiling everything a look needs and says whether it can be drawn now without a pause.
+   * Compiling on first use is what used to freeze the viewfinder when a new look was picked.
    */
-  warmUpLater() {
-    this.program("crop", CROP_FRAG);
-    this.program("composite", COMPOSITE_FRAG);
-    const rest = Object.keys(LAYER_DEFS) as GpuLayerKind[];
-    const idle = (run: () => void) => (typeof requestIdleCallback === "function" ? requestIdleCallback(run, { timeout: 500 }) : setTimeout(run, 32));
+  prepare(opts: Pick<RenderOptions, "preset" | "lens" | "mix" | "lcd">): boolean {
+    if (this.lost || this.gl.isContextLost()) return false;
+    const stacks = [[...(opts.lens ?? []), ...(opts.preset?.layers ?? []), ...(opts.lcd !== "off" ? LCD_KINDS : [])]];
+    const need: Prog[] = [this.begin("crop", () => CROP_FRAG), this.begin("composite", () => COMPOSITE_FRAG)];
+    if (opts.mix && opts.mix.t > 0.001) { stacks.push([...(opts.lens ?? []), ...opts.mix.layers]); need.push(this.begin("mix", () => MIX_FRAG)); }
+    for (const st of stacks) for (const g of groupLayers(st, this.fuse)) need.push(this.begin(...this.groupKey(g)));
+    return need.every((p) => this.done(p));
+  }
+
+  private soon: Pick<RenderOptions, "preset" | "lens" | "mix" | "lcd">[] = [];
+  private soonOn = false;
+  /** Builds the looks most likely to be picked next, one at a time while nothing else is going on. Replaces any earlier list. */
+  prepareSoon(looks: Pick<RenderOptions, "preset" | "lens" | "mix" | "lcd">[]) {
+    this.soon = [...looks];
+    // Without background compiling this would only move the freeze somewhere else.
+    if (this.soonOn || !this.parallel) return;
+    this.soonOn = true;
+    const idle = (run: () => void) => (typeof requestIdleCallback === "function" ? requestIdleCallback(run, { timeout: 1000 }) : setTimeout(run, 60));
     const next = () => {
-      const kind = rest.shift();
-      if (!kind || this.lost || this.gl.isContextLost()) return;
-      try { this.layerProgram(kind); } catch (e) { console.warn("[pixi] shader failed", e); }
+      const look = this.soon[0];
+      if (!look || this.lost) { this.soonOn = false; return; }
+      let done = true;
+      try { done = this.prepare(look); } catch { /* it will report itself when it is drawn */ }
+      if (done) this.soon.shift();
       idle(next);
     };
     idle(next);
+  }
+
+  /** Resolves once `prepare` says yes, checking between frames. Gives up waiting after `ms` and lets the draw block instead. */
+  async prepared(opts: Pick<RenderOptions, "preset" | "lens" | "mix" | "lcd">, ms = 4000): Promise<void> {
+    const t0 = performance.now();
+    while (!this.prepare(opts) && !this.lost && performance.now() - t0 < ms) await new Promise((r) => setTimeout(r, 8));
+  }
+
+  /** Compile every layer shader now and wait for each, so errors surface immediately. For tests and tools. */
+  warmUp() {
+    this.program("crop", () => CROP_FRAG);
+    this.program("composite", () => COMPOSITE_FRAG);
+    for (const k of Object.keys(LAYER_DEFS) as GpuLayerKind[]) this.program(`layer:${k}`, () => buildFragment(k));
   }
 
   private u(p: Prog, name: string) {
@@ -276,6 +339,13 @@ export class RetroRenderer {
     gl.bindTexture(gl.TEXTURE_2D, tex);
   }
 
+  private textFor: { src: unknown; n: number; text: string } = { src: null, n: 0, text: "" };
+  /** The overlays as text, for comparing. Worked out once per look rather than on every frame. */
+  private overlayText(src: unknown, list: OverlaySpec[]): string {
+    if (this.textFor.src !== src || this.textFor.n !== list.length) this.textFor = { src, n: list.length, text: JSON.stringify(list) };
+    return this.textFor.text;
+  }
+
   private packParams(layer: LayerSpec): Float32Array {
     const out = new Float32Array(16);
     LAYER_DEFS[layer.kind].params.forEach((d, i) => {
@@ -300,6 +370,47 @@ export class RetroRenderer {
   /** The last frame asked for, so a capture can put the viewfinder back the way it was. */
   private lastFrame: { opts: RenderOptions; time: number } | null = null;
 
+  /** The last look that was ready to draw, kept on screen while the next one compiles. */
+  private live: RenderOptions | null = null;
+  private waitingSince = 0;
+
+  /**
+   * For the viewfinder: draws the look if its shaders are built, and otherwise keeps showing the previous
+   * look over the moving picture until they are. Returns false when nothing could be drawn yet.
+   */
+  renderLive(opts: RenderOptions, time: number): boolean {
+    if (this.prepare(opts) || (this.waitingSince && performance.now() - this.waitingSince > 4000)) {
+      this.live = opts; this.waitingSince = 0;
+      this.render(opts, time);
+      return true;
+    }
+    if (!this.waitingSince) this.waitingSince = performance.now();
+    if (!this.live) return false;
+    const { preset, lens, mix, lcd } = this.live;
+    this.render({ ...opts, preset, lens, mix, lcd }, time);
+    return true;
+  }
+
+  private fence: { sync: WebGLSync; at: number } | null = null;
+
+  /** Drops a marker behind the work just sent, so `gpuBusy` can tell when the graphics chip has finished it. */
+  mark() {
+    const gl = this.gl;
+    if (this.fence) gl.deleteSync(this.fence.sync);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    this.fence = sync ? { sync, at: performance.now() } : null;
+  }
+
+  /** Is the graphics chip still working on the last marked frame? Never waits. */
+  gpuBusy(): boolean {
+    if (!this.fence || this.lost) return false;
+    if (this.gl.getSyncParameter(this.fence.sync, this.gl.SYNC_STATUS) !== this.gl.SIGNALED) return true;
+    this.gl.deleteSync(this.fence.sync);
+    this.fence = null;
+    return false;
+  }
+
   render(opts: RenderOptions, time: number) {
     if (this.lost || this.gl.isContextLost()) return;
     if (!this.hasSource) return;
@@ -316,7 +427,7 @@ export class RetroRenderer {
     const z = Math.max(1, opts.zoom ?? 1);
     const base: [number, number] = srcAspect > aspect ? [aspect / srcAspect, 1] : [1, srcAspect / aspect];
     const crop: [number, number] = [base[0] / z, base[1] / z];
-    const cp = this.program("crop", CROP_FRAG);
+    const cp = this.program("crop", () => CROP_FRAG);
     gl.useProgram(cp.program);
     this.bindTex(0, this.srcTex);
     gl.uniform1i(this.u(cp, "u_tex"), 0);
@@ -340,16 +451,8 @@ export class RetroRenderer {
     const run = (stack: LayerSpec[], ping: [number, number]): Target => {
       let cur = this.targets[0];
       let next = ping[0];
-      // Group runs of colour-only layers (up to 5) so each group is a single pass.
-      const groups: LayerSpec[][] = [];
-      for (const layer of stack) {
-        if (layer.enabled === false) continue;
-        const last = groups[groups.length - 1];
-        if (this.fuse && last && last.length < 5 && isPointwise(layer.kind) && isPointwise(last[0].kind)) last.push(layer);
-        else groups.push([layer]);
-      }
-      for (const g of groups) {
-        const prog = g.length > 1 ? this.fusedKey(g.map((l) => l.kind)) : this.layerProgram(g[0].kind);
+      for (const g of groupLayers(stack, this.fuse)) {
+        const prog = this.program(...this.groupKey(g));
         gl.useProgram(prog.program);
         this.bindTex(0, cur.tex);
         gl.uniform1i(this.u(prog, "u_tex"), 0);
@@ -373,7 +476,7 @@ export class RetroRenderer {
     if (opts.mix && opts.mix.t > 0.001 && this.targets.length >= 5) {
       // The second look gets the same lens, then the two finished pictures are mixed.
       const other = run([...(opts.lens ?? []), ...opts.mix.layers], [3, 4]);
-      const mp = this.program("mix", MIX_FRAG);
+      const mp = this.program("mix", () => MIX_FRAG);
       gl.useProgram(mp.program);
       this.bindTex(0, cur.tex);
       this.bindTex(1, other.tex);
@@ -393,8 +496,8 @@ export class RetroRenderer {
     const hasOverlay = overlays.length > 0;
     if (hasOverlay) {
       // Redrawn and re-uploaded only when it would look different: every second only if it shows seconds.
-      const text = JSON.stringify(overlays);
-      const key = `${text}|${w}x${h}|${date.toDateString()}|${date.getHours()}:${date.getMinutes()}|${text.includes("ss") ? date.getSeconds() : ""}|${Math.floor(time / 10)}`;
+      const text = this.overlayText(opts.preset?.overlays, overlays);
+      const key = `${text}|${opts.lcd}|${w}x${h}|${date.toDateString()}|${date.getHours()}:${date.getMinutes()}|${text.includes("ss") ? date.getSeconds() : ""}|${Math.floor(time / 10)}`;
       if (key !== this.overlayKey) {
         const ctx = this.overlayCanvas.getContext("2d")!;
         drawOverlays(ctx, w, h, overlays, date);
@@ -407,7 +510,7 @@ export class RetroRenderer {
     }
 
     // 4) composite to the screen canvas
-    const cm = this.program("composite", COMPOSITE_FRAG);
+    const cm = this.program("composite", () => COMPOSITE_FRAG);
     gl.useProgram(cm.program);
     this.bindTex(0, cur.tex);
     this.bindTex(1, this.targets[0].tex);
@@ -435,15 +538,29 @@ export class RetroRenderer {
   captureMany(list: RenderOptions[], time: number, type = "image/jpeg", quality = 0.92): Promise<[Blob, ...(Blob | undefined)[]]> {
     if (this.lost || this.gl.isContextLost() || !this.hasSource) return Promise.reject(new Error("Capture failed"));
     const before = this.lastFrame;
-    const copies = list.map((opts) => {
-      this.render({ ...opts, maxSide: Math.min(this.captureCap, opts.preset?.captureSide ?? Math.max(opts.maxSide, 2048)) }, time);
-      const copy = document.createElement("canvas");
-      copy.width = this.canvas.width;
-      copy.height = this.canvas.height;
-      copy.getContext("2d")!.drawImage(this.canvas, 0, 0);
-      return copy;
-    });
-    if (before) this.render(before.opts, before.time);
+    // Set the viewfinder's own buffers aside instead of throwing them away and building them again.
+    const kept = { targets: this.targets, w: this.w, h: this.h };
+    this.targets = [];
+    let copies: HTMLCanvasElement[] = [];
+    try {
+      copies = list.map((opts) => {
+        this.render({ ...opts, maxSide: Math.min(this.captureCap, opts.preset?.captureSide ?? Math.max(opts.maxSide, 2048)) }, time);
+        const copy = document.createElement("canvas");
+        copy.width = this.canvas.width;
+        copy.height = this.canvas.height;
+        copy.getContext("2d")!.drawImage(this.canvas, 0, 0);
+        return copy;
+      });
+    } finally {
+      for (const t of this.targets) { this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fbo); }
+      this.targets = kept.targets; this.w = kept.w; this.h = kept.h;
+      if (kept.w) {
+        this.canvas.width = kept.w; this.canvas.height = kept.h;
+        this.overlayCanvas.width = kept.w; this.overlayCanvas.height = kept.h;
+        this.overlayKey = "";
+      }
+      if (before) this.render(before.opts, before.time);
+    }
     const [first, ...rest] = copies.map((copy) => new Promise<Blob>((resolve, reject) =>
       copy.toBlob((b) => {
         copy.width = 0; // give the pixels back at once rather than waiting for the collector

@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useGrow } from "./useGrow";
+import { tap } from "./feel";
 import { Sheet } from "./Sheet";
 import { applyLook } from "./applyLook";
 import { withFilm, type CameraDef } from "./cameras";
@@ -20,7 +22,7 @@ function draw(c: HTMLCanvasElement | null, bmp: ImageBitmap) {
 }
 
 /** One look as a small picture. Renders only once it scrolls into view, so opening the sheet stays instant. */
-export function LookTile({ src, preset, label, on, onPick }: { src: Blob; preset: Preset; label: string; on: boolean; onPick: () => void }) {
+export const LookTile = memo(function LookTile({ src, preset, id, label, on, onPick }: { src: Blob; preset: Preset; id: string; label: string; on: boolean; /** Give the same function each time, or every tile draws again. */ onPick: (id: string) => void }) {
   const box = useRef<HTMLButtonElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -36,14 +38,14 @@ export function LookTile({ src, preset, label, on, onPick }: { src: Blob; preset
     return () => { dead = true; io.disconnect(); };
   }, [src, preset]);
   return (
-    <button ref={box} aria-pressed={on} aria-label={label} onClick={onPick} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
-      <span className={`block h-[88px] w-[68px] overflow-hidden rounded-xl bg-white/[0.07] ring-2 ${on ? "ring-white" : "ring-transparent"}`}>
-        <canvas ref={cv} className="h-full w-full object-cover" />
+    <button ref={box} aria-pressed={on} aria-label={label} onClick={() => { tap(); onPick(id); }} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
+      <span className={`block h-[88px] w-[68px] overflow-hidden rounded-xl bg-white/[0.07] ring-2 transition-shadow ${on ? "ring-[var(--accent)]" : "ring-transparent"}`}>
+        <canvas ref={cv} width={1} height={1} className="h-full w-full object-cover" />
       </span>
-      <span className="w-full truncate text-center text-[0.6875rem] text-white/60">{label}</span>
+      <span className={`w-full truncate text-center text-[0.6875rem] ${on ? "font-semibold text-white" : "text-white/60"}`}>{label}</span>
     </button>
   );
-}
+});
 
 /** Re-edit a photo with another camera look or film stock. The result is a new shot; the photo you started from is never touched. */
 export function Restyle({ shot, cameras, quality, onClose, onSave }: { shot: RollShot | null; cameras: CameraDef[]; quality: number; onClose: () => void; onSave: (r: RestyleResult) => Promise<void> }) {
@@ -68,6 +70,11 @@ export function Restyle({ shot, cameras, quality, onClose, onSave }: { shot: Rol
   const film: FilmStock | null = FILMS.find((f) => f.id === filmId) ?? null;
   const preset = useMemo(() => (cam ? withFilm(cam.preset, film) : null), [cam, film]);
   const ready = src && src.id === sid;
+  // Made once per film, so the row of looks doesn't redraw when something else changes.
+  const dressed = useMemo(() => cameras.map((c) => withFilm(c.preset, film)), [cameras, film]);
+  const stocked = useMemo(() => (cam ? FILMS.map((f) => withFilm(cam.preset, f)) : []), [cam]);
+  const pickCam = useCallback((id: string) => setCamIdx(Math.max(0, cameras.findIndex((c) => c.preset.id === id))), [cameras]);
+  const [drawn, endRef, moreLeft] = useGrow(cameras.length, 14, "400px");
 
   useEffect(() => {
     if (!ready || !preset) return;
@@ -104,8 +111,8 @@ export function Restyle({ shot, cameras, quality, onClose, onSave }: { shot: Rol
         {ready && preset && (
           <div className="flex gap-3 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
             {tab === "looks"
-              ? cameras.map((c, i) => <LookTile key={c.preset.id} src={src.blob} preset={withFilm(c.preset, film)} label={c.preset.name} on={i === camIdx} onPick={() => setCamIdx(i)} />)
-              : FILMS.map((f) => <LookTile key={f.id} src={src.blob} preset={withFilm(cam.preset, f)} label={f.name} on={f.id === filmId} onPick={() => setFilmId(f.id)} />)}
+              ? <>{cameras.slice(0, drawn).map((c, i) => <LookTile key={c.preset.id} id={c.preset.id} src={src.blob} preset={dressed[i]} label={c.preset.name} on={i === camIdx} onPick={pickCam} />)}{moreLeft && <span ref={endRef} className="w-10 shrink-0" />}</>
+              : FILMS.map((f, i) => <LookTile key={f.id} id={f.id} src={src.blob} preset={stocked[i]} label={f.name} on={f.id === filmId} onPick={setFilmId} />)}
           </div>
         )}
         <button disabled={!ready || busy} onClick={() => void save()} className="w-full rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black disabled:opacity-40">{busy ? "Saving…" : "Save as new photo"}</button>

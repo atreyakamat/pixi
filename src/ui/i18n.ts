@@ -10,6 +10,7 @@ export const LANGS: [Lang, string][] = [["en", "English"], ["hi", "हिन्�
 const KEY = "pixi:lang";
 
 const hi: Record<string, string> = {
+  Home: "होम", "Sound and touch": "आवाज़ और स्पर्श",
   Camera: "कैमरा", Looks: "लुक", Roll: "रोल", Build: "बनाएँ",
   Photo: "फ़ोटो", Portrait: "पोर्ट्रेट", Night: "रात", Pro: "प्रो", Video: "वीडियो", Timelapse: "टाइमलैप्स", Booth: "बूथ",
   Settings: "सेटिंग्स", Language: "भाषा", Saving: "सहेजना", Feel: "अनुभव", Advanced: "उन्नत", Performance: "प्रदर्शन", Storage: "स्टोरेज",
@@ -20,6 +21,7 @@ const hi: Record<string, string> = {
   Sound: "आवाज़", Haptics: "कंपन", Level: "लेवल", Continue: "आगे बढ़ें",
 };
 const mr: Record<string, string> = {
+  Home: "होम", "Sound and touch": "आवाज आणि स्पर्श",
   Camera: "कॅमेरा", Looks: "लुक", Roll: "रोल", Build: "बनवा",
   Photo: "फोटो", Portrait: "पोर्ट्रेट", Night: "रात्र", Pro: "प्रो", Video: "व्हिडिओ", Timelapse: "टाइमलॅप्स", Booth: "बूथ",
   Settings: "सेटिंग्ज", Language: "भाषा", Saving: "जतन करणे", Feel: "अनुभव", Advanced: "प्रगत", Performance: "कामगिरी", Storage: "स्टोरेज",

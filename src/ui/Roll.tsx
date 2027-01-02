@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Viewer } from "./Viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { I } from "./icons";
-import { useObjectUrl, useObjectUrls } from "./useObjectUrl";
-import { fade, morph, press, snappy, tap } from "./motion";
-import { bytesLabel, copyText, onThisDay, shotMeta } from "./meta";
+import { useObjectUrls } from "./useObjectUrl";
+import { fade, press, snappy, tap } from "./motion";
+import { onThisDay } from "./meta";
 import { Sheet } from "./Sheet";
 import { PAPER, stickerSheets, type Paper, type StickerShape } from "./compose";
 import { Recap } from "./Recap";
@@ -13,12 +14,6 @@ import { useBack } from "./back";
 export interface RollShot {
   id: string; url: string; kind: "photo" | "video"; ext: string; blob: Blob; created: number; exported?: boolean;
   camera?: string; look?: string; film?: string; geo?: { lat: number; lon: number }; liked?: boolean;
-}
-
-/** "15.4909° N, 73.8278° E" — a rough fix, never a place name or a map, so nothing has to leave the phone to show it. */
-function coordLabel(geo: { lat: number; lon: number }) {
-  const part = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? pos : neg}`;
-  return `${part(geo.lat, "N", "S")}, ${part(geo.lon, "E", "W")}`;
 }
 
 const dayOf = (t: number) => {
@@ -35,13 +30,62 @@ const PAGE = 120;
 
 export interface BinnedShot { id: string; kind: "photo" | "video"; blob: Blob; thumb?: Blob; created: number; binned: number }
 
-export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, onRestyle, onEdit, onBlend, sealed, rollCount, onDevelop, backedUp, backupTick }: {
+interface Day { day: string; items: RollShot[] }
+
+/** The grid, drawn only when the photos in it change. Opening, pinching and swiping a photo leave it alone. */
+const Grid = memo(function Grid({ groups, picking, chosen, sealed, backedUp, backupTick, onTile }: {
+  groups: Day[]; picking: boolean; chosen: string[]; sealed?: Set<string>; backedUp?: (id: string) => boolean; backupTick?: number; onTile: (s: RollShot) => void;
+}) {
+  const on = new Set(chosen);
+  return groups.map((g) => (
+    <section key={g.day} className="pb-5">
+      <h2 className="px-4 pb-1.5 text-[0.8125rem] font-semibold text-white/50">{g.day}</h2>
+      <div className="grid grid-cols-3 gap-[3px]">
+        {g.items.map((s) => (
+          <button key={s.id} data-shot={s.id} onClick={() => onTile(s)} aria-label={picking ? `Select ${s.kind}` : `Open ${s.kind} from ${g.day}`} aria-pressed={picking ? on.has(s.id) : undefined}
+            className="pixi-tile relative aspect-square overflow-hidden bg-white/[0.04]">
+            {sealed?.has(s.id)
+              ? <span aria-label="Sealed on the film roll" className="flex h-full w-full items-center justify-center bg-[#16120d] text-[0.6875rem] font-semibold uppercase tracking-wide text-white/55">Sealed</span>
+              : s.kind === "photo"
+                ? <img src={s.url} alt="" draggable={false} className={`h-full w-full object-cover transition-transform duration-200 ${on.has(s.id) ? "scale-[.86] rounded-lg" : ""}`} loading="lazy" decoding="async" />
+                : <VideoTile src={s.url} />}
+            {s.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[0.6875rem] font-semibold drop-shadow">VIDEO</span>}
+            {!picking && backupTick !== undefined && backedUp?.(s.id) && <span title="Backed up" aria-label="Backed up" className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><I n="check" className="h-2.5 w-2.5" w={3.2} /></span>}
+            {s.liked && !picking && <I n="heart" filled className="absolute bottom-1 left-1.5 h-3.5 w-3.5 text-[var(--hw-red)] drop-shadow" />}
+            {picking && (
+              <span className={`absolute bottom-1.5 right-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] ${on.has(s.id) ? "border-[var(--accent)] bg-[var(--accent)] text-black" : "border-white/80 bg-black/25"}`}>
+                {on.has(s.id) && <I n="check" className="h-3.5 w-3.5" w={3} />}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </section>
+  ));
+});
+
+/** A video's first frame, loaded only once its tile is near the screen: a page of players at once stalls the scroll. */
+function VideoTile({ src }: { src: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); setNear(true); } }, { rootMargin: "300px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <span ref={box} className="block h-full w-full">{near && <video src={src} muted playsInline preload="metadata" className="h-full w-full object-cover" />}</span>;
+}
+
+export function Roll({ shots, openId, onOpened, trash, onShare, onSave, onDelete, onCamera, onImport, onMakeStrip, onRestore, onDrop, onEmptyBin, onClip, onLike, onExportPages, onSharePages, onRestyle, onEdit, onBlend, sealed, rollCount, onDevelop, backedUp, backupTick }: {
   /** Web cloud backup: is this shot safely in the vault? `backupTick` changes when that answer might have. */
   backedUp?: (id: string) => boolean; backupTick?: number;
   shots: RollShot[]; trash: BinnedShot[];
+  /** Open on this photo. `onOpened` says it has been done, so coming back later opens the grid. */
+  openId?: string | null; onOpened?: () => void;
   /** Save or share the recap card. */
   onExportPages: (blobs: Blob[], ext: string) => Promise<void>; onSharePages: (blobs: Blob[], ext: string) => Promise<void>;
-  onShare: (s: RollShot) => void; onSave: (s: RollShot) => void; onDelete: (s: RollShot) => void;
+  onShare: (s: RollShot) => void; onSave: (s: RollShot) => void; onDelete: (list: RollShot[]) => void;
   onCamera: () => void; onImport: (files: FileList | null) => void; onMakeStrip: (ids: string[]) => void;
   onRestore: (id: string) => void; onDrop: (id: string) => void; onEmptyBin: () => void;
   /** Makes a short clip of the photo developing. Absent where the browser cannot record video. */
@@ -57,15 +101,10 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   /** Shots still sealed on the roll in the camera, and how far through that roll it is. */
   sealed?: Set<string>; rollCount?: { n: number; size: number } | null; onDevelop?: () => void;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(openId ?? null);
   const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [bin, setBin] = useState(false);
-  // Keyed to the shot it belongs to, so switching photos starts with the panel closed without an effect.
-  const [infoFor, setInfoFor] = useState<string | null>(null);
-  const [burst, setBurst] = useState(0);
-  const [dims, setDims] = useState<{ id: string; w: number; h: number } | null>(null);
-  const [copied, setCopied] = useState(false);
   const [q, setQ] = useState("");
   const [chip, setChip] = useState("all");
   const [recap, setRecap] = useState(false);
@@ -74,37 +113,10 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   const [shape, setShape] = useState<StickerShape>("rounded");
   const [cut, setCut] = useState(true);
   const [making, setMaking] = useState(false);
+  useEffect(() => { if (openId) onOpened?.(); }, [openId, onOpened]);
   const memories = useMemo(() => onThisDay(shots), [shots]);
   useBack(print, () => setPrint(false));
   useBack(recap, () => setRecap(false));
-  // Pinch to zoom in the viewer. While zoomed, one finger pans and the sideways swipe is paused.
-  const [zs, setZs] = useState({ id: "", s: 1, x: 0, y: 0, live: false });
-  // A zoom belongs to the shot it was made on, so opening another one starts at 1x.
-  const zoom = zs.id === open ? zs : { id: open ?? "", s: 1, x: 0, y: 0, live: false };
-  const setZoom = (f: (z: typeof zoom) => Partial<typeof zoom>) => setZs((p) => { const z = p.id === open ? p : { id: open ?? "", s: 1, x: 0, y: 0, live: false }; return { ...z, ...f(z), id: open ?? "" }; });
-  const pinch = useRef<{ d: number; s: number } | null>(null);
-  const pan = useRef<{ x: number; y: number } | null>(null);
-  const touched = useRef(false);
-  const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  const onTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) { pinch.current = { d: dist(e.touches), s: zoom.s }; touched.current = true; setZoom(() => ({ live: true })); }
-    else if (e.touches.length === 1 && zoom.s > 1) { pan.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; setZoom(() => ({ live: true })); }
-  };
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && pinch.current) {
-      const s = Math.min(5, Math.max(1, (pinch.current.s * dist(e.touches)) / pinch.current.d));
-      setZoom(() => (s === 1 ? { s, x: 0, y: 0 } : { s }));
-    } else if (e.touches.length === 1 && pan.current && zoom.s > 1) {
-      const dx = e.touches[0].clientX - pan.current.x, dy = e.touches[0].clientY - pan.current.y;
-      pan.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      setZoom((z) => { const lim = (z.s - 1) * 200; return { x: Math.max(-lim, Math.min(lim, z.x + dx)), y: Math.max(-lim, Math.min(lim, z.y + dy)) }; });
-    }
-  };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    if (e.touches.length < 2) pinch.current = null;
-    if (e.touches.length === 0) { pan.current = null; setZoom(() => ({ live: false })); window.setTimeout(() => { touched.current = false; }, 80); }
-  };
-  const lastTap = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Previews for the bin exist only while it is open and are revoked when it closes.
@@ -112,7 +124,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   const toggle = (id: string) => { tap(); setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])); };
   const stopPicking = () => { setPicking(false); setChosen([]); };
   useBack(picking, stopPicking);
-  useBack(open !== null, () => setOpen(null));
+  const closeViewer = useCallback(() => setOpen(null), []);
   const cur = shots.find((s) => s.id === open);
   // Search and filters only choose what the grid shows; the roll itself is untouched.
   const topLooks = useMemo(() => {
@@ -135,24 +147,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
   }, [shots, q, chip]);
   const filtering = q.trim() !== "" || chip !== "all";
   /** What the viewer pages through: the filtered set, unless the open photo is outside it. */
-  const list = (cur && !view.includes(cur) ? shots : view).filter((s) => !sealed?.has(s.id));
-
-  // The grid holds small previews; the viewer loads the real photo only while it is open.
-  const full = useObjectUrl(cur?.blob, cur?.id);
-  const idx = cur ? list.indexOf(cur) : -1;
-  const info = !!cur && infoFor === cur.id;
-  const toggleInfo = () => { tap(); setInfoFor((v) => (cur && v !== cur.id ? cur.id : null)); };
-
-  const likeNow = (s: RollShot) => { tap(); onLike(s); };
-  const onImageTap = (s: RollShot) => {
-    const now = Date.now();
-    if (now - lastTap.current < 320) {
-      if (!s.liked) likeNow(s);
-      setBurst(now);
-      window.setTimeout(() => setBurst((b) => (b === now ? 0 : b)), 650);
-    }
-    lastTap.current = now;
-  };
+  const list = useMemo(() => (cur && !view.includes(cur) ? shots : view).filter((s) => !sealed?.has(s.id)), [cur, view, shots, sealed]);
 
   // Only draw what is near the screen: a roll of thousands would otherwise make every tap slow.
   const [drawn, setDrawn] = useState(PAGE);
@@ -166,25 +161,19 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
     return () => io.disconnect();
   }, [more, drawn]);
 
-  // The small preview shows at once; the full photo replaces it only after it has decoded, so it never blinks.
-  const [sharp, setSharp] = useState("");
-  const isPhoto = cur?.kind === "photo";
-  useEffect(() => {
-    if (!full || !isPhoto) return;
-    let alive = true;
-    const img = new Image();
-    img.src = full;
-    void img.decode().catch(() => {}).then(() => { if (alive) setSharp(full); });
-    return () => { alive = false; };
-  }, [full, isPhoto]);
-  const ready = !!full && sharp === full;
-
-  const groups: { day: string; items: RollShot[] }[] = [];
-  for (const s of view.slice(0, drawn)) {
-    const day = dayOf(s.created);
-    if (groups[groups.length - 1]?.day !== day) groups.push({ day, items: [] });
-    groups[groups.length - 1].items.push(s);
-  }
+  const groups = useMemo(() => {
+    const out: Day[] = [];
+    for (const s of view.slice(0, drawn)) {
+      const day = dayOf(s.created);
+      if (out[out.length - 1]?.day !== day) out.push({ day, items: [] });
+      out[out.length - 1].items.push(s);
+    }
+    return out;
+  }, [view, drawn]);
+  // One handler for every tile, the same one each time, so the grid has no reason to draw itself again.
+  const tile = useRef<(s: RollShot) => void>(() => {});
+  useEffect(() => { tile.current = (s) => { if (picking) toggle(s.id); else { tap(); if (!sealed?.has(s.id)) setOpen(s.id); } }; });
+  const onTile = useCallback((s: RollShot) => tile.current(s), []);
 
   if (shots.length === 0) {
     return (
@@ -268,34 +257,7 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
         </div>
       )}
 
-      {groups.map((g) => (
-        <section key={g.day} className="pb-5">
-          <h2 className="px-4 pb-1.5 text-[0.8125rem] font-semibold text-white/50">{g.day}</h2>
-          <div className="grid grid-cols-3 gap-[3px]">
-            {g.items.map((s, i) => (
-              <motion.button key={s.id} layoutId={`shot-${s.id}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ opacity: { delay: Math.min(i, 9) * 0.02, duration: 0.25 }, layout: morph }}
-                onClick={() => (picking ? toggle(s.id) : sealed?.has(s.id) ? tap() : (tap(), setOpen(s.id)))} aria-label={picking ? `Select ${s.kind}` : `Open ${s.kind} from ${g.day}`} aria-pressed={picking ? chosen.includes(s.id) : undefined}
-                className="relative aspect-square overflow-hidden bg-white/[0.04]">
-                {sealed?.has(s.id)
-                  ? <span aria-label="Sealed on the film roll" className="flex h-full w-full items-center justify-center bg-[#16120d] text-[0.6875rem] font-semibold uppercase tracking-wide text-white/55">Sealed</span>
-                  : s.kind === "photo"
-                  ? <img src={s.url} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
-                  : <video src={s.url} muted playsInline className="h-full w-full object-cover" />}
-                {s.kind === "video" && <span className="absolute bottom-1 right-1.5 text-[0.6875rem] font-semibold drop-shadow">VIDEO</span>}
-                {!picking && backupTick !== undefined && backedUp?.(s.id) && <span title="Backed up" aria-label="Backed up" className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><I n="check" className="h-2.5 w-2.5" w={3.2} /></span>}
-                {s.liked && !picking && <I n="heart" filled className="absolute bottom-1 left-1.5 h-3.5 w-3.5 text-[var(--hw-red)] drop-shadow" />}
-                {picking && (
-                  <span className={`absolute inset-0 transition-colors ${chosen.includes(s.id) ? "bg-black/35" : ""}`}>
-                    <span className={`absolute bottom-1.5 right-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] ${chosen.includes(s.id) ? "border-[var(--accent)] bg-[var(--accent)] text-black" : "border-white/80 bg-black/25"}`}>
-                      {chosen.includes(s.id) && <I n="check" className="h-3.5 w-3.5" w={3} />}
-                    </span>
-                  </span>
-                )}
-              </motion.button>
-            ))}
-          </div>
-        </section>
-      ))}
+      <Grid groups={groups} picking={picking} chosen={chosen} sealed={sealed} backedUp={backedUp} backupTick={backupTick} onTile={onTile} />
 
       {more && (
         <button ref={moreRef} onClick={() => setDrawn((n) => n + PAGE)} className="w-full py-4 text-[0.875rem] font-medium text-[var(--accent)]">Show more</button>
@@ -345,96 +307,16 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
             <button onClick={() => { onMakeStrip(chosen); stopPicking(); }} className="flex-1 rounded-2xl bg-white py-3.5 text-[0.9375rem] font-semibold text-black shadow-[0_8px_30px_rgba(0,0,0,.7)]">
               Build with {chosen.length}
             </button>
-            <button aria-label="Delete selected" onClick={() => { chosen.forEach((id) => { const s2 = shots.find((x) => x.id === id); if (s2) onDelete(s2); }); stopPicking(); }}
+            <button aria-label="Delete selected" onClick={() => { onDelete(shots.filter((x) => chosen.includes(x.id))); stopPicking(); }}
               className="flex h-[50px] w-[50px] items-center justify-center rounded-2xl bg-[var(--hw-chip)] text-[var(--hw-red)] hw-edge"><I n="trash" className="h-[19px] w-[19px]" /></button>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {cur && (
-          <motion.div key="viewer" className="fixed inset-0 z-[60] flex flex-col bg-black" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
-            <div className="safe-t flex items-center justify-between px-3 pt-2">
-              <motion.button whileTap={press} transition={snappy} aria-label="Close" onClick={() => setOpen(null)} className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge"><I n="close" className="h-[19px] w-[19px]" /></motion.button>
-              <span className="text-[0.8125rem] tabular-nums text-white/65">{idx + 1} of {list.length}</span>
-              <motion.button whileTap={press} transition={snappy} onClick={() => likeNow(cur)} aria-label={cur.liked ? "Unlike" : "Like"} aria-pressed={!!cur.liked}
-                className={`flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge ${cur.liked ? "text-[var(--hw-red)]" : ""}`}>
-                <I n="heart" filled={!!cur.liked} className="h-[19px] w-[19px]" />
-              </motion.button>
-            </div>
-
-            {/* Drag this handle down (or tap it) to see what made the shot: look, film, camera, roughly where. */}
-            <motion.div drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={0.5} dragMomentum={false}
-              onDragEnd={(_, i) => { if (Math.abs(i.offset.y) > 18) toggleInfo(); }}
-              onClick={toggleInfo} aria-expanded={info} aria-label="Shot details"
-              className="flex cursor-grab touch-none justify-center py-1.5 active:cursor-grabbing">
-              <span className="flex items-center gap-1 rounded-full bg-[var(--hw-chip)] hw-edge px-3 py-1">
-                <I n="chevD" className={`h-3 w-3 text-white/50 transition-transform ${info ? "rotate-180" : ""}`} w={2.4} />
-                <span className="text-[0.6875rem] font-medium text-white/50">Details</span>
-              </span>
-            </motion.div>
-
-            <AnimatePresence initial={false}>
-              {info && (
-                <motion.div key="info" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={fade} className="overflow-hidden px-4">
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-2xl bg-white/[0.06] p-3.5 pb-3">
-                    <InfoRow icon="looks" label="Look" value={cur.look ?? "Default"} />
-                    <InfoRow icon="film" label="Film" value={cur.film ?? "None"} />
-                    <InfoRow icon="camera" label="Camera" value={cur.camera ?? "—"} />
-                    <InfoRow icon="pin" label="Taken near" value={cur.geo ? coordLabel(cur.geo) : "Off"} />
-                    <InfoRow icon="info" label="Taken" value={new Date(cur.created).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} />
-                    <InfoRow icon="image" label="File" value={`${cur.ext.toUpperCase()} · ${bytesLabel(cur.blob.size)}`} />
-                    {dims?.id === cur.id && <InfoRow icon="ratio" label="Size" value={`${dims.w} × ${dims.h}`} />}
-                    <button onClick={async () => { tap(); const ok = await copyText(JSON.stringify(shotMeta(cur, dims?.id === cur.id ? dims : undefined), null, 2)); setCopied(ok); setTimeout(() => setCopied(false), 1800); }}
-                      className="col-span-2 rounded-xl bg-white/[0.08] py-2 text-[0.8125rem] font-medium text-white/80">{copied ? "Copied" : "Copy details"}</button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* The tile grows into this and shrinks back on close; swipe sideways for the next shot, down to close, double-tap to like. */}
-            <motion.div layoutId={`shot-${cur.id}`} transition={morph} className="relative min-h-0 flex-1 overflow-hidden" style={{ touchAction: "none" }} drag={zoom.s === 1} dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }} dragElastic={0.45}
-              onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
-              onClick={() => { if (!touched.current && zoom.s === 1) onImageTap(cur); }}
-              onDragEnd={(_, i) => {
-                if (touched.current || zoom.s > 1) return;
-                if (i.offset.y > 110 && Math.abs(i.offset.y) > Math.abs(i.offset.x)) { tap(); setOpen(null); }
-                else if (i.offset.x < -70 && list[idx + 1]) { tap(); setOpen(list[idx + 1].id); }
-                else if (i.offset.x > 70 && list[idx - 1]) { tap(); setOpen(list[idx - 1].id); }
-              }}>
-              {cur.kind === "photo"
-                ? <img key={cur.id} src={ready ? full : cur.url} alt="" className="h-full w-full object-contain" style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`, transition: zoom.live ? "none" : "transform .18s ease-out" }} onLoad={(e) => { if (ready) setDims({ id: cur.id, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }); }} />
-                : full && <video src={full} controls autoPlay loop playsInline className="h-full w-full object-contain" />}
-              <AnimatePresence>
-                {burst !== 0 && (
-                  <motion.div key={burst} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: [0.5, 1.15, 1], opacity: [0, 1, 1] }} exit={{ opacity: 0, scale: 1.25 }}
-                    transition={{ duration: 0.55, times: [0, 0.55, 1] }} className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <I n="heart" filled className="h-24 w-24 text-white drop-shadow-[0_4px_24px_rgba(0,0,0,.55)]" />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
-
-            <div className="flex items-center justify-center gap-2.5 px-4 pb-5 pt-4 safe-b">
-              <motion.button whileTap={press} transition={snappy} onClick={() => onSave(cur)} aria-label={cur.exported ? "Saved to your phone. Save again" : "Save to your phone"} className="flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3 py-3.5 text-[0.9375rem] font-semibold text-black">
-                <I n={cur.exported ? "check" : "save"} className="h-[18px] w-[18px] shrink-0" /> <span className="truncate">{cur.exported ? "Saved" : "Save"}</span>
-              </motion.button>
-              {onEdit && cur.kind === "photo" && (
-                <motion.button whileTap={press} transition={snappy} aria-label="Edit this photo" title="Edit" onClick={() => onEdit(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="sliders" className="h-[19px] w-[19px]" /></motion.button>
-              )}
-              {onRestyle && cur.kind === "photo" && (
-                <motion.button whileTap={press} transition={snappy} aria-label="Change the look of this photo" title="Change the look" onClick={() => onRestyle(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="wand" className="h-[19px] w-[19px]" /></motion.button>
-              )}
-              {onClip && cur.kind === "photo" && (
-                <motion.button whileTap={press} transition={snappy} aria-label="Make a develop clip" title="Develop clip" onClick={() => onClip(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="film" className="h-[19px] w-[19px]" /></motion.button>
-              )}
-              <motion.button whileTap={press} transition={snappy} aria-label="Share" onClick={() => onShare(cur)} className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge"><I n="share" className="h-[19px] w-[19px]" /></motion.button>
-              <motion.button whileTap={press} transition={snappy} aria-label="Delete" onClick={() => { const next = list[idx + 1] ?? list[idx - 1]; onDelete(cur); setOpen(next?.id ?? null); }}
-                className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl bg-[var(--hw-chip)] hw-edge text-[var(--hw-red)]"><I n="trash" className="h-[19px] w-[19px]" /></motion.button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {cur && (
+        <Viewer list={list} id={cur.id} onShow={setOpen} onClose={closeViewer} onLike={onLike} onSave={onSave} onShare={onShare} onEdit={onEdit} onRestyle={onRestyle} onClip={onClip}
+          onDelete={(s) => { const i = list.indexOf(s), next = list[i + 1] ?? list[i - 1]; onDelete([s]); setOpen(next?.id ?? null); }} />
+      )}
       <Sheet over open={print} onClose={() => setPrint(false)} title="Sticker sheet">
         <div className="space-y-4 px-4">
           <p className="text-[0.8125rem] text-white/55">{chosen.filter((id) => shots.find((x) => x.id === id)?.kind === "photo").length} photos, cut-ready at 300 dpi. Print at 100% with no scaling.</p>
@@ -458,17 +340,5 @@ export function Roll({ shots, trash, onShare, onSave, onDelete, onCamera, onImpo
       </Sheet>
       {recap && <Recap shots={shots.filter((s) => !sealed?.has(s.id))} onClose={() => setRecap(false)} onExport={async (b, e) => { await onExportPages(b, e); setRecap(false); }} onShare={onSharePages} />}
     </>
-  );
-}
-
-function InfoRow({ icon, label, value }: { icon: "looks" | "film" | "camera" | "pin" | "info" | "image" | "ratio"; label: string; value: string }) {
-  return (
-    <div className="flex items-center gap-2 min-w-0">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08]"><I n={icon} className="h-[15px] w-[15px] text-white/55" /></span>
-      <span className="min-w-0">
-        <span className="block text-[0.6875rem] text-white/60">{label}</span>
-        <span className="block truncate text-[0.8125rem] font-medium">{value}</span>
-      </span>
-    </div>
   );
 }

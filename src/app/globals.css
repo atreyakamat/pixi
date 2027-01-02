@@ -51,6 +51,26 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* Text fields show a caret; a ring around them as well is noise. */
 input[type="text"]:focus-visible, input:not([type]):focus-visible, textarea:focus-visible { outline: none; }
 
+/* A finger on any control is answered in the same frame, before anything else happens. */
+.pixi-app button:not(:disabled) { transition: opacity 180ms, scale 180ms cubic-bezier(.22, 1, .36, 1), background-color 180ms, color 180ms, box-shadow 180ms; }
+.pixi-app button:not(:disabled):active { opacity: .78; transition-duration: 40ms; }
+.pixi-app .pixi-tile:not(:disabled):active { scale: .965; opacity: .9; }
+.pixi-fade { animation: pixi-fade .24s cubic-bezier(.22, 1, .36, 1); }
+.pixi-late { animation: pixi-fade .3s 1.2s backwards; }
+/* A look's name, said once over the picture as it changes. */
+.pixi-name { animation: pixi-name 1.15s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes pixi-fade { from { opacity: 0 } }
+@keyframes pixi-name { 0% { opacity: 0; transform: translateY(6px) } 14%, 62% { opacity: 1; transform: none } 100% { opacity: 0 } }
+@keyframes pixi-iris { 0%, 100% { rotate: 0deg; opacity: .8 } 50% { rotate: 60deg; opacity: 1 } }
+
+/* Sliders: a hairline groove and an ivory fader with a dark line across it, big enough for a thumb. */
+.pixi-app input[type="range"] { -webkit-appearance: none; appearance: none; height: 34px; background: transparent; touch-action: pan-y; cursor: pointer; }
+.pixi-app input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(244, 236, 224, .2); }
+.pixi-app input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(244, 236, 224, .2); }
+.pixi-app input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 28px; margin-top: -12px; border: 0; border-radius: 8px; background: linear-gradient(90deg, transparent 9px, #6b5d50 9px 11px, transparent 11px), #f4ece0; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); transition: scale 140ms; }
+.pixi-app input[type="range"]::-moz-range-thumb { width: 20px; height: 28px; border: 0; border-radius: 8px; background: linear-gradient(90deg, transparent 9px, #6b5d50 9px 11px, transparent 11px), #f4ece0; }
+.pixi-app input[type="range"]:active::-webkit-slider-thumb { scale: 1.12; background: linear-gradient(90deg, transparent 9px, #5a3d0c 9px 11px, transparent 11px), var(--accent); }
+
 .hair { box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); }
 
 /*

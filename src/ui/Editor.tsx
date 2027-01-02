@@ -1,11 +1,13 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { I } from "./icons";
 import { chip } from "./hw";
 import { fade, press, snappy, tap } from "./motion";
 import { useBack } from "./back";
-import { applyLookToCanvas } from "./applyLook";
+import { applyLookOnto } from "./applyLook";
+import { detent, nopeFeel, savedFeel } from "./feel";
+import { useGrow } from "./useGrow";
 import { LookTile } from "./Restyle";
 import type { CameraDef } from "./cameras";
 import type { RollShot } from "./Roll";
@@ -18,6 +20,8 @@ import type { Preset } from "@/engine/types";
 type Tab = "crop" | "adjust" | "curve" | "colour" | "looks";
 type Src = { id: string; bmp: ImageBitmap };
 type Orient = { key: string; src: ImageBitmap; cv: HTMLCanvasElement };
+/** The cropped picture, and a number that goes up each time it is cropped again. */
+type Cut = { cv: HTMLCanvasElement | null; key: string; version: number };
 
 const PREVIEW_SIDE = 1080;
 const SAVE_SIDE = 4000;
@@ -50,7 +54,8 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
   const [busy, setBusy] = useState(false);
 
   const view = useRef<HTMLCanvasElement>(null);
-  const cutCv = useRef<HTMLCanvasElement | null>(null);
+  const cutCv = useRef<Cut>({ cv: null, key: "", version: 0 });
+  const original = useRef(false);
   const oriented = useRef<Orient | null>(null);
   const crop = useRef<Crop | null>(null);
   const preset = useRef<ReturnType<typeof editPreset>>(null);
@@ -78,21 +83,35 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
 
   const look = useMemo(() => cameras.find((c) => c.preset.id === edit.look)?.preset ?? null, [cameras, edit.look]);
 
-  // Preview: the crop is drawn at once with the 2D canvas; tone and look follow from the GPU. Slider moves
-  // that arrive while the GPU is busy are folded into one more render, so a fast drag never queues up.
+  // Preview. A slider changes only the tone, so the crop is made again only when the crop changed, and the
+  // plain picture is never shown in between: that was a flicker on every step. Moves that arrive while the
+  // GPU is busy are folded into one more render, so a fast drag never queues up.
   useEffect(() => {
     if (!src) return;
-    const key = `${edit.rot}|${edit.flip}`;
-    if (oriented.current?.key !== key || oriented.current.src !== src.bmp) {
-      oriented.current = { key, src: src.bmp, cv: orient(src.bmp, edit.rot, edit.flip, 1600) };
+    const turned = `${edit.rot}|${edit.flip}`;
+    if (oriented.current?.key !== turned || oriented.current.src !== src.bmp) {
+      oriented.current = { key: turned, src: src.bmp, cv: orient(src.bmp, edit.rot, edit.flip, 1600) };
     }
-    const ocv = oriented.current.cv;
-    crop.current = cropFor(edit, ocv.width, ocv.height);
-    cutCv.current = cut(ocv, crop.current, PREVIEW_SIDE, cutCv.current ?? undefined);
-    paint(view.current, cutCv.current);
+    const ocv = oriented.current.cv, c = cutCv.current;
+    const key = `${src.id}|${turned}|${edit.ratio}|${edit.angle}|${edit.zoom}|${edit.panX}|${edit.panY}`;
+    const first = !c.cv;
+    if (c.key !== key || first) {
+      crop.current = cropFor(edit, ocv.width, ocv.height);
+      c.cv = cut(ocv, crop.current, PREVIEW_SIDE, c.cv ?? undefined);
+      c.key = key; c.version++;
+    }
     preset.current = editPreset(edit, look);
-    kick({ preset, cut: cutCv, inflight, dirty, view });
+    if (first || !preset.current) paint(view.current, c.cv);
+    kick({ preset, cut: cutCv, inflight, dirty, view, original });
   }, [src, edit, look]);
+
+  // Hold to compare: the same crop, sharp, without the edit.
+  const showOriginal = (on: boolean) => {
+    if (original.current === on) return;
+    original.current = on; setComparing(on);
+    if (on) { tap(); paint(view.current, cutCv.current.cv); }
+    else if (preset.current) kick({ preset, cut: cutCv, inflight, dirty, view, original });
+  };
 
   // History: a slider drag or a pan is one step, recorded when it starts.
   const mark = () => { setPast((p) => [...p.slice(-49), edit]); setFuture([]); };
@@ -107,6 +126,12 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
     if (!next) return;
     tap(); setPast((p) => [...p, edit]); setFuture((f) => f.slice(1)); setEdit(next);
   };
+
+  // The same function every time, so choosing a look redraws two tiles and not the whole row.
+  const latest = useRef<(id: string) => void>(() => {});
+  useEffect(() => { latest.current = (id) => change({ ...edit, look: id }); });
+  const pickLook = useCallback((id: string) => latest.current(id), []);
+  const [drawn, endRef, moreLeft] = useGrow(cameras.length, 14, "400px");
 
   const onDown = (e: React.PointerEvent) => {
     if (tab !== "crop") return;
@@ -135,13 +160,17 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
       const c = cropFor(edit, full.width, full.height);
       const out = cut(full, c, Math.min(SAVE_SIDE, Math.max(c.w, c.h)));
       const p = editPreset(edit, look);
-      const b = p ? await applyLookToCanvas(out, p, Math.max(out.width, out.height)) : null;
-      if (b) { paint(out, b); b.close(); }
+      if (p) {
+        const done = document.createElement("canvas");
+        if (await applyLookOnto(done, out, 0, p, Math.max(out.width, out.height))) out.getContext("2d")!.drawImage(done, 0, 0, out.width, out.height);
+        done.width = 0;
+      }
       const blob = await new Promise<Blob | null>((r) => out.toBlob(r, "image/jpeg", quality));
       if (!blob) throw new Error("encode");
       clearEditDraft();
+      savedFeel();
       await onSave(blob);
-    } finally { setBusy(false); }
+    } catch { nopeFeel(); flash("That didn't save. Try again."); } finally { setBusy(false); }
   };
 
   const flash = (t: string) => { setNote(t); window.setTimeout(() => setNote((n) => (n === t ? null : n)), 2200); };
@@ -158,7 +187,7 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
         <button onClick={undo} disabled={!past.length} aria-label="Undo" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-35"><I n="undo" className="h-5 w-5" /></button>
         <button onClick={redo} disabled={!future.length} aria-label="Redo" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--hw-chip)] hw-edge disabled:opacity-35"><I n="redo" className="h-5 w-5" /></button>
         <span className="flex-1" />
-        <button onPointerDown={() => setComparing(true)} onPointerUp={() => setComparing(false)} onPointerLeave={() => setComparing(false)} onPointerCancel={() => setComparing(false)}
+        <button onPointerDown={() => showOriginal(true)} onPointerUp={() => showOriginal(false)} onPointerLeave={() => showOriginal(false)} onPointerCancel={() => showOriginal(false)}
           aria-label="Hold to see the original" disabled={untouched}
           className="h-10 rounded-full bg-[var(--hw-chip)] px-3.5 text-[0.8125rem] font-medium hw-edge disabled:opacity-35">Original</button>
         <motion.button whileTap={press} transition={snappy} onClick={() => { void save(); }} disabled={!src || busy || untouched}
@@ -170,7 +199,7 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
         <div className="relative max-h-full max-w-full">
           <canvas ref={view} role="img" aria-label="Edited photo" className="block max-h-[calc(100dvh-300px)] max-w-full object-contain" />
           {tab === "crop" && <Thirds />}
-          {comparing && <img src={shot.url} alt="Original photo" className="absolute inset-0 h-full w-full bg-black object-contain" />}
+          {comparing && <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-[var(--hw-veil)] px-3 py-1 text-[0.75rem] hw-edge">Original</span>}
         </div>
         {!src && <span className="hw-lcd absolute text-[0.75rem]">LOADING</span>}
         <AnimatePresence>
@@ -265,13 +294,13 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
         {tab === "looks" && (
           <div className="-mx-3 flex gap-2.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
             <button onClick={() => { tap(); change({ ...edit, look: null }); }} aria-pressed={!edit.look} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
-              <span className={`flex h-[88px] w-[68px] items-center justify-center rounded-xl bg-white/[0.07] ring-2 ${edit.look ? "ring-transparent" : "ring-white"}`}><I n="close" className="h-5 w-5 text-white/50" /></span>
+              <span className={`flex h-[88px] w-[68px] items-center justify-center rounded-xl bg-white/[0.07] ring-2 ${edit.look ? "ring-transparent" : "ring-[var(--accent)]"}`}><I n="close" className="h-5 w-5 text-white/50" /></span>
               <span className="text-[0.6875rem] text-white/60">No look</span>
             </button>
-            {cameras.map((c) => (
-              <LookTile key={c.preset.id} src={shot.blob} preset={c.preset} label={c.preset.name} on={edit.look === c.preset.id}
-                onPick={() => { tap(); change({ ...edit, look: c.preset.id }); }} />
+            {cameras.slice(0, drawn).map((c) => (
+              <LookTile key={c.preset.id} id={c.preset.id} src={shot.blob} preset={c.preset} label={c.preset.name} on={edit.look === c.preset.id} onPick={pickLook} />
             ))}
+            {moreLeft && <span ref={endRef} className="w-10 shrink-0" />}
           </div>
         )}
       </div>
@@ -290,23 +319,22 @@ export function Editor({ shot, cameras, quality, onClose, onSave, onSaveLook }: 
 
 type Refs<T> = { current: T };
 interface GpuJob {
-  preset: Refs<ReturnType<typeof editPreset>>; cut: Refs<HTMLCanvasElement | null>; view: Refs<HTMLCanvasElement | null>;
-  inflight: Refs<boolean>; dirty: Refs<boolean>;
+  preset: Refs<ReturnType<typeof editPreset>>; cut: Refs<Cut>; view: Refs<HTMLCanvasElement | null>;
+  inflight: Refs<boolean>; dirty: Refs<boolean>; original: Refs<boolean>;
 }
 
 /** Runs the tone and look on the GPU; a change that lands mid-render triggers exactly one more render. */
 function kick(j: GpuJob) {
-  const p = j.preset.current, c = j.cut.current;
-  if (!p || !c) return;
+  const p = j.preset.current, c = j.cut.current, view = j.view.current;
+  if (!p || !c.cv || !view || j.original.current) return;
   if (j.inflight.current) { j.dirty.current = true; return; }
   j.inflight.current = true;
-  void applyLookToCanvas(c, p, Math.max(c.width, c.height))
-    .then((b) => { if (b) { paint(j.view.current, b); b.close(); } })
+  void applyLookOnto(view, c.cv, c.version, p, Math.max(c.cv.width, c.cv.height), () => !!j.preset.current && !j.original.current)
     .finally(() => { j.inflight.current = false; if (j.dirty.current) { j.dirty.current = false; kick(j); } });
 }
 
-function paint(target: HTMLCanvasElement | null, img: HTMLCanvasElement | ImageBitmap) {
-  if (!target || target === img) return;
+function paint(target: HTMLCanvasElement | null, img: HTMLCanvasElement | null) {
+  if (!target || !img || target === img) return;
   if (target.width !== img.width || target.height !== img.height) { target.width = img.width; target.height = img.height; }
   target.getContext("2d")!.drawImage(img, 0, 0);
 }
@@ -333,8 +361,14 @@ function Slider({ label, min, max, step = 0.01, unit, rest = 0, value, onStart, 
           className="hw-lcd rounded-full bg-[var(--hw-chip)] px-2.5 py-0.5 text-[0.75rem] hw-edge disabled:opacity-60">{shown}</button>
       </div>
       <input aria-label={label} type="range" min={min} max={max} step={step} value={value}
-        onPointerDown={onStart} onKeyDown={onStart} onChange={(e) => onChange(+e.target.value)}
-        className="w-full accent-[var(--accent)]" />
+        onPointerDown={onStart} onKeyDown={onStart}
+        onChange={(e) => {
+          // The resting point pulls a little and is felt on the way past, so "none" is easy to find again.
+          const raw = +e.target.value, v = Math.abs(raw - rest) < (max - min) * 0.018 ? rest : raw;
+          if (v !== value && (v === rest || (v - rest) * (value - rest) < 0)) detent();
+          onChange(v);
+        }}
+        className="w-full" />
     </div>
   );
 }

@@ -10,6 +10,9 @@ export const sheet: Transition = { duration: 0.44, ease: [0.32, 0.72, 0, 1] };
 /** Cross-fades between screens. */
 export const fade: Transition = { duration: 0.22, ease: [0.22, 1, 0.36, 1] };
 
+/** A screen arriving: quick, and still by the time the eye has found the title. */
+export const arrive: Transition = { duration: 0.24, ease: [0.22, 1, 0.36, 1] };
+
 /**
  * The develop: the card arrives with weight (a little mass, a little overshoot) the way a print
  * pushed out of a camera does, then everything after it settles without bounce.
